@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { bendCorners, doorLine, exitLetters } from '../public/episode-one/exit-sign.js';
-import { HOME, HOME_VIEW, MEMBERS, circleSpeed, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
+import { doorLine } from '../public/episode-one/exit-door.js';
+import { HOME, HOME_VIEW, MEMBERS, ROAM, STAGE, circleSpeed, edgeNear, holdNear, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
 
 const cast = () => WALKERS.map(spec => {
   const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
@@ -91,7 +91,8 @@ test('at home she is one black shape, and everything of hers comes back', () => 
 });
 
 test('the members stroll round about Venus, and go round her', () => {
-  assert.equal(MEMBERS.length, 4);
+  assert.equal(MEMBERS.length, 5);
+  assert.deepEqual(MEMBERS.map(({ color = 0 }) => color), [0, 0, 0, 0, 0x00ff66], "one in the green of Calabar's player");
   for (const at of [{ x: HOME.x, z: HOME.z + 6.6 }, { x: HOME.x + 4, z: HOME.z + 8 }]) for (const spec of MEMBERS) {
     const route = spec.route.map(corner), her = { x: route[0][0], z: route[0][1], route, next: 1, heading: 0, speed: 1.8 * spec.pace, turn: spec.turn };
     const corners = new Set();
@@ -127,9 +128,9 @@ test('nothing on screen is shown over the white between home and the street', as
   const [css, game] = await Promise.all([read('app/one/episode-one.css'), read('public/episode-one.js')]);
   const hidden = css.match(/\[data-at-home\], \[data-crossing\]\) :is\(([^)]*)\) \{ visibility: hidden/)[1];
   const fades = game.match(/HOME_HIDES = `([^`]*)`/)[1].split(',').map(name => name.trim());
-  assert.match(css, /\[data-crossing\] #home-exit \{ visibility: hidden/);
+  assert.match(css, /\[data-crossing\] :is\(#home-exit, #home-dance\) \{ visibility: hidden/);
   assert.match(hidden, /#controls-container/, 'Esc still opens the pause menu');
-  for (const name of fades) assert.ok(name === '#home-exit' || hidden.includes(name), name);
+  for (const name of fades) assert.ok(['#home-exit', '#home-dance'].includes(name) || hidden.includes(name), name);
 });
 
 test('home keeps the street camera, turned only by the hand, and can stand further back', async () => {
@@ -145,7 +146,11 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   let before = motion.camera(1 / 30);
   assert.equal(before.lens, 36);
   const size = (distance, half) => 1 / (distance * half), half = Math.tan(before.lens * Math.PI / 360);
-  assert.ok(Math.abs(size(before.distance, half) / size(street, 284 / 570) - 1) < 1e-6, 'she is as large as on the street');
+  assert.ok(Math.abs(size(before.distance, half) / size(street, 284 / 570) - 1 / HOME_VIEW.near) < 1e-6, 'it starts closer than the street');
+  motion.zoom(-1000 * Math.log(HOME_VIEW.near));
+  const whole = motion.camera(1 / 30);
+  assert.ok(Math.abs(size(whole.distance, half) / size(street, 284 / 570) - 1) < 1e-6, 'and zoomed out she is as large as on the street');
+  assert.ok(before.y > whole.y - whole.distance * 0.4 * Math.sin(0.237) + 0.1, 'up close it looks at her head, not her waist');
   assert.ok(Math.abs(before.pitch + 0.237) < 0.002, 'tilted down as Calabar was');
   motion.stageCamera(HOME_VIEW);
   assert.ok(Math.abs(motion.camera(1 / 30).distance - before.distance) < 1e-6, 'staging twice moves nothing');
@@ -170,9 +175,9 @@ test('home keeps the street camera, turned only by the hand, and can stand furth
   assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });
 
-test('the members wear silver glasses, and nobody stands guard', () => {
+test('Venus and the members wear silver glasses, and nobody stands guard', () => {
   const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
-  assert.match(source, /shape: guardSource/);
+  assert.equal(source.match(/shape: guardSource/g).length, 4, 'she, they, the dancers and the crowd');
   assert.doesNotMatch(source, /placeGuards|moveGuard/);
   const file = readFileSync(new URL('../public/episode-one/home-guard.glb', import.meta.url));
   const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
@@ -227,20 +232,13 @@ test('the leopards wear the CUPIDs\' own earring: whole on Venus, lighter on the
   for (const mesh of meshes) assert.ok('NORMAL' in mesh.primitives[0].attributes, 'with its own smooth shading');
 });
 
-test('the way out is the word EXIT in neon, with no door', () => {
-  const { width, letters } = exitLetters();
-  assert.equal(letters.length, 4);
-  assert.ok(width > 1.5 && width < 2.1);
-  letters.forEach((points, n) => {
-    const xs = points.map(([x]) => x), next = letters[n + 1]?.map(([x]) => x);
-    if (next) assert.ok(Math.min(...next) > Math.max(...xs), 'the letters stand apart');
-    for (const [x, y] of bendCorners(points)) assert.ok(y >= 0 && y <= 1 && Math.abs(x) <= width / 2 + 1e-9);
-  });
-  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
-  assert.equal(source.match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
+test('the way out is a plain line, with no sign, no door and no light of its own', () => {
+  const read = name => readFileSync(new URL(`../public/episode-one/${name}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('exit-door.js'), /CanvasTexture|transparent: true|AdditiveBlending/);
+  assert.equal(read('home-world.js').match(/buildDoor\(\{ width: door/g).length, 1, 'only the street has a doorway');
 });
 
-test('one line draws the doorway under the sign, from the floor up, over and down', () => {
+test('one line draws the doorway, from the floor up, over and down', () => {
   const line = doorLine({ width: 1.9, height: 2.35 });
   assert.deepEqual(line[0], [-0.95, 0]);
   assert.deepEqual(line.at(-1), [0.95, 0]);
@@ -291,4 +289,56 @@ test('two leopards passing close are heard across home, one rumble at a time', a
   assert.equal(audio.pass(11, 0), true);
   assert.equal(rumbles().length, 2);
   assert.ok(rumbles()[0].ends < context.currentTime + 0.5, 'the last one gives way');
+});
+
+test('home ends softly: she slows toward the edge, slides along it and turns back freely', () => {
+  const middle = { x: HOME.x, z: HOME.z + 9 }, out = at => Math.hypot(at.x - middle.x, at.z - middle.z);
+  const walk = (at, heading, seconds) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      const to = { x: at.x + Math.sin(heading) * 1.8 / 60, z: at.z + Math.cos(heading) * 1.8 / 60 }, back = holdNear(at, to);
+      at = { x: to.x + (back?.x ?? 0), z: to.z + (back?.z ?? 0) };
+      assert.ok(out(at) <= ROAM.edge + 1e-6);
+    }
+    return at;
+  };
+  for (let heading = 0; heading < Math.PI * 2; heading += 0.4) {
+    const first = walk(middle, heading, 3);
+    assert.ok(Math.abs(out(first) - 5.4) < 1e-6, 'free in the middle');
+    const edge = walk(first, heading, 20);
+    assert.ok(out(edge) > ROAM.edge - 0.6);
+    const along = walk(edge, heading + 1.2, 3);
+    assert.ok(Math.hypot(along.x - edge.x, along.z - edge.z) > 3, 'along the edge');
+    const home = walk(edge, heading + Math.PI, 2);
+    assert.ok(Math.abs(out(edge) - out(home) - 3.6) < 1e-6, 'straight back');
+  }
+  assert.ok(out(HOME) < ROAM.edge - 1, 'the way out is inside');
+  assert.ok(edgeNear({ x: HOME.x, z: HOME.z }) < 0.5, 'the way out stays within easy reach');
+});
+
+test('the silver at home is polished: a light glides over it, and it stands out of the mist', () => {
+  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
+  assert.match(source, /polish\(jewel, /);
+  assert.match(source, /polish\(mirror, /);
+  // Two materials cloned from one would otherwise share whichever shader was made first.
+  assert.match(source, /customProgramCacheKey = \(\) => 'home-visor'/);
+  const [, every, mist] = source.match(/SHEEN = \{ every: ([\d.]+), mist: ([\d.]+) \}/).map(Number);
+  assert.ok(every > 4 && mist > 0.3 && mist < 1, 'slow, and still in the mist');
+});
+
+test('she is seen clear as she arrives, and then the leopards begin to pass the lens', () => {
+  const lead = Number(readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8').match(/const LEAD = (\d+)/)[1]);
+  const venus = { x: HOME.x, z: HOME.z + 6.6 }, crossed = [];
+  for (const spec of [...MEMBERS, ...WALKERS]) {
+    const route = spec.route.map(corner), [[x, z], [nx, nz]] = route;
+    const one = { x, z, route, next: 1, heading: Math.atan2(nx - x, nz - z), speed: 1.8 * spec.pace, turn: spec.turn };
+    for (let i = 0; i < lead * 20; i++) patrol(one, 1 / 20, [STAGE]);
+    for (let t = 0; t < 15; t += 1 / 30) {
+      patrol(one, 1 / 30, [STAGE]);
+      const yaw = HOME_VIEW.yaw + t * Math.PI / 30, dx = Math.sin(yaw), dz = Math.cos(yaw), ox = venus.x - one.x, oz = venus.z - one.z;
+      const back = ox * dx + oz * dz;
+      if (back > 0.6 && back < 3.1 && Math.abs(ox * dz - oz * dx) < 0.6) { crossed.push(t); break; }
+    }
+  }
+  assert.ok(Math.min(...crossed) > 2.4, `${crossed}`);
+  assert.ok(crossed.length >= 2);
 });

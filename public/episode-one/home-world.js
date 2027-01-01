@@ -7,18 +7,25 @@
 // her movement, clothes and camera. Only one of the two places is ever drawn.
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
-import { createExitSign } from './exit-sign.js?v=exit-v2';
+import { createManners } from './home-manners.js?v=manners-v4';
+import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v2';
+import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v2';
+import { createCompany, createOperator, shotAt } from './home-circle.js?v=operator-v2';
+import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
 const TILE = 1.395; // Half as large again as Calabar's, whose camera stood further off.
+// How far from the middle Venus may wander: from `soft` metres on she is slowed, and at `edge` she goes no further out.
+// Beyond it the leopards still come and go in the mist, which is this much thicker for her out there.
+export const ROAM = { soft: 7.5, edge: 11, mist: 1.3 };
 // Calabar's own white haze, which thickens with the square of distance, for each street metre.
 const HAZE = 0.018 / 0.15;
 // Its camera too: off the grid of the floor, circling once a minute, through its own lens and tilted
 // down as it was, so the floor opens out ahead. Its lens is longer than Calabar's, so that it can stand
-// well back, with room for the leopards to pass before it, while Venus is the same size as on the street.
-export const HOME_VIEW = { yaw: -Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 36 };
+// well back from her. It starts close, on the silver and the silhouettes, and the player zooms out at will.
+export const HOME_VIEW = { yaw: -Math.atan2(18, 43), elevation: Math.atan2(11.25, 46.6), lift: 0.1, lens: 36, near: 0.6 };
 const CLEAR_VIEW = 0.8; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
 const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
@@ -27,19 +34,20 @@ export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now
 const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
 // Calabar's nine patrols, in its units; one unit is 15 cm here. Yellow ones shoulder her out of their way.
 const UNIT = 0.15;
-const BLACK = 0x000000, YELLOW = 0xffff00;
+const BLACK = 0x000000, YELLOW = 0xffff00, GREEN = 0x00ff66; // Calabar's own; the green was its player's.
 export const WALKERS = [
   { color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
   { color: BLACK, pace: 1.1, turn: 7, route: [[-62, 8], [0, -58], [62, 8], [0, 28]] },
   { color: BLACK, pace: 0.95, turn: 5.5, route: [[-78, -28], [-35, -64], [35, -64], [78, -28], [35, 18], [-35, 18]] },
   { color: BLACK, pace: 0.75, turn: 5, route: [[78, 18], [48, -50], [-6, -68], [-78, -18], [-34, 26]] },
-  { color: BLACK, pace: 1.05, turn: 7, route: [[-76, -54], [-8, 24], [76, -54], [18, -68]] },
+  { color: BLACK, pace: 1.05, turn: 7, route: [[-8, 24], [76, -54], [18, -68], [-76, -54]] },
   { color: BLACK, pace: 0.88, turn: 6, route: [[64, -68], [80, 2], [18, 30], [-62, 2], [-50, -60]] },
   { color: YELLOW, pace: 0.98, turn: 6.5, route: [[-42, -44], [0, -18], [42, -44], [0, -70]] },
   { color: YELLOW, pace: 0.9, turn: 6, route: [[-82, -12], [-52, -66], [6, -54], [-12, -8]] },
   { color: YELLOW, pace: 1.08, turn: 6.25, route: [[82, -12], [52, -66], [-6, -54], [12, -8]] },
 ];
 const ARRIVAL = 6.6; // Metres from the way out to where she steps in.
+const PROFILE = 2; // How far from the camera's line she is turned as she arrives, so her profile and an earring show as it circles.
 const LENS = [18, 33]; // Where Calabar's camera stood among the routes, and ours stands as she steps in.
 const LENS_BACK = 4.72; // Metres from her to the camera, over the ground.
 /** A corner of a route, in street metres. Calabar's z runs the other way from the street's. */
@@ -50,13 +58,17 @@ export const corner = ([x, z]) => [
 // The other society members, leopards too, in an earring and silver glasses. Two stroll right round Venus and two
 // beyond her, in the same units, and all go round her wherever she stands.
 export const MEMBERS = [
-  { pace: 0.8, turn: 5, route: [[-26, -6], [6, -16], [34, 2], [6, 23]] },
+  { pace: 0.8, turn: 5, route: [[34, 2], [6, 23], [-26, -6], [6, -16]] },
   { pace: 0.92, turn: 5.5, route: [[32, 8], [14, -26], [-24, -4], [-12, -32]] },
   { pace: 0.74, turn: 4.5, route: [[44, -22], [-10, -38], [-34, 10], [-14, -12], [24, -11]] },
-  { pace: 0.86, turn: 5, route: [[-40, -24], [24, -12], [40, 24], [-12, 24]] },
+  { pace: 0.86, turn: 5, route: [[40, 24], [-12, 24], [-40, -24], [24, -12]] },
+  { color: GREEN, pace: 0.96, turn: 5.5, route: [[26, -30], [34, 12], [-20, 6], [-16, -22]] },
 ];
 const SHOVE = 8.5 * UNIT, STANDING_ROOM = 1.15;
-const LEAD = 8; // Seconds the patrols have been walking when she steps in, so the first soon passes the lens.
+// Three dancers hold the floor at the middle of home, a little to the side of where she steps in, facing her.
+// Everybody walking goes round the whole of it. Each spot is metres to their left and ahead.
+export const STAGE = { x: HOME.x + 0.9, z: HOME.z + 11.2, room: 2.9, facing: Math.PI + 0.75, spots: [[0, 0.75], [1.7, -0.45], [-1.7, -0.45]] };
+const LEAD = 8; // Seconds the patrols have been walking when she steps in: she is seen clear for three, then they pass the lens.
 const STRIDE = 12 * UNIT; // Metres a second a leopard covers at its clip's own pace.
 const WALKER_HEIGHT = 1.9, WALKER_RADIUS = 0.72;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -80,7 +92,7 @@ export function entersDoor({ away, aside, facing, width = 1, foot = 0 }) {
 export function silhouette(model, shade) {
   const changed = [];
   model?.traverse(node => {
-    if (node.isMesh && /glasses/i.test(`${node.name} ${node.parent?.name}`)) { // Nobody wears them at home.
+    if (node.isMesh && /glasses/i.test(`${node.name} ${node.parent?.name}`)) { // Her own stay on the street; at home she has the society's.
       changed.push([node, 'visible', node.visible]);
       node.visible = false;
     } else if (node.isMesh) {
@@ -109,16 +121,16 @@ export function patrol(walker, delta, standing = []) {
     walker.x += dx / away * travel;
     walker.z += dz / away * travel;
   }
-  for (const { x, z } of standing) {
+  for (const { x, z, room = STANDING_ROOM } of standing) {
     const ox = walker.x - x, oz = walker.z - z, gap = Math.hypot(ox, oz);
-    if (gap >= STANDING_ROOM) continue;
+    if (gap >= room) continue;
     // A corner she stands on counts as reached.
-    if (Math.hypot(toX - x, toZ - z) < STANDING_ROOM) walker.next = (walker.route.findIndex(([cx, cz]) => cx === toX && cz === toZ) + 1) % walker.route.length;
+    if (Math.hypot(toX - x, toZ - z) < room) walker.next = (walker.route.findIndex(([cx, cz]) => cx === toX && cz === toZ) + 1) % walker.route.length;
     // Round the side she is already on, and never stuck behind anyone.
     const angle = gap > 1e-4 ? Math.atan2(ox, oz) : walker.heading + Math.PI, side = Math.sin(walker.heading - angle) < 0 ? -1 : 1;
-    const along = angle + side * travel / STANDING_ROOM;
-    walker.x = x + Math.sin(along) * STANDING_ROOM;
-    walker.z = z + Math.cos(along) * STANDING_ROOM;
+    const along = angle + side * travel / room;
+    walker.x = x + Math.sin(along) * room;
+    walker.z = z + Math.cos(along) * room;
   }
   const wentX = walker.x - fromX, wentZ = walker.z - fromZ;
   if (Math.hypot(wentX, wentZ) > 1e-4) {
@@ -126,6 +138,24 @@ export function patrol(walker, delta, standing = []) {
     walker.heading += clamp(Math.atan2(Math.sin(heading - walker.heading), Math.cos(heading - walker.heading)), -most, most);
   }
   return walker;
+}
+
+/** Between 0, in the open, and 1, at the edge of where she may wander. */
+export function edgeNear({ x, z }) {
+  const t = clamp((Math.hypot(x - HOME.x, z - CENTRE_Z) - ROAM.soft) / (ROAM.edge - ROAM.soft), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * What to take back of her move from `from` to `to`, or null. Only what leads outward is held, so that she
+ * slides along the edge, and turning back is free.
+ */
+export function holdNear(from, to) {
+  const dx = to.x - HOME.x, dz = to.z - CENTRE_Z, out = Math.hypot(dx, dz);
+  if (out <= ROAM.soft) return null;
+  const was = Math.hypot(from.x - HOME.x, from.z - CENTRE_Z);
+  const back = Math.max(Math.max(0, out - was) * edgeNear(to), out - ROAM.edge);
+  return back > 0 ? { x: -dx / out * back, z: -dz / out * back } : null;
 }
 
 /** How far a patroller who shoulders past `venus` moves her, or null. Only the yellow ones do. */
@@ -318,7 +348,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], groundShade = null, exit = null;
+  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, shapes = null, beat = 0, dancing = false, joined = 0, framing = 0, danced = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -343,10 +373,9 @@ export function createHomeWorld({
   }
   async function load() {
     buildFloor();
-    exit = createExitSign({ THREE, height: 1.1 * K, foot: 2.62 * K, door: { width: 1.9 * K, height: 2.35 * K }, haze: HAZE / K });
-    exit.sign.position.copy(at(HOME.x, 0, HOME.z));
-    exit.sign.rotation.y = Math.PI;
-    place.add(exit.sign);
+    exit = createExitDoor({ THREE, width: 1.9 * K, height: 2.35 * K, line: 0.02 * K, haze: HAZE / K });
+    exit.door.position.copy(at(HOME.x, 0, HOME.z));
+    place.add(exit.door);
     audio.load();
     const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v4');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
@@ -399,17 +428,23 @@ export function createHomeWorld({
     seeable = [];
     const add = (id, at, pull) => seeable.push({ id, at, pull });
     if (herself) add('venus', herself.face.head.getWorldPosition(new THREE.Vector3()), { venus: 0, member: 2.6 });
+    dancers.forEach((dancer, index) => add(`dancer${index}`, dancer.head.getWorldPosition(new THREE.Vector3()), { venus: company?.ringed ? 4.5 : 2.4, member: 1.6 }));
     members.forEach((member, index) => add(`member${index}`, member.face.head.getWorldPosition(new THREE.Vector3()), { venus: 1, member: 1.1 }));
     walkers.forEach((walker, index) => add(`walker${index}`, walker.model.position.clone().setY(walker.model.position.y + 1.2 * K), { venus: 1.5, member: 1 }));
   }
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
   // A leopard who looks about her, still or walking. Both shapes share the walk and the stillness, as their bones have the same names.
-  function createLeopard(stand, { shape = leopard, hoops, size = 0.34, whole = false, ...gaze }) {
-    const model = new THREE.Group(), body = cloneModel(shape.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
+  function createLeopard(stand, { shape = leopard, color = BLACK, hoops, size = 0.34, whole = false, near = false, ...gaze }) {
+    const model = new THREE.Group(), body = cloneModel(shape.scene), skin = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    // The dancers take less of the mist, so their legs read from across the floor.
+    if (near) {
+      skin.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix', 'fogFactor *= 0.45;\n\tgl_FragColor.rgb = mix')); };
+      skin.customProgramCacheKey = () => 'home-dancer';
+    }
     body.traverse(node => {
       if (!node.isMesh) return;
-      node.material = /shades/i.test(node.name) ? shield() : black;
+      node.material = /shades/i.test(node.name) ? shield() : skin;
       node.castShadow = node.receiveShadow = node.frustumCulled = false;
     });
     model.add(body);
@@ -447,13 +482,35 @@ export function createHomeWorld({
     return { model, body, mixer, walk, idle, face, gaze: createGaze(gaze), jewels };
   }
   let earrings = null;
+  // What makes silver look polished where all the light is soft and white: deep darks beside the lights, a band of
+  // light with a dark edge that glides over its curves as it moves, and less of the mist than anything else takes.
+  // On the smooth visor the band bends with the curve; through an earring's grooves it crosses the hoop and the name.
+  const SHEEN = { every: 5.5, mist: 0.55 };
+  const shine = { value: 0 };
+  function polish(material, { deep, over, lit, wash, wide, before }) {
+    material.onBeforeCompile = shader => {
+      shader.uniforms.shine = shine;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPhase; varying vec3 vOver;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOver = position;\nvPhase = (modelMatrix[3].x + modelMatrix[3].z) * ${(0.05 / K).toFixed(5)};`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPhase; varying vec3 vOver; uniform float shine;')
+        .replace('#include <opaque_fragment>', `outgoingLight = pow(max(outgoingLight, 0.0), vec3(${deep.toFixed(2)})) * 1.12;
+  float across = ${over} - (fract(shine + vPhase) * 4.0 - 2.0);
+  outgoingLight *= 1.0 - 0.5 * exp(-pow((across - 0.24) / 0.14, 2.0));
+  outgoingLight += (outgoingLight * ${lit.toFixed(2)} + vec3(${wash.toFixed(2)})) * exp(-pow(across / ${wide.toFixed(2)}, 2.0));
+  #include <opaque_fragment>`)
+        .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix', `fogFactor *= ${SHEEN.mist.toFixed(2)};\n\tgl_FragColor.rgb = mix`));
+      before?.(shader);
+    };
+  }
   const jewel = silver.clone();
   jewel.fog = true;
   jewel.emissive.setHex(0x1c1e22); // Darker between the lights, so its grooves show.
   jewel.roughness = 0.24;
+  polish(jewel, { deep: 1.95, lit: 3.4, wash: 0.1, wide: 0.2, over: 'dot(vec2(vOver.z, vOver.y + 0.5), vec2(1.7, 1.05)) + normal.x * 0.1' });
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
-  function look(one, id, delta, steps, pace) {
+  function look(one, id, delta, steps, pace, bid = null) {
     const { model, mixer, walk, idle, face, gaze } = one;
+    one.rig?.restore();
     face.restore();
     walk.setEffectiveWeight(steps).setEffectiveTimeScale(pace);
     idle.setEffectiveWeight(1 - steps);
@@ -463,9 +520,12 @@ export function createHomeWorld({
       const to = face.toward(at);
       return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
     }));
-    face.apply(gaze.yaw, gaze.pitch, -gaze.yaw * 0.1);
+    // What her manners ask of her head comes before whatever else she would look at.
+    const amount = bid?.amount ?? 0, yaw = gaze.yaw + ((bid?.yaw ?? 0) - gaze.yaw) * amount, pitch = gaze.pitch + ((bid?.pitch ?? 0) - gaze.pitch) * amount;
+    face.apply(yaw, pitch, -yaw * 0.1);
+    if (one.rig && joined) one.rig.blend(danceAt(beat, { calm: still(), stay: true }), ease(joined));
     // With her head turned they rest on her shoulder, and stand off a little more.
-    const rest = 0.08 + Math.abs(gaze.yaw) * 0.36, lift = Math.max(rest, hoopLift((walk.time - landing) / walk.getClip().duration * 2) * steps);
+    const rest = 0.08 + Math.abs(yaw) * 0.36, lift = Math.max(rest, hoopLift((walk.time - landing) / walk.getClip().duration * 2) * steps);
     for (const ring of one.jewels) {
       ring.lift += (lift - ring.lift) * (1 - Math.exp(-delta * 18));
       ring.hoop.rotation.z = ring.side * ring.lift;
@@ -482,34 +542,70 @@ export function createHomeWorld({
       const [bone, what] = name.split('.');
       return what === 'quaternion' && own.has(bone);
     }));
-    herself = { ...createLeopard(stand, { hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
+    // Venus in the same glasses as her society, and two great earrings.
+    herself = { ...createLeopard(stand, { shape: guardSource, hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
+    herself.walk.setEffectiveWeight(0);
+    herself.mixer.update(0);
+    herself.rig = createDancer(THREE, herself.model, K);
     herself.model.visible = false;
+    dancers = STAGE.spots.map(([left, ahead]) => {
+      const { model, face, mixer, walk, idle } = createLeopard(stand, { shape: guardSource, hoops: [], near: true });
+      // Only how she stands is taken from the clip; her dancing is worked out.
+      walk.stop();
+      idle.setEffectiveWeight(1);
+      mixer.update(0);
+      const s = Math.sin(STAGE.facing), c = Math.cos(STAGE.facing);
+      model.position.copy(at(STAGE.x + left * c + ahead * s, 0, STAGE.z - left * s + ahead * c));
+      model.rotation.y = Math.PI - STAGE.facing;
+      contacts.push({ model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'dancing' });
+      return { model, head: face.head, rig: createDancer(THREE, model, K) };
+    });
+    company = createCompany({ stage: STAGE, stance: dancers[0].rig.stance });
+    shapes = createCrowdShapes({ THREE, K, make: () => {
+      const sitter = createLeopard(stand, { shape: guardSource, hoops: [] }), red = new THREE.MeshBasicMaterial({ color: 0xff0000, toneMapped: false });
+      // How much of a drawing is her, how much her glasses, and how high on them.
+      const glass = new THREE.MeshBasicMaterial({ toneMapped: false });
+      glass.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = (position.y - 0.06) / 0.3;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <opaque_fragment>', 'gl_FragColor = vec4(1.0, 1.0, clamp(vHigh, 0.0, 1.0), 1.0);');
+      };
+      sitter.model.removeFromParent();
+      sitter.model.traverse(node => { if (node.isMesh) { if (!node.isSkinnedMesh) node.visible = false; else node.material = /shades/i.test(node.name) ? glass : red; } });
+      sitter.model.position.set(0, 0, 0); sitter.model.rotation.set(0, 0, 0);
+      return { model: sitter.model, done: () => { red.dispose(); glass.dispose(); }, pose: step => {
+        sitter.walk.setEffectiveWeight(step === null ? 0 : 1); sitter.idle.setEffectiveWeight(step === null ? 1 : 0);
+        sitter.walk.time = (step ?? 0) * sitter.walk.getClip().duration;
+        sitter.mixer.update(0);
+      } };
+    } });
+    place.add(shapes.group);
     // Each member wears one earring, smaller and of fewer pieces, and glasses.
     members = MEMBERS.map((spec, index) => {
-      const made = createLeopard(stand, { shape: guardSource, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
+      const made = createLeopard(stand, { shape: guardSource, color: spec.color, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
       made.walk.time = index * 0.31;
       contacts.push({ model: made.model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
       const route = spec.route.map(corner);
       return { ...made, pace: spec.pace, turn: spec.turn, speed: STRIDE * spec.pace, route };
     });
   }
-  // The members' mirrored glasses, in the silver of the earrings.
+  // Their mirrored glasses, in the silver of the earrings.
   let mirror = null;
   function shield() {
     if (mirror) return mirror;
-    mirror = jewel.clone();
+    mirror = jewel.clone(); // Its own shader, by the cache key below.
+    mirror.customProgramCacheKey = () => 'home-visor';
     mirror.roughness = 0.1;
     // All round them is white, which a plain mirror would only repeat. As chrome does, theirs holds a horizon:
     // pale sky deepening upward, and dark floor below. It bows across the shield and slides with the view.
-    mirror.onBeforeCompile = shader => {
+    polish(mirror, { deep: 1.55, lit: 0.5, wash: 0.7, wide: 0.11, over: 'dot(reflect(-normalize(vViewPosition), normal), vec3(0.62, 0.74, 0.26))', before: shader => {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShield = vec2(position.x, (position.y - 0.06) / 0.3);');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShield;')
-        .replace('#include <opaque_fragment>', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
+        .replace('outgoingLight = pow(', `float above = vShield.y + 0.3 - vShield.x * vShield.x * 0.35 + normal.x * 0.35;
   float sky = mix(1.0, 0.7, smoothstep(0.0, 1.3, above)), ground = mix(0.4, 0.85, smoothstep(0.0, 0.9, -above));
   outgoingLight *= mix(ground, sky, smoothstep(-0.05, 0.05, above));
-  #include <opaque_fragment>`);
-    };
+  outgoingLight = pow(`);
+    } });
     return mirror;
   }
   const startLoading = () => {
@@ -518,7 +614,7 @@ export function createHomeWorld({
     loadEveryone().catch(error => console.error('Home failed to load', error)).then(() => { ready.done = true; });
   };
 
-  let circling = 1, lastSeen = null;
+  let circling = 1, lastSeen = null, kept = null;
   let inside = false, crossing = null, armed = true, eye = null, hush = 1;
   const closePairs = new Set();
   const local = position => ({ x: position.x / K, z: street.entranceZ - position.z / K });
@@ -530,12 +626,16 @@ export function createHomeWorld({
     armed = false;
     getPlayer().stageCamera?.(next ? HOME_VIEW : null);
     circling = 1;
-    lastSeen = null;
-    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw });
+    if (!next) drum.stop();
+    lastSeen = kept = null;
+    if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw + PROFILE, yaw: HOME_VIEW.yaw });
     else if (!still() && getPlayer().leapFrom) getPlayer().leapFrom({ x: door.x, z: door.z, heading: -door.side * Math.PI / 2 });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
+  // The dancers' floor, wherever they have taken it.
+  const floor = { x: STAGE.x, z: STAGE.z, room: STAGE.room };
+  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio), operator = createOperator(), crowd = createCrowd();
   // Where a sound comes from, left to right, as the camera faces.
   const right = new THREE.Vector3(), toward = new THREE.Vector3();
   function sideOf(position) {
@@ -546,12 +646,12 @@ export function createHomeWorld({
   }
   function moveMember(member, index, delta, venus, heard) {
     const { model } = member;
-    patrol(member, delta, [venus]);
     model.position.copy(at(member.x, 0, member.z));
     model.rotation.y = Math.PI - member.heading;
-    if (heard && footfalls?.(member.walk.time, delta * member.pace))
+    const pace = member.pace * Math.max(0.45, member.go);
+    if (heard && member.go > 0.3 && footfalls?.(member.walk.time, delta * pace))
       sounds.paw(Math.hypot(member.x - venus.x, member.z - venus.z), sideOf(model.position));
-    look(member, `member${index}`, delta, 1, member.pace);
+    look(member, `member${index}`, delta, member.go, pace, member.bid);
   }
   // She goes wherever Venus is walked, in her own shape.
   function moveHerself(delta, venus) {
@@ -569,20 +669,104 @@ export function createHomeWorld({
   // Everyone is back where she began each time Venus comes home.
   function gather() {
     for (const member of members) member.gaze.reset();
+    beat = joined = framing = taken = shotTime = danced = 0;
+    crowd.reset();
+    for (const member of members) member.watching = null;
+    dancing = false;
+    company?.reset();
+    Object.assign(floor, { x: STAGE.x, z: STAGE.z, room: STAGE.room });
+    manners.reset(members);
     if (herself) { herself.pace = 0; herself.was = null; herself.gaze.reset(); herself.model.visible = false; }
     for (const walker of [...walkers, ...members]) {
       const [first, second] = walker.route;
       Object.assign(walker, { x: first[0], z: first[1], next: 1, heading: Math.atan2(second[0] - first[0], second[1] - first[1]) });
-      for (let i = 0; i < LEAD * 20; i++) patrol(walker, 1 / 20);
+      for (let i = 0; i < LEAD * 20; i++) patrol(walker, 1 / 20, [STAGE]);
+    }
+  }
+  function moveDancers(delta, venus) {
+    if (!dancers.length) return;
+    beat += delta * TEMPO / 60;
+    company.update(beat, delta, venus, { calm: still(), wide: dancing });
+    Object.assign(floor, company.floor);
+    let nearest = dancers[0], away = Infinity;
+    company.dancers.forEach(({ x, z, heading, pose }, n) => {
+      const dancer = dancers[n], off = Math.hypot(x - venus.x, z - venus.z);
+      dancer.model.position.copy(at(x, 0, z));
+      dancer.model.rotation.y = Math.PI - heading;
+      dancer.rig.pose(pose);
+      if (off < away) { away = off; nearest = dancer; }
+    });
+    drum.update(beat, company.ringed ? 0 : Math.hypot(venus.x - STAGE.x, venus.z - STAGE.z), company.ringed ? 0 : sideOf(nearest.model.position));
+  }
+  /** Whether she is near enough to dance with them. */
+  const canDance = () => Boolean(inside && !crossing && herself?.rig && lastSeen && Math.hypot(lastSeen.x - company.centre.x, lastSeen.z - company.centre.z) < 5 &&
+    (company.ringed || (still() && Math.hypot(lastSeen.x - STAGE.x, lastSeen.z - STAGE.z) < 4.2)));
+  // While they ring her, the camera comes in behind her shoulder and goes slowly round inside the ring.
+  function takeCamera(player, moving, delta) {
+    if (moving || !canDance()) dancing = false;
+    joined = clamp(joined + (dancing ? 1 : -1) * delta * 2, 0, 1);
+    const held = Boolean(company?.ringed) && !still();
+    taken = clamp(taken + (held ? 0.55 : -0.8) * delta, 0, 1);
+    framing += ((dancing ? 1 : 0) - framing) * (1 - Math.exp(-delta * 1.6));
+    shotTime = taken ? shotTime + delta : 0;
+    const shot = shotAt(shotTime, framing);
+    if (taken) {
+      // It moves with her once she dances. Until then it only feels what the others are dancing.
+      const carried = operator.update(beat, danceAt(beat, { stay: true }), 0.45 + 0.55 * ease(framing), delta);
+      const way = Math.PI - player.visibleModel.rotation.y, s = Math.sin(way), c = Math.cos(way), { aside, ahead } = carried;
+      Object.assign(shot, carried, { x: -c * aside + s * ahead, z: s * aside + c * ahead });
+    } else operator.reset();
+    player.stageShot?.(taken ? shot : null, ease(taken));
+    return held ? shot.turn : 0;
+  }
+  // Once she has danced a little, word gets round: the members take the front row and the rest come out of the mist.
+  const facing = new THREE.Vector3();
+  function moveCrowd(delta, venus) {
+    danced = dancing ? danced + delta : 0;
+    if (danced > 0.25 && !crowd.open) {
+      crowd.start(company.centre);
+      const free = members.filter(member => !manners.act?.who.includes(member)), turn = Math.random() * Math.PI;
+      // Everyone to the place nearest her, going round in the order they already stand.
+      const round = member => Math.atan2(member.x - crowd.centre.x, member.z - crowd.centre.z);
+      free.sort((a, b) => round(a) - round(b)).forEach((member, n) => {
+        const angle = (free.length ? round(free[0]) : turn) + n * Math.PI * 2 / free.length;
+        member.watching = { x: crowd.centre.x + Math.sin(angle) * CROWD.front, z: crowd.centre.z + Math.cos(angle) * CROWD.front };
+      });
+    } else if (!dancing && crowd.open) {
+      crowd.stop();
+      for (const member of members) member.watching = null;
+    }
+    eye?.getWorldDirection(facing);
+    crowd.update(delta, venus, eye && local(eye.position), eye && Math.atan2(facing.x, -facing.z), [...walkers, ...members]);
+  }
+  // A member in the front row walks to her place, turns to the dance and stays.
+  function watch(member, delta) {
+    const { watching } = member, left = Math.hypot(watching.x - member.x, watching.z - member.z), want = left > (member.go < 0.05 ? 0.3 : 0.06) ? clamp(left / 0.8, 0.3, 1) : 0;
+    member.bid = null;
+    member.go += (want - member.go) * (1 - Math.exp(-delta * 5));
+    if (want) {
+      const step = { ...member, route: [[watching.x, watching.z], [watching.x, watching.z]], next: 0 };
+      patrol(step, delta * member.go, [floor]);
+      Object.assign(member, { x: step.x, z: step.z, heading: step.heading });
+    } else {
+      const off = Math.atan2(crowd.centre.x - member.x, crowd.centre.z - member.z) - member.heading;
+      member.heading += clamp(Math.atan2(Math.sin(off), Math.cos(off)) * 4, -2, 2) * delta;
+      if (member.go < 0.01) member.go = 0;
     }
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
+    moveDancers(delta, venus);
     gatherSights();
     moveHerself(delta, venus);
     const heard = nearestFew([...walkers, ...members].map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
+    moveCrowd(delta, venus);
+    for (const member of members) if (member.watching) watch(member, delta);
+    manners.update(members.filter(member => !member.watching), delta, venus, eye && local(eye.position));
+    // Calabar's leopards yield to nobody who walks, but go round a member who has stopped.
+    const stopped = [floor, ...members.filter(member => member.go < 0.3)];
     walkers.forEach((walker, index) => {
-      patrol(walker, delta);
+      patrol(walker, delta, stopped);
       const shove = shoulder(walker, venus);
       if (shove) getPlayer().shove?.(shove.x, shove.z);
       walker.model.position.copy(at(walker.x, 0, walker.z));
@@ -619,6 +803,15 @@ export function createHomeWorld({
     get crossing() { return crossing !== null; },
     door, walkers: contacts,
     get members() { return members; },
+    get dancers() { return dancers; },
+    get company() { return company; },
+    get crowd() { return crowd; },
+    get canDance() { return canDance(); },
+    get dancing() { return dancing; },
+    /** Venus joins the dance, or leaves it. */
+    dance(on = !dancing) { dancing = on && canDance(); return dancing; },
+    /** What a member is doing besides walking, if anything. */
+    get act() { return manners.act; },
     /** Venus as she is at home. */
     get herself() { return herself; },
     /** How much of the street is still heard: it is breathed in at the door and let go again after. */
@@ -636,10 +829,15 @@ export function createHomeWorld({
       let near = inside ? 1 : 0;
       if (venus && inside) {
         moveWalkers(step, venus);
+        shine.value = (shine.value + step / SHEEN.every) % 1;
         const moving = lastSeen !== null && Math.hypot(venus.x - lastSeen.x, venus.z - lastSeen.z) > 0.05 * step;
         lastSeen = venus;
+        const back = holdNear(kept ?? venus, venus);
+        if (back) player.shove?.(back.x, back.z);
+        kept = back ? { x: venus.x + back.x, z: venus.z + back.z } : venus;
         circling = circleSpeed(circling, moving, step);
-        if (!still() && !moving) player.driftCamera?.(CIRCLE * circling * step, HANDS_OFF);
+        const turn = takeCamera(player, moving, step);
+        if (!still() && !moving) player.driftCamera?.((turn || CIRCLE) * circling * step, turn ? 2 : HANDS_OFF);
         const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
         if (away > 1.3) armed = true;
         if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: exit ? exit.width / K : door.width })) crossing = { time: 0, to: false };
@@ -680,7 +878,10 @@ export function createHomeWorld({
     /** Draws home in place of the street. Everything left on the street is skipped. */
     render(renderer, camera) {
       eye = camera;
-      exit?.face(camera);
+      if (shapes) {
+        shapes.draw(renderer);
+        shapes.show(crowd.watchers, { place: (x, z) => at(x, 0, z), camera, beat, shine: shine.value, still: still() });
+      }
       const fog = scene.fog, background = scene.background;
       for (const child of world.children) {
         if (child === place || !child.visible || child.position.x > HOME.x * K / 2 ||
@@ -692,7 +893,7 @@ export function createHomeWorld({
       const seen = getPlayer()?.visibleModel, restore = herself ? () => {} : silhouette(seen, shade);
       if (seen && herself) seen.visible = false;
       scene.background = white;
-      haze.density = seen ? clearHaze(camera, seen) : HAZE / K;
+      haze.density = (seen ? clearHaze(camera, seen) : HAZE / K) * (kept ? 1 + (ROAM.mist - 1) * edgeNear(kept) : 1);
       scene.fog = haze;
       try { renderer.render(scene, camera); } finally {
         if (seen) seen.visible = true;

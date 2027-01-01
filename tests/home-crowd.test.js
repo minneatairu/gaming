@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CROWD, SIDES, createCrowd, sideAt } from '../public/episode-one/home-crowd.js';
+
+const seeded = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
+const venus = { x: 600, z: 9 }, camera = { x: 602.2, z: 9 };
+const run = (crowd, seconds, each = () => {}) => { for (let t = 0; t < seconds; t += 1 / 30) { crowd.update(1 / 30, venus, camera, 0.4); each(t); } };
+const out = one => Math.hypot(one.x - venus.x, one.z - venus.z);
+
+test('they arrive on foot out of the mist, a few and then many, and turn to watch', () => {
+  const crowd = createCrowd({ random: seeded() }), counts = {}, there = {}, was = new Map(), near = t => there[t];
+  crowd.start(venus);
+  let walked = 0;
+  run(crowd, 42, t => {
+    counts[Math.round(t)] = crowd.watchers.length;
+    there[Math.round(t)] = crowd.watchers.filter(one => Math.hypot(one.toX - one.x, one.toZ - one.z) < 1.2).length;
+    for (const one of crowd.watchers) {
+      const before = was.get(one);
+      if (before) assert.ok(Math.hypot(one.x - before.x, one.z - before.z) * 30 < 5, 'nobody jumps');
+      else assert.ok(out(one) > 14, 'nobody appears close by');
+      if (one.speed > 1 && one.go > 0.9) walked++;
+      was.set(one, { x: one.x, z: one.z });
+    }
+  });
+  assert.ok(counts[1] >= 5 && counts[1] < 45 && counts[3] > 50 && counts[3] < 130, JSON.stringify(counts));
+  assert.equal(counts[8], CROWD.count, 'nobody waits long for them');
+  assert.ok(near(10) > CROWD.count * 0.8, `${near(10)} are there after ten seconds`);
+  assert.ok(walked > 1000);
+  const settled = crowd.watchers.filter(one => one.go < 0.05);
+  assert.ok(settled.length > CROWD.count * 0.9, `${settled.length} have settled`);
+  for (const one of settled) {
+    const off = Math.atan2(venus.x - one.x, venus.z - one.z) - one.heading;
+    assert.ok(Math.cos(off) > 0.9, 'she watches the dance');
+  }
+});
+
+test('they leave the dance and the camera room, and do not stand in one another', () => {
+  const crowd = createCrowd({ random: seeded(23) });
+  crowd.start(venus);
+  run(crowd, 45);
+  for (const one of crowd.watchers) {
+    assert.ok(out(one) > 5.2);
+    for (const other of crowd.watchers) if (other !== one) assert.ok(Math.hypot(one.x - other.x, one.z - other.z) > 0.45);
+  }
+});
+
+test('when the dance is over they wander off into the mist, and come back if it starts again', () => {
+  const crowd = createCrowd({ random: seeded(5) });
+  crowd.start(venus); run(crowd, 30);
+  crowd.stop(); run(crowd, 4);
+  assert.ok(crowd.watchers.length > CROWD.count / 2, 'they linger');
+  crowd.start(venus); run(crowd, 40);
+  assert.equal(crowd.watchers.length, CROWD.count);
+  crowd.stop(); run(crowd, 25);
+  assert.equal(crowd.watchers.length, 0);
+});
+
+test('a shape is found for every side she is seen from', () => {
+  for (let degrees = -180; degrees <= 180; degrees += 3) {
+    const [side, next, over] = sideAt(degrees * Math.PI / 180);
+    assert.ok(Math.abs(SIDES[side] + (SIDES[side + 1] - SIDES[side]) * next - Math.abs(degrees)) < 1e-6);
+    if (degrees && Math.abs(degrees) < 180) assert.equal(over, degrees < 0);
+  }
+});

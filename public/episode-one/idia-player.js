@@ -1327,6 +1327,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     if (leap) filmLeap(step);
     camera.lookAt(controls.target);
+    if (view.roll) camera.rotateZ(view.roll);
     camera.updateMatrixWorld();
   }
 
@@ -1386,7 +1387,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     motion.setOrbitYaw?.(motion.player.a + 0.85);
   }
 
-  function relocate({ x, z, heading }) {
+  function relocate({ x, z, heading, yaw = heading }) {
     chairSeat = standingFromChair = leap = null;
     clearInput();
     resetGumZoom();
@@ -1396,7 +1397,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     headTracker.reset({ immediate: true });
     character?.motionVisual.scale.setScalar(1);
     syncMotionHeight();
-    motion.reset(x, z, heading);
+    motion.reset(x, z, heading, yaw);
     root.position.set(x * street.scale, groundLevel, (street.entranceZ - z) * street.scale);
     root.position.y += street.elevation(root.position);
     root.rotation.y = Math.PI - heading;
@@ -1621,7 +1622,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     clearProcessionPose,
     setCameraDistance: motion.setCameraDistance,
     leapFrom, get leaping() { return leap !== null; },
-    stageCamera: motion.stageCamera, shove: motion.shove, driftCamera: motion.driftView,
+    stageCamera: motion.stageCamera, stageShot: motion.stageShot, shove: motion.shove, driftCamera: motion.driftView,
     start, stop, update, switchPlayer, preparePlayer, relocate, poseForCinematic, poseForBriefingMotorcycle, clearBriefingRidePose, clearInput, followCamera, getGameplayCameraPose, prepareBriefingHandoffCamera, facePosition, triggerJump, completeEntranceCamera,
     get footprint() { return character?.footprint; },
     get variant() { return character?.variant; },

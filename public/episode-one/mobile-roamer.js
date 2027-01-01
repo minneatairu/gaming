@@ -1,4 +1,4 @@
-import { createIgunStreet } from '/episode-one/igun-street.js?v=calabar-walk-v5';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=home-crowd-v2';
 import { chooseCupidColor, createCupidFinishes, finishCupidMesh } from '/episode-one/cast.js?v=cupid-materials';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';

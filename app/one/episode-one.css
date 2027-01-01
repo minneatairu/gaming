@@ -7772,7 +7772,8 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     #restitution-radio-hud, #venus-goals, #roster-list, #bronze-pickup-amount, #cupid-performance-notice, #power-notice, .world-prompt,
     .cupid-name-tag, .game-disclaimer, #controls-container) { visibility: hidden; }
 
-#home-exit {
+#home-exit,
+#home-dance {
     position: absolute;
     top: max(22px, env(safe-area-inset-top));
     left: 50%;
@@ -7791,9 +7792,10 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     transform: translateX(-50%);
     touch-action: manipulation;
 }
-.episode-one[data-at-home] #home-exit { display: inline-flex; }
-.episode-one[data-crossing] #home-exit { visibility: hidden; }
-#home-exit kbd {
+#home-dance { top: auto; bottom: max(26px, env(safe-area-inset-bottom)); }
+.episode-one[data-at-home] :is(#home-exit, #home-dance:not([hidden])) { display: inline-flex; }
+.episode-one[data-crossing] :is(#home-exit, #home-dance) { visibility: hidden; }
+:is(#home-exit, #home-dance) kbd {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -7803,9 +7805,9 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     border-radius: 4px;
     font: inherit;
 }
-#home-exit:hover { color: #fff; }
-#home-exit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
-@media (hover: none) and (pointer: coarse) { #home-exit kbd { display: none; } }
+:is(#home-exit, #home-dance):hover { color: #fff; }
+:is(#home-exit, #home-dance):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+@media (hover: none) and (pointer: coarse) { :is(#home-exit, #home-dance) kbd { display: none; } }
 
 /* Calabar's own heavy vignette, lighter on small screens as it was there. */
 .episode-one[data-at-home] #vignette {
