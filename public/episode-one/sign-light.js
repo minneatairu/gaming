@@ -2,8 +2,10 @@
 // out from the letters showing at that moment, patch by patch along its length.
 
 const mix = (a, b, t) => a + (b - a) * t;
-// What the border gives off: blue and green together, or the clinic's pinks.
-const BORDER = [.16, .74, 1], PINK_BORDER = [1, .44, .76];
+// What the border gives off: blue and green together, the clinic's pinks, or home's red, orange and pink.
+const BORDERS = [[.16, .74, 1], [1, .44, .76], [1, .17, .16]], BORDER = BORDERS[0];
+/** Which of the three a sign has. */
+export const borderOf = spec => spec?.home ? 2 : spec?.pink ? 1 : 0;
 
 // Running totals of the lettering's colour, so the average of any stretch is one subtraction.
 export function letterTotals(runs, period, colorOf) {
@@ -53,7 +55,7 @@ export function createSignLight(signs, offsetOf) {
         sign.glow = [0, 0, 0];
         for (let patch = 0; patch < PATCHES; patch++) {
           // Each patch reaches a little into its neighbours, as light does.
-          const now = signGlow(sign.totals, (from + Math.floor((patch - .5) * wide) + sign.period) % sign.period, wide * 2, sign.spec?.pink ? PINK_BORDER : BORDER);
+          const now = signGlow(sign.totals, (from + Math.floor((patch - .5) * wide) + sign.period) % sign.period, wide * 2, BORDERS[borderOf(sign.spec)]);
           for (let k = 0; k < 4; k++) {
             const at = (i * PATCHES + patch) * 4 + k;
             levels[at] = mix(levels[at], now[k], ease);

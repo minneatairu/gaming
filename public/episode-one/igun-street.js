@@ -7,14 +7,14 @@ import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
 import { createHeightProfile } from './surface-contact.js?v=home-leopard-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
-import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=home-leopard-v1';
-import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=home-leopard-v1';
+import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=red-home-v1';
+import { borderOf, createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=red-home-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
-import { buildCathedral, churchRelief, churchWeather, homeLight, SERPENT_PLACE } from './cathedral.js?v=bird-v1';
-import { buildSerpent, serpentLight, serpentShader } from './neon-serpent.js?v=bird-v1';
-import { buildRoofBird } from './roof-bird.js?v=bird-v1';
+import { buildCathedral, churchRelief, churchWeather, homeLight, SERPENT_PLACE } from './cathedral.js?v=terracotta-v1';
+import { buildSerpent, serpentLight, serpentShader } from './neon-serpent.js?v=red-home-v1';
+import { buildRoofBird } from './roof-bird.js?v=red-home-v1';
 import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=home-leopard-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
 import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=home-leopard-v1';
@@ -3462,7 +3462,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     });
   }
   {
-    const spec = { message: 'Welcome Home, Please Enter', color: '#3A93FF', palette: ['#1F7DFF'], speed: 18, phase: 3, light: 6 };
+    const spec = { message: 'Welcome Home Leopards!', color: '#FF2A1C', palette: ['#FF1A12'], home: true, speed: 18, phase: 3, light: 6 };
     const { side, z } = cathedral, { front, ends, top, height } = cathedral.sign, vertices = [];
     const { cols, faces, collisionBoxes } = ledCase(ends.map(end => [front, end]), [top, top], height, .07, vertices);
     const image = makeNeonFace(spec);
@@ -8943,7 +8943,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       if (restitutionFm.onAirTicker) {
         const sign = restitutionFm.onAirTicker;
         gl.uniform4f(U.tickerInfo, sign.cols, sign.atlasWidth, tickerOffset(sign, habitationTime), sign.period);
-        gl.uniform2f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase, sign.spec.pink ? 1 : 0);
+        gl.uniform2f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase, borderOf(sign.spec));
         draw(sign.mesh, 13, sign.texture);
       }
       if (stationPowered && activity) draw(restitutionFm.litWindowsMesh, 9);
@@ -8959,7 +8959,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     if (salonWideTexture) draw(salonWideSign.mesh, 12, salonWideTexture);
     for (const sign of neonSigns) {
       gl.uniform4f(U.tickerInfo, sign.cols, sign.atlasWidth, tickerOffset(sign, habitationTime), sign.period);
-      gl.uniform2f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase, sign.spec.pink ? 1 : 0);
+      gl.uniform2f(U.tickerBorder, Math.floor(habitationTime * 12) + sign.spec.phase, borderOf(sign.spec));
       draw(sign.mesh, 13, sign.texture);
     }
     {
