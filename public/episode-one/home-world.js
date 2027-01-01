@@ -31,7 +31,7 @@ export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now
 const NEAR_DOOR = 18; // Metres from the door at which home starts to load.
 // Calabar's nine patrols, in its units; one unit is 15 cm here. Yellow ones shoulder her out of their way.
 const UNIT = 0.15;
-const BLACK = 0x000000, YELLOW = 0xffff00;
+const BLACK = 0x000000, YELLOW = 0xffff00, GREEN = 0x00ff66; // Calabar's own; the green was its player's.
 export const WALKERS = [
   { color: BLACK, pace: 0.85, turn: 6, route: [[-70, -62], [70, -62], [70, 14], [-70, 14]] },
   { color: BLACK, pace: 1.1, turn: 7, route: [[-62, 8], [0, -58], [62, 8], [0, 28]] },
@@ -58,6 +58,7 @@ export const MEMBERS = [
   { pace: 0.92, turn: 5.5, route: [[32, 8], [14, -26], [-24, -4], [-12, -32]] },
   { pace: 0.74, turn: 4.5, route: [[44, -22], [-10, -38], [-34, 10], [-14, -12], [24, -11]] },
   { pace: 0.86, turn: 5, route: [[-40, -24], [24, -12], [40, 24], [-12, 24]] },
+  { color: GREEN, pace: 0.96, turn: 5.5, route: [[26, -30], [34, 12], [-20, 6], [-16, -22]] },
 ];
 const SHOVE = 8.5 * UNIT, STANDING_ROOM = 1.15;
 const LEAD = 8; // Seconds the patrols have been walking when she steps in, so the first soon passes the lens.
@@ -427,11 +428,11 @@ export function createHomeWorld({
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
   // A leopard who looks about her, still or walking. Both shapes share the walk and the stillness, as their bones have the same names.
-  function createLeopard(stand, { shape = leopard, hoops, size = 0.34, whole = false, ...gaze }) {
-    const model = new THREE.Group(), body = cloneModel(shape.scene), black = new THREE.MeshBasicMaterial({ color: BLACK, toneMapped: false });
+  function createLeopard(stand, { shape = leopard, color = BLACK, hoops, size = 0.34, whole = false, ...gaze }) {
+    const model = new THREE.Group(), body = cloneModel(shape.scene), skin = new THREE.MeshBasicMaterial({ color, toneMapped: false });
     body.traverse(node => {
       if (!node.isMesh) return;
-      node.material = /shades/i.test(node.name) ? shield() : black;
+      node.material = /shades/i.test(node.name) ? shield() : skin;
       node.castShadow = node.receiveShadow = node.frustumCulled = false;
     });
     model.add(body);
@@ -510,7 +511,7 @@ export function createHomeWorld({
     herself.model.visible = false;
     // Each member wears one earring, smaller and of fewer pieces, and glasses.
     members = MEMBERS.map((spec, index) => {
-      const made = createLeopard(stand, { shape: guardSource, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
+      const made = createLeopard(stand, { shape: guardSource, color: spec.color, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
       made.walk.time = index * 0.31;
       contacts.push({ model: made.model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
       const route = spec.route.map(corner);

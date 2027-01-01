@@ -91,7 +91,8 @@ test('at home she is one black shape, and everything of hers comes back', () => 
 });
 
 test('the members stroll round about Venus, and go round her', () => {
-  assert.equal(MEMBERS.length, 4);
+  assert.equal(MEMBERS.length, 5);
+  assert.deepEqual(MEMBERS.map(({ color = 0 }) => color), [0, 0, 0, 0, 0x00ff66], "one in the green of Calabar's player");
   for (const at of [{ x: HOME.x, z: HOME.z + 6.6 }, { x: HOME.x + 4, z: HOME.z + 8 }]) for (const spec of MEMBERS) {
     const route = spec.route.map(corner), her = { x: route[0][0], z: route[0][1], route, next: 1, heading: 0, speed: 1.8 * spec.pace, turn: spec.turn };
     const corners = new Set();
