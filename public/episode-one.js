@@ -25,6 +25,7 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
+import { createStarField } from '/episode-one/star-field.js?v=stars-v1';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=plain-light-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=reactions-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
@@ -1358,8 +1359,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const contactShadowGroup = new THREE.Group();
         contactShadowGroup.renderOrder = 2;
         rotatingWorld.add(contactShadowGroup);
+        const starField = createStarField({ THREE, scene });
         const vanityMirror = createVanityMirror({
-            THREE, renderer, scene, street, hidden: [shadowPlane, perchShadow.mesh, contactShadowGroup],
+            THREE, renderer, scene, street, hidden: [shadowPlane, perchShadow.mesh, contactShadowGroup, starField.points],
         });
         const contactShadowTexture = (() => {
             const c = document.createElement('canvas');
@@ -3255,6 +3257,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     }
                 }
                 followStreetPower();
+                starField.update({
+                    delta: shadowFrameDt, power: street.powerAt(camera.position).supply, height: renderer.domElement.height,
+                    still: settings.reduced, visible: settings.visuals && !rosterPortrait,
+                });
                 street.frame(scene, camera, idiaPlayer.visibleModel?.position, settings.reduced || (!introCinematic?.active && (isPaused || isInfoModalOpen())), guards, inspectionDialog.open && !settings.reduced, bblCinematic?.speed ?? 1);
                 const cinematicPreset = introCinematic?.active ? introCinematic.phase : bblCinematic?.active ? 'clinic' : null;
                 if (!cinematicLookFailed) {
