@@ -347,7 +347,7 @@ export function createHomeWorld({
     buildFloor();
     place.add(buildDoor({ width: door.width, height: door.height, night: true, position: at(HOME.x, 0, HOME.z), yaw: Math.PI }));
     audio.load();
-    const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v2');
+    const source = await loader.loadAsync('/episode-one/home-leopard.glb?v=round-v3');
     const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.ShaderMaterial({
       uniforms: { haze: { value: HAZE / K } },
       vertexShader: 'varying vec2 vUv; varying float off; uniform float haze; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); off = length(p.xyz) * haze; gl_Position = projectionMatrix * p; }',
@@ -466,7 +466,7 @@ export function createHomeWorld({
     }
   }
   async function loadEveryone() {
-    const [guardSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v2'), load()]);
+    const [guardSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=round-v3'), load()]);
     placeGuards(guardSource);
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
