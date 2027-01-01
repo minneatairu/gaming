@@ -26,12 +26,13 @@ import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
 import { createHomeWorld } from '/episode-one/home-world.js?v=exit-leap-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=clean-clay-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=cupid-light-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
+import { createCupidLight } from '/episode-one/cupid-light.js?v=cupid-light-v1';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
 import { readPreferences, volume } from '/episode-one/preferences.js?v=no-breath-v1';
 import { setupSettings } from '/episode-one/settings.js?v=no-breath-v1';
@@ -3132,6 +3133,28 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const stylePreview = createStylePreview(THREE, scene, renderer);
         const cupidFinishes = createCupidFinishes(THREE, cupidColor);
         const venusStyle = createVenusStyle(THREE, loader, stylePreview, cupidFinishes.ear);
+        // Each CUPID wears a skin of its own, lit by whatever part of the street it is standing in.
+        const cupidLights = new Map(), cupidLightProbe = new THREE.Vector3();
+        function lightCupidByStreet(cupid) {
+            const skin = cupidFinishes.body.clone();
+            applyRimGlow(skin, cupidColor);
+            cupidLights.set(cupid, createCupidLight(THREE, skin));
+            cupid.traverse(node => {
+                if (node.isMesh) node.material = Array.isArray(node.material)
+                    ? node.material.map(finish => finish === cupidFinishes.body ? skin : finish)
+                    : node.material === cupidFinishes.body ? skin : node.material;
+            });
+        }
+        function updateCupidLights() {
+            for (const [cupid, light] of cupidLights) {
+                let root = cupid, shown = cupid.visible;
+                while (root.parent) { root = root.parent; shown &&= root.visible; }
+                if (root !== scene || !shown) continue;
+                cupid.getWorldPosition(cupidLightProbe);
+                cupidLightProbe.y += 9; // About the chest.
+                light.set(street.lightsNear(cupidLightProbe));
+            }
+        }
         const collectionPassengers = [];
         function positionCollectionPassengers() {
             for (const passenger of collectionPassengers) {
@@ -3249,6 +3272,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     }
                 }
                 followStreetPower();
+                if (!homeWorld?.inside) updateCupidLights();
                 starField.update({
                     delta: shadowFrameDt, power: street.powerAt(camera.position).level, height: renderer.domElement.height,
                     still: settings.reduced, visible: settings.visuals && !rosterPortrait && !homeWorld?.inside,
@@ -4609,6 +4633,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 node.frustumCulled = false;
                 finishCupidMesh(node, cupidFinishes, true);
             });
+            lightCupidByStreet(cupid);
             applyCastFill(cupid);
             scaleCupid(cupid);
             const clip = seatedCupidClip(asset);
@@ -4803,6 +4828,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     }
                 });
 
+                lightCupidByStreet(clone);
                 applyCastFill(clone);
                 const box = new THREE.Box3().setFromObject(clone);
                 const finalScale = scaleCupid(clone, box);
@@ -5216,6 +5242,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                         node.receiveShadow = true;
                     }
                 });
+                lightCupidByStreet(clone);
                 applyCastFill(clone);
                 const box = new THREE.Box3().setFromObject(clone);
                 const finalScale = scaleCupid(clone, box);
