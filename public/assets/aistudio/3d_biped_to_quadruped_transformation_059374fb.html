@@ -392,6 +392,13 @@
 
                 <div>
                     <div class="flex justify-between text-slate-400 mb-1">
+                        <span>Kneel Before Melting</span>
+                        <span id="val-kneel-depth" class="font-mono text-slate-200">0.00</span>
+                    </div>
+                    <input id="slider-kneel-depth" type="range" min="0" max="1" step="0.05" value="0.00" class="w-full" />
+                </div>
+                <div>
+                    <div class="flex justify-between text-slate-400 mb-1">
                         <span>Kneel / Crawl Fold</span>
                         <span id="val-crouch" class="font-mono text-slate-200">0.92</span>
                     </div>
@@ -684,9 +691,9 @@
                 <div>
                     <div class="flex justify-between text-slate-400 mb-1">
                         <span>Bloom Glow</span>
-                        <span id="val-bloom" class="font-mono text-slate-200">0.26</span>
+                        <span id="val-bloom" class="font-mono text-slate-200">0.12</span>
                     </div>
-                    <input id="slider-bloom" type="range" min="0" max="1.2" step="0.02" value="0.26" class="w-full" />
+                    <input id="slider-bloom" type="range" min="0" max="1.2" step="0.02" value="0.12" class="w-full" />
                 </div>
 
                 <div>
@@ -720,17 +727,57 @@
                     <div>
                         <div class="flex justify-between text-slate-400 mb-0.5">
                             <span>Pre-Melt Subsurface Veins</span>
-                            <span id="val-pre-veins" class="font-mono text-indigo-200">1.00</span>
+                            <span id="val-pre-veins" class="font-mono text-indigo-200">0.00</span>
                         </div>
-                        <input id="slider-pre-veins" type="range" min="0" max="1.8" step="0.05" value="1.00" class="w-full" />
+                        <input id="slider-pre-veins" type="range" min="0" max="1.8" step="0.05" value="0.00" class="w-full" />
                     </div>
 
                     <div>
                         <div class="flex justify-between text-slate-400 mb-0.5">
                             <span>Molten Core Interior</span>
-                            <span id="val-interior-glow" class="font-mono text-indigo-200">1.00</span>
+                            <span id="val-interior-glow" class="font-mono text-indigo-200">0.15</span>
                         </div>
-                        <input id="slider-interior-glow" type="range" min="0" max="1.8" step="0.05" value="1.00" class="w-full" />
+                        <input id="slider-interior-glow" type="range" min="0" max="1.8" step="0.05" value="0.15" class="w-full" />
+                    </div>
+                </div>
+
+                <!-- Phase 2 Physical Mass Transfer & Stage Interaction -->
+                <div class="p-2.5 rounded-xl bg-teal-950/25 border border-teal-500/30 space-y-2">
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="text-[11px] font-semibold text-teal-300">Mass Transfer &amp; Stage (Phase 2)</span>
+                        <button id="btn-reset-phase2" type="button" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-slate-300 transition-colors">Reset</button>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-slate-400 mb-0.5">
+                            <span>Surface Particle Bridge</span>
+                            <span id="val-particle-bridge" class="font-mono text-teal-200">1.00</span>
+                        </div>
+                        <input id="slider-particle-bridge" type="range" min="0" max="1.8" step="0.05" value="1.00" class="w-full" />
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-slate-400 mb-0.5">
+                            <span>Molten Pool &amp; Uplight</span>
+                            <span id="val-puddle-intensity" class="font-mono text-teal-200">0.35</span>
+                        </div>
+                        <input id="slider-puddle-intensity" type="range" min="0" max="1.8" step="0.05" value="0.35" class="w-full" />
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-slate-400 mb-0.5">
+                            <span>Contact Vapor &amp; Sparks</span>
+                            <span id="val-vapor-mist" class="font-mono text-teal-200">0.35</span>
+                        </div>
+                        <input id="slider-vapor-mist" type="range" min="0" max="1.8" step="0.05" value="0.35" class="w-full" />
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-slate-400 mb-0.5">
+                            <span>Wet Obsidian &amp; Contact AO</span>
+                            <span id="val-stage-wetness" class="font-mono text-teal-200">0.45</span>
+                        </div>
+                        <input id="slider-stage-wetness" type="range" min="0" max="1.5" step="0.05" value="0.45" class="w-full" />
                     </div>
                 </div>
 
@@ -746,9 +793,9 @@
                     <div>
                         <div class="flex justify-between text-slate-400 mb-1">
                             <span>Edge Glow Softness</span>
-                            <span id="val-edge-width" class="font-mono text-slate-200">0.16</span>
+                            <span id="val-edge-width" class="font-mono text-slate-200">0.07</span>
                         </div>
-                        <input id="slider-edge-width" type="range" min="0.04" max="0.40" step="0.01" value="0.16" class="w-full" />
+                        <input id="slider-edge-width" type="range" min="0.04" max="0.40" step="0.01" value="0.07" class="w-full" />
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -903,8 +950,8 @@
         // =========================================================================
         // MODEL URLS & GLOBAL STATE
         // =========================================================================
-        const BIPED_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/biped-optimized.glb';
-        const QUAD_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/idiaqgame.glb';
+        const BIPED_URL = new URL('/assets/casa/venus.glb', location.href).href;
+        const QUAD_URL = new URL('/assets/casa/quad.glb', location.href).href;
 
         const DEFAULT_IDIA_TRANSFORM = {
             scaleRatio: 1.0,
@@ -924,8 +971,8 @@
         };
 
         const DEFAULT_QUAD_MELT = {
-            style: 'core',            // 'core' | 'directional'
-            dirs: [1, 0, 0, 0, 0, 0],
+            style: 'directional',     // 'core' | 'directional'
+            dirs: [0, 1, 0, 0, 0, 0], // from the feet up, as the particles settle
             combineMode: 0,
             speed: 1.0,
             dripStrength: 0.90,
@@ -935,12 +982,12 @@
 
         const DEFAULT_QUAD_HEAD = {
             enabled: true,
-            tuckDeg: 92,
-            inwardTuck: 0.13,
+            tuckDeg: 14,
+            inwardTuck: 0.02,
             pauseDelay: 0.24,
             riseSpeed: 0.78,
             etherealDrift: 1.10,
-            revealDrama: 1.35,
+            revealDrama: 0.35,
             pivotY: 0.00,
             pivotZ: 0.00,
             arcSign: 1
@@ -952,7 +999,7 @@
             playing: true,
             loop: true,
             speed: 1.0,
-            duration: 13.0,
+            duration: 11.0,
             progress: 0.0,
             poseMode: 'auto',         // 'auto' | 'bones' | 'mesh'
             showBones: false,
@@ -979,6 +1026,7 @@
             gizmoMode: 'translate',   // 'translate' | 'rotate' | 'scale'
 
             // Posture Parameters (Hands Open Up is default for the kneeler)
+            kneelDepth: 0.0,          // 0 = she melts where she stands, 1 = kneels down fully first
             crawlStyle: 'prayer',     // 'prayer' | 'knees' | 'prowl'
             prayerHandPose: 'open',   // 'open' | 'chest'
             spinePitchDeg: 2,
@@ -995,18 +1043,24 @@
             waveMode: 3,              // 0 = Radial, 1 = Head->Tail, 2 = Rising, 3 = Combined Melt
             activeMeltTab: 'biped',
             energyColorHex: '#38bdf8',
-            bloomStrength: 0.26,
+            bloomStrength: 0.12,
             rippleStrength: 1.0,
 
             // Phase 1 Surface Realism Parameters
             shadowMeltSync: true,
             liquidPhysics: 1.0,
-            preMeltVeins: 1.0,
-            interiorGlow: 1.0,
+            preMeltVeins: 0.0,
+            interiorGlow: 0.15,
+
+            // Phase 2 Mass Transfer & Stage Parameters
+            particleBridge: 1.0,
+            puddleIntensity: 0.35,
+            vaporMist: 0.35,
+            stageWetness: 0.45,
 
             // Blend Core Parameters
             blendOverlap: 0.78,
-            edgeWidth: 0.16,
+            edgeWidth: 0.07,
             coreOffsetY: 0.0,
             coreOffsetZ: 0.0,
 
@@ -1112,7 +1166,13 @@
         scene.environment = envTex;
 
         // Post-processing Composer with Bloom
-        const composer = new EffectComposer(renderer);
+        // The composer draws off screen, where the renderer's own anti-aliasing does not reach.
+        const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(
+            window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio(),
+            { type: THREE.HalfFloatType, samples: 4 }
+        ));
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(window.innerWidth, window.innerHeight);
         composer.addPass(new RenderPass(scene, camera));
         const bloomPass = new UnrealBloomPass(
             new THREE.Vector2(window.innerWidth, window.innerHeight),
@@ -1177,11 +1237,106 @@
         headRevealLight.position.set(0, 1.35, 0.6);
         scene.add(headRevealLight);
 
-        // Floor, Plinth & Grid (offset floor below plinth top to eliminate z-fighting)
+        // Phase 2: Ground-level molten puddle bounce light (casts dramatic uplighting under Idia)
+        const puddleBounceLight = new THREE.PointLight('#38bdf8', 0, 4.6, 1.85);
+        puddleBounceLight.position.set(0, 0.14, 0.15);
+        scene.add(puddleBounceLight);
+
+        // Procedural Textures for Phase 2 (Wet Obsidian Stage, Soft Vapor Cloud, Contact AO)
+        function createWetObsidianRoughnessTexture() {
+            const sz = 256;
+            const cvs = document.createElement('canvas');
+            cvs.width = sz;
+            cvs.height = sz;
+            const ctx = cvs.getContext('2d');
+            const img = ctx.createImageData(sz, sz);
+            const data = img.data;
+            const hash2 = (x, y) => {
+                const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+                return s - Math.floor(s);
+            };
+            const valNoise = (x, y, period) => {
+                const xi = Math.floor(x), yi = Math.floor(y);
+                const xf = x - xi, yf = y - yi;
+                const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+                const x0 = ((xi % period) + period) % period;
+                const x1 = (x0 + 1) % period;
+                const y0 = ((yi % period) + period) % period;
+                const y1 = (y0 + 1) % period;
+                const a = hash2(x0, y0), b = hash2(x1, y0);
+                const c = hash2(x0, y1), d = hash2(x1, y1);
+                return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+            };
+            for (let y = 0; y < sz; y++) {
+                for (let x = 0; x < sz; x++) {
+                    const u = x / sz, v = y / sz;
+                    let n = 0;
+                    n += 0.50 * valNoise(u * 6, v * 6, 6);
+                    n += 0.28 * valNoise(u * 14, v * 14, 14);
+                    n += 0.14 * valNoise(u * 30, v * 30, 30);
+                    n += 0.08 * valNoise(u * 60, v * 60, 60);
+                    // Damp glassy patches interspersed with satin slate grain
+                    const wetPatch = smoothstep(0.32, 0.72, n);
+                    const roughByte = Math.round(clamp(lerp(190, 214, wetPatch), 32, 240));
+                    const idx = (y * sz + x) * 4;
+                    data[idx] = roughByte;
+                    data[idx + 1] = roughByte;
+                    data[idx + 2] = roughByte;
+                    data[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+            const tex = new THREE.CanvasTexture(cvs);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(5, 5);
+            return tex;
+        }
+
+        function createSoftRadialTexture(innerColor, outerColor, power = 2.0) {
+            const sz = 128;
+            const cvs = document.createElement('canvas');
+            cvs.width = sz;
+            cvs.height = sz;
+            const ctx = cvs.getContext('2d');
+            const img = ctx.createImageData(sz, sz);
+            const d = img.data;
+            const half = sz * 0.5;
+            for (let y = 0; y < sz; y++) {
+                for (let x = 0; x < sz; x++) {
+                    const dx = (x + 0.5 - half) / half;
+                    const dy = (y + 0.5 - half) / half;
+                    const r = Math.min(1, Math.hypot(dx, dy));
+                    const a = Math.pow(1 - r, power);
+                    const idx = (y * sz + x) * 4;
+                    d[idx + 0] = Math.round(lerp(outerColor[0], innerColor[0], a));
+                    d[idx + 1] = Math.round(lerp(outerColor[1], innerColor[1], a));
+                    d[idx + 2] = Math.round(lerp(outerColor[2], innerColor[2], a));
+                    d[idx + 3] = Math.round(clamp(a * 255, 0, 255));
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+            const tex = new THREE.CanvasTexture(cvs);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        const wetRoughnessTex = createWetObsidianRoughnessTexture();
+        const plinthRoughnessTex = wetRoughnessTex.clone();
+        plinthRoughnessTex.repeat.set(2.2, 2.2);
+        plinthRoughnessTex.needsUpdate = true;
+        const vaporCloudTex = createSoftRadialTexture([225, 244, 255], [140, 180, 255], 2.2);
+        const contactAOTex = createSoftRadialTexture([0, 0, 0], [0, 0, 0], 1.85);
+
+        // Floor, Semi-Wet Obsidian Plinth & Grid (offset floor below plinth top to eliminate z-fighting)
         const floorMat = new THREE.MeshStandardMaterial({
-            color: '#0b1120',
-            roughness: 0.68,
-            metalness: 0.18
+            color: '#080e1d',
+            roughness: 0.34,
+            metalness: 0.24,
+            roughnessMap: wetRoughnessTex,
+            bumpMap: wetRoughnessTex,
+            bumpScale: 0.004,
+            envMapIntensity: 1.35
         });
         const floorMesh = new THREE.Mesh(new THREE.CircleGeometry(14, 64), floorMat);
         floorMesh.rotation.x = -Math.PI / 2;
@@ -1189,19 +1344,172 @@
         floorMesh.receiveShadow = true;
         scene.add(floorMesh);
 
-        const plinthMesh = new THREE.Mesh(
-            new THREE.CylinderGeometry(1.72, 1.84, 0.04, 64),
-            new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.55, metalness: 0.35 })
-        );
+        const plinthMat = new THREE.MeshStandardMaterial({
+            color: '#0b1224',
+            roughness: 0.31,
+            metalness: 0.38,
+            roughnessMap: plinthRoughnessTex,
+            bumpMap: plinthRoughnessTex,
+            bumpScale: 0.0035,
+            envMapIntensity: 1.45
+        });
+        const plinthMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.84, 0.04, 64), plinthMat);
         plinthMesh.position.y = -0.02;
         plinthMesh.receiveShadow = true;
         scene.add(plinthMesh);
 
         const gridHelper = new THREE.GridHelper(12, 24, '#1e293b', '#0f172a');
-        gridHelper.position.y = 0.002;
+        gridHelper.position.y = 0.0018;
         gridHelper.material.transparent = true;
-        gridHelper.material.opacity = 0.45;
+        gridHelper.material.opacity = 0.36;
         scene.add(gridHelper);
+
+        // Phase 2: Soft Contact AO Shadow Blobs (grounding Daniela's knees/feet & Idia's paws)
+        const contactAOGroup = new THREE.Group();
+        contactAOGroup.name = 'contactAOGroup';
+        scene.add(contactAOGroup);
+        const aoPlaneGeo = new THREE.PlaneGeometry(1, 1);
+        aoPlaneGeo.rotateX(-Math.PI / 2);
+        function makeContactBlob(sx, sz) {
+            const mat = new THREE.MeshBasicMaterial({
+                map: contactAOTex,
+                transparent: true,
+                opacity: 0.0,
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -1
+            });
+            const m = new THREE.Mesh(aoPlaneGeo, mat);
+            m.scale.set(sx, 1, sz);
+            m.position.y = 0.0026;
+            m.renderOrder = 2;
+            contactAOGroup.add(m);
+            return m;
+        }
+        const contactBlobs = {
+            biped: [
+                makeContactBlob(0.32, 0.32), // L Knee
+                makeContactBlob(0.32, 0.32), // R Knee
+                makeContactBlob(0.28, 0.34), // L Foot
+                makeContactBlob(0.28, 0.34)  // R Foot
+            ],
+            quad: [
+                makeContactBlob(0.34, 0.34), // Front-Left Paw
+                makeContactBlob(0.34, 0.34), // Front-Right Paw
+                makeContactBlob(0.36, 0.36), // Rear-Left Paw
+                makeContactBlob(0.36, 0.36), // Rear-Right Paw
+                makeContactBlob(0.88, 1.15)  // Soft under-belly core shadow
+            ]
+        };
+
+        // Phase 2: Animated Expanding & Draining Molten Floor Puddle
+        const puddleUniforms = {
+            uTime: { value: 0 },
+            uPoolRadius: { value: 0 },
+            uPoolEnergy: { value: 0 },
+            uDripActivity: { value: 0 },
+            uIntensity: { value: 1.0 },
+            uColorA: { value: new THREE.Color('#38bdf8') },
+            uColorB: { value: new THREE.Color('#e879f9') }
+        };
+        const puddleMat = new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            uniforms: puddleUniforms,
+            vertexShader: `
+                varying vec2 vLocalPos;
+                varying vec3 vWorldPos;
+                void main() {
+                    vLocalPos = position.xy;
+                    vec4 wp = modelMatrix * vec4(position, 1.0);
+                    vWorldPos = wp.xyz;
+                    gl_Position = projectionMatrix * viewMatrix * wp;
+                }
+            `,
+            fragmentShader: `
+                varying vec2 vLocalPos;
+                varying vec3 vWorldPos;
+                uniform float uTime;
+                uniform float uPoolRadius;
+                uniform float uPoolEnergy;
+                uniform float uDripActivity;
+                uniform float uIntensity;
+                uniform vec3 uColorA;
+                uniform vec3 uColorB;
+
+                float pHash(vec2 p) {
+                    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+                }
+                float pNoise(vec2 p) {
+                    vec2 i = floor(p);
+                    vec2 f = fract(p);
+                    f = f * f * (3.0 - 2.0 * f);
+                    return mix(
+                        mix(pHash(i), pHash(i + vec2(1.0, 0.0)), f.x),
+                        mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0, 1.0)), f.x),
+                        f.y
+                    );
+                }
+                float pFbm(vec2 p) {
+                    float v = 0.0;
+                    float a = 0.5;
+                    v += a * pNoise(p); p *= 2.04; a *= 0.5;
+                    v += a * pNoise(p); p *= 2.01; a *= 0.5;
+                    v += a * pNoise(p);
+                    return v;
+                }
+
+                void main() {
+                    if (uPoolRadius < 0.01 || uIntensity < 0.005) discard;
+                    vec2 p = vLocalPos;
+                    float r = length(p);
+                    float ang = atan(p.y, p.x);
+
+                    // Organic viscous lobe silhouette
+                    float lobe = pFbm(vec2(cos(ang), sin(ang)) * 1.9 + vec2(uTime * 0.18, -uTime * 0.14));
+                    float edgeR = uPoolRadius * (0.76 + 0.44 * lobe);
+                    float inside = 1.0 - smoothstep(edgeR - 0.11, edgeR + 0.03, r);
+                    if (inside < 0.004) discard;
+
+                    // Multi-center concentric drip ripples where melted liquid lands
+                    vec2 d1 = vec2(0.22 * sin(uTime * 0.4), 0.18 * cos(uTime * 0.5));
+                    vec2 d2 = vec2(-0.26 * cos(uTime * 0.35), 0.24 * sin(uTime * 0.42));
+                    vec2 d3 = vec2(0.14 * cos(uTime * 0.62), -0.22 * sin(uTime * 0.48));
+                    float rip1 = sin(length(p - d1) * 26.0 - uTime * 7.2) * exp(-length(p - d1) * 2.2);
+                    float rip2 = sin(length(p - d2) * 30.0 - uTime * 8.4 + 2.1) * exp(-length(p - d2) * 2.4);
+                    float rip3 = sin(length(p - d3) * 24.0 - uTime * 6.6 + 4.3) * exp(-length(p - d3) * 2.0);
+                    float ripples = (0.5 + 0.5 * clamp((rip1 + rip2 + rip3) * 0.55, -1.0, 1.0)) * uDripActivity;
+
+                    // Swirling internal molten currents
+                    float swirl = pFbm(p * 3.4 + vec2(sin(uTime * 0.45), cos(uTime * 0.38)) * 0.9);
+                    float vein = smoothstep(0.56, 0.86, swirl);
+                    float rimBand = smoothstep(edgeR - 0.16, edgeR - 0.02, r) * inside;
+
+                    // Deep obsidian liquid base + luminous molten channels + glossy ripple crests
+                    vec3 darkObsidian = vec3(0.02, 0.04, 0.09);
+                    vec3 energyTint = mix(uColorA, uColorB, clamp(0.25 + 0.65 * swirl + 0.25 * sin(ang + uTime * 0.6), 0.0, 1.0));
+                    vec3 hotCore = mix(energyTint, vec3(1.0, 0.95, 0.92), 0.55);
+
+                    vec3 col = darkObsidian;
+                    col = mix(col, energyTint * (0.65 + 0.95 * uPoolEnergy), vein * 0.72 + ripples * 0.38);
+                    col += hotCore * (rimBand * (0.75 + 0.85 * uPoolEnergy) + pow(ripples, 2.2) * 0.65);
+
+                    // Subtle glossy sheen toward camera
+                    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+                    float fres = pow(1.0 - max(viewDir.y, 0.0), 2.5);
+                    col += energyTint * fres * 0.32 * uPoolEnergy;
+
+                    float alpha = clamp(inside * (0.78 + 0.20 * rimBand) * clamp(uIntensity, 0.0, 1.25), 0.0, 0.94);
+                    gl_FragColor = vec4(col * clamp(uIntensity, 0.0, 1.6), alpha);
+                }
+            `
+        });
+        const moltenPuddle = new THREE.Mesh(new THREE.CircleGeometry(2.15, 72), puddleMat);
+        moltenPuddle.rotation.x = -Math.PI / 2;
+        moltenPuddle.position.y = 0.0042;
+        moltenPuddle.renderOrder = 3;
+        scene.add(moltenPuddle);
 
         // Glowing Floor Energy Ring
         const ringUniforms = {
@@ -1247,38 +1555,66 @@
         });
         const energyRing = new THREE.Mesh(ringGeo, ringMat);
         energyRing.rotation.x = -Math.PI / 2;
-        energyRing.position.y = 0.006;
+        energyRing.position.y = 0.0072;
+        energyRing.renderOrder = 4;
         scene.add(energyRing);
 
-        // Ambient & Transformation Swirling Particles
-        const PARTICLE_COUNT = 260;
-        const pPositions = new Float32Array(PARTICLE_COUNT * 3);
-        const pSeeds = new Float32Array(PARTICLE_COUNT * 4); // radius, angle, heightFrac, speed
-        for (let i = 0; i < PARTICLE_COUNT; i++) {
-            const rad = 0.25 + Math.random() * 0.95;
-            const ang = Math.random() * Math.PI * 2;
-            const h = Math.random();
-            const spd = 0.5 + Math.random() * 1.1;
-            pSeeds[i * 4 + 0] = rad;
-            pSeeds[i * 4 + 1] = ang;
-            pSeeds[i * 4 + 2] = h;
-            pSeeds[i * 4 + 3] = spd;
-            pPositions[i * 3 + 0] = Math.cos(ang) * rad;
-            pPositions[i * 3 + 1] = h * 1.8;
-            pPositions[i * 3 + 2] = Math.sin(ang) * rad;
+        // Phase 2: Rising Contact Vapor / Mist Billboards (around active melt front & puddle rim)
+        const VAPOR_COUNT = 150;
+        const vaporPositions = new Float32Array(VAPOR_COUNT * 3);
+        const vaporSeeds = new Float32Array(VAPOR_COUNT * 4); // [radialFrac, angle, cycleOffset, speed]
+        for (let i = 0; i < VAPOR_COUNT; i++) {
+            vaporSeeds[i * 4 + 0] = Math.random();
+            vaporSeeds[i * 4 + 1] = Math.random() * Math.PI * 2;
+            vaporSeeds[i * 4 + 2] = Math.random();
+            vaporSeeds[i * 4 + 3] = 0.45 + Math.random() * 0.85;
         }
-        const particleGeo = new THREE.BufferGeometry();
-        particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
-        const particleMat = new THREE.PointsMaterial({
-            color: '#7dd3fc',
-            size: 0.032,
+        const vaporGeo = new THREE.BufferGeometry();
+        vaporGeo.setAttribute('position', new THREE.BufferAttribute(vaporPositions, 3));
+        const vaporMat = new THREE.PointsMaterial({
+            map: vaporCloudTex,
+            color: '#93c5fd',
+            size: 0.34,
             transparent: true,
             opacity: 0.0,
             blending: THREE.AdditiveBlending,
             depthWrite: false
         });
-        const morphParticles = new THREE.Points(particleGeo, particleMat);
-        scene.add(morphParticles);
+        const vaporSystem = new THREE.Points(vaporGeo, vaporMat);
+        vaporSystem.frustumCulled = false;
+        vaporSystem.renderOrder = 5;
+        scene.add(vaporSystem);
+
+        // Phase 2: Rising Contact Sparks & Floating Ash around melt plane & puddle
+        const SPARK_COUNT = 220;
+        const sparkPositions = new Float32Array(SPARK_COUNT * 3);
+        const sparkSeeds = new Float32Array(SPARK_COUNT * 4); // [rad, ang, phase, speed]
+        for (let i = 0; i < SPARK_COUNT; i++) {
+            sparkSeeds[i * 4 + 0] = 0.14 + Math.random() * 0.88;
+            sparkSeeds[i * 4 + 1] = Math.random() * Math.PI * 2;
+            sparkSeeds[i * 4 + 2] = Math.random();
+            sparkSeeds[i * 4 + 3] = 0.65 + Math.random() * 1.15;
+        }
+        const sparkGeo = new THREE.BufferGeometry();
+        sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+        const sparkMat = new THREE.PointsMaterial({
+            map: vaporCloudTex,
+            color: '#fde68a',
+            size: 0.048,
+            transparent: true,
+            opacity: 0.0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const sparkSystem = new THREE.Points(sparkGeo, sparkMat);
+        sparkSystem.frustumCulled = false;
+        sparkSystem.renderOrder = 6;
+        scene.add(sparkSystem);
+
+        // Phase 2: Surface-to-Surface GPU Particle Bridge handle (built once both GLBs load)
+        const BRIDGE_PARTICLE_COUNT = window.matchMedia('(pointer: coarse)').matches ? 70000 : 130000;
+        let surfaceBridgePoints = null;
+        let surfaceBridgeUniforms = null;
 
         // Idia Head-Reveal Rising Ember Particles
         const EMBER_COUNT = 96;
@@ -1293,6 +1629,7 @@
         const emberGeo = new THREE.BufferGeometry();
         emberGeo.setAttribute('position', new THREE.BufferAttribute(ePositions, 3));
         const emberMat = new THREE.PointsMaterial({
+            map: vaporCloudTex,
             color: '#f5d0fe',
             size: 0.028,
             transparent: true,
@@ -1495,6 +1832,17 @@
             }
         `;
 
+        // Where the melt has reached. The surface comes away in grains the size of the particles that carry it off,
+        // and the pattern holds still, so that skin never flickers back once it has gone.
+        const GLSL_FRONT_CHUNK = `
+            float morphUneven(vec3 p) { return (morphFbm(p * vec3(3.2, 2.0, 3.2)) - 0.44) * 0.10 * uRippleStrength; }
+            float morphGrain(vec3 p) {
+                vec3 q = fract(floor(p * 260.0) * vec3(0.1031, 0.1030, 0.0973));
+                q += dot(q, q.yxz + 33.33);
+                return (fract((q.x + q.y) * q.z) - 0.5) * 0.10;
+            }
+        `;
+
         // Unrolled multi-direction combined melt evaluator (zero array indexing issues on any GPU)
         const GLSL_MELT_EVAL_CHUNK = `
             float evalCombinedMelt(vec3 wPos, vec3 mMin, vec3 mMax, vec4 wA, vec2 wB, float combineMode) {
@@ -1629,45 +1977,21 @@
             modelRoot.traverse((obj) => {
                 if (obj.isBone) allBones.push(obj);
             });
-            const isLeftName = (name) => /(^|[._\-\s])(l|left)([._\-\s]|$)/i.test(name) || /^left/i.test(name) || /left$/i.test(name);
-            const isRightName = (name) => /(^|[._\-\s])(r|right)([._\-\s]|$)/i.test(name) || /^right/i.test(name) || /right$/i.test(name);
-            const pick = (patterns, side = null) => {
-                for (const re of patterns) {
-                    const found = allBones.find((b) => {
-                        const n = b.name || '';
-                        if (side === 'l' && (!isLeftName(n) || isRightName(n))) return false;
-                        if (side === 'r' && (!isRightName(n) || isLeftName(n))) return false;
-                        return re.test(n);
-                    });
-                    if (found) return found;
-                }
-                return null;
-            };
-
-            const spines = allBones.filter((b) => /spine|chest|torso/i.test(b.name || ''));
+            const pick = (patterns) => allBones.find((b) => patterns.some((re) => re.test(b.name || ''))) || null;
             return {
                 allBones,
-                hips: pick([/^root\.x$/i, /hips/i, /pelvis/i, /^root$/i]),
-                spines,
-                spine: pick([/spine_?0?3/i, /spine2/i, /spine_?0?2/i, /spine1/i, /spine/i, /chest/i, /torso/i]),
+                hips: pick([/hips/i, /pelvis/i, /root/i]),
+                spine: pick([/spine2/i, /spine1/i, /spine/i, /chest/i, /torso/i]),
                 neck: pick([/neck/i]),
-                head: pick([/^head(\.x)?$/i, /\bhead\b/i, /skull/i]),
-                lShoulder: pick([/shoulder|clavicle/i], 'l'),
-                rShoulder: pick([/shoulder|clavicle/i], 'r'),
-                lUpperArm: pick([/upper_?arm/i, /arm_?stretch/i, /(^|[._\-\s])arm([._\-\s]|$)/i], 'l'),
-                rUpperArm: pick([/upper_?arm/i, /arm_?stretch/i, /(^|[._\-\s])arm([._\-\s]|$)/i], 'r'),
-                lForeArm: pick([/fore_?arm/i, /lower_?arm/i], 'l'),
-                rForeArm: pick([/fore_?arm/i, /lower_?arm/i], 'r'),
-                lHand: pick([/(^|[._\-\s])hand([._\-\s]|$)/i, /wrist/i], 'l'),
-                rHand: pick([/(^|[._\-\s])hand([._\-\s]|$)/i, /wrist/i], 'r'),
-                lThigh: pick([/thigh/i, /up_?leg/i, /upper_?leg/i], 'l'),
-                rThigh: pick([/thigh/i, /up_?leg/i, /upper_?leg/i], 'r'),
-                lShin: pick([/shin/i, /calf/i, /lower_?leg/i, /leg_?stretch/i, /(^|[._\-\s])leg([._\-\s]|$)/i], 'l'),
-                rShin: pick([/shin/i, /calf/i, /lower_?leg/i, /leg_?stretch/i, /(^|[._\-\s])leg([._\-\s]|$)/i], 'r'),
-                lFoot: pick([/(^|[._\-\s])foot([._\-\s]|$)/i, /ankle/i], 'l'),
-                rFoot: pick([/(^|[._\-\s])foot([._\-\s]|$)/i, /ankle/i], 'r'),
-                lToes: pick([/toe/i], 'l'),
-                rToes: pick([/toe/i], 'r')
+                head: pick([/\bhead\b/i, /skull/i]),
+                lThigh: pick([/left.*(up.*leg|thigh)/i, /l_?(thigh|upleg)/i, /thigh.*l/i]),
+                rThigh: pick([/right.*(up.*leg|thigh)/i, /r_?(thigh|upleg)/i, /thigh.*r/i]),
+                lShin: pick([/left.*(leg|shin|calf)/i, /l_?(shin|calf|leg)/i, /(shin|calf).*l/i]),
+                rShin: pick([/right.*(leg|shin|calf)/i, /r_?(shin|calf|leg)/i, /(shin|calf).*r/i]),
+                lUpperArm: pick([/left.*(arm|upper.*arm)/i, /l_?(upperarm|arm)/i]),
+                rUpperArm: pick([/right.*(arm|upper.*arm)/i, /r_?(upperarm|arm)/i]),
+                lForeArm: pick([/left.*(forearm|lower.*arm)/i, /l_?forearm/i]),
+                rForeArm: pick([/right.*(forearm|lower.*arm)/i, /r_?forearm/i])
             };
         }
 
@@ -1773,6 +2097,7 @@
                 varying float vQHeadH;
                 ${isBiped ? 'attribute vec4 aVRIdx; attribute vec4 aVRWt;' : 'attribute float aQHeadW;'}
                 ${GLSL_NOISE_CHUNK}
+                ${GLSL_FRONT_CHUNK}
                 ${GLSL_MELT_EVAL_CHUNK}
                 ${GLSL_VR_HELPER}
             `;
@@ -1811,6 +2136,7 @@
                 varying float vQHeadW;
                 varying float vQHeadH;
                 ${GLSL_NOISE_CHUNK}
+                ${GLSL_FRONT_CHUNK}
                 ${GLSL_MELT_EVAL_CHUNK}
             `;
 
@@ -1888,15 +2214,15 @@
                 float _allowMelt = ${isDepthPass ? 'uShadowMelt' : '1.0'};
                 if (_allowMelt > 0.5 && uWaveMode > 2.5 && uMeltStyle > 0.5 && uDissolve > 0.002 && uDissolve < 0.996 && uXray < 0.5 && uMeltStrength > 0.005) {
                     float _mf = evalMorphField(_wPos.xyz);
-                    float _vn = morphFbm(_wPos.xyz * vec3(3.2, 1.8, 3.2) + vec3(0.0, uTime * 0.65 * uMeltSpeed, 0.0));
-                    float _front = _mf + (_vn - 0.5) * (0.14 * uRippleStrength);
+                    float _vn = morphFbm(_wPos.xyz * vec3(3.2, 1.8, 3.2));
+                    float _front = 0.06 + 0.88 * _mf;
                     float _lag = uDissolve - _front;
                     float _drip = smoothstep(-0.14, 0.24, _lag) * uMeltStrength;
-                    float _bulge = sin(smoothstep(-0.12, 0.16, _lag) * 3.1415926) * 0.042 * uMeltStrength;
+                    float _bulge = sin(smoothstep(-0.12, 0.16, _lag) * 3.1415926) * 0.008 * uMeltStrength;
                     vec3 _outDir = normalize(vec3(_wPos.x - uAlignCenter.x, 0.0, _wPos.z - uAlignCenter.z) + vec3(0.0001, 0.0, 0.0));
                     float _streak = pow(max(_vn, 0.0), 1.6) * 0.36;
                     _wPos.xz += _outDir.xz * _bulge;
-                    _wPos.y -= _drip * (0.24 + _streak);
+                    _wPos.y -= _drip * (0.24 + _streak) * 0.12;
                     _wPos.y = max(uModelBotY, _wPos.y);
                 }
 
@@ -1951,9 +2277,8 @@
                                 if (uDissolve >= 0.994) discard;
                                 if (uDissolve > 0.002) {
                                     _mField = evalMorphField(vMeltWPos);
-                                    float _nEdge = morphFbm(vMeltWPos * vec3(3.6, 2.2, 3.6) + vec3(0.0, uTime * 0.72 * uMeltSpeed, 0.0));
-                                    float _front = _mField + (_nEdge - 0.5) * (0.14 * uRippleStrength);
-                                    _mDiff = _front - uDissolve;
+                                    _mField = 0.06 + 0.88 * _mField + morphUneven(vMeltWPos);
+                                    _mDiff = _mField + morphGrain(vMeltWPos) - uDissolve;
                                     if (_mDiff < 0.0) discard;
                                     _mEdge = 1.0 - smoothstep(0.0, max(uEdgeWidth, 0.03), _mDiff);
                                     _mWet = 1.0 - smoothstep(0.0, max(uEdgeWidth * 1.9, 0.08), _mDiff);
@@ -1974,7 +2299,7 @@
                                 diffuseColor.a = uGhostOpacity;
                             } else if (!gl_FrontFacing && uDissolve > 0.002) {
                                 // Phase 1: Solid dark molten interior cavity instead of hollow paper skin
-                                diffuseColor.rgb *= mix(0.18, 0.06, clamp(uInteriorGlow, 0.0, 1.0));
+                                totalEmissiveRadiance += diffuseColor.rgb * 0.42; // light shows through her: no dark hollows between the grains
                             }
                             `
                         )
@@ -2019,7 +2344,7 @@
                                 if (_mEdge > 0.001) {
                                     float _hot = smoothstep(0.45, 1.0, _mEdge);
                                     vec3 _lipCol = mix(uEnergyColor, vec3(1.0, 0.96, 0.88), _hot * 0.75);
-                                    totalEmissiveRadiance += _lipCol * (_mEdge * 2.25);
+                                    totalEmissiveRadiance += _lipCol * (_mEdge * 0.16);
                                 }
                                 if (_mVein > 0.001 && uPreVeins > 0.005) {
                                     totalEmissiveRadiance += uEnergyColor * (_mVein * 1.45 * uPreVeins);
@@ -2033,7 +2358,7 @@
                                 if (uEnergy > 0.01) {
                                     vec3 _viewDir = normalize(vViewPosition);
                                     float _fres = pow(max(1.0 - abs(dot(normalize(normal), _viewDir)), 0.0), 3.0);
-                                    totalEmissiveRadiance += uEnergyColor * (_fres * uEnergy * 1.15);
+                                    totalEmissiveRadiance += uEnergyColor * (_fres * uEnergy * 0.35);
                                 }
                                 // Idia dramatic crown radiance sweep wave
                                 if (uIsBiped < 0.5 && vQHeadW > 0.02 && (uQHeadGlow > 0.005 || uQHeadCrest > 0.005)) {
@@ -2082,8 +2407,7 @@
                             if (uDissolve >= 0.994) discard;
                             if (uDissolve > 0.002) {
                                 float _smField = evalMorphField(vMeltWPos);
-                                float _smNoise = morphFbm(vMeltWPos * vec3(3.6, 2.2, 3.6) + vec3(0.0, uTime * 0.72 * uMeltSpeed, 0.0));
-                                float _smFront = _smField + (_smNoise - 0.5) * (0.14 * uRippleStrength);
+                                float _smFront = 0.06 + 0.88 * _smField + morphUneven(vMeltWPos) + morphGrain(vMeltWPos);
                                 if (_smFront - uDissolve < 0.0) discard;
                             }
                         }
@@ -2822,453 +3146,41 @@
             return groundShiftY;
         }
 
-        const _nbRootInvMat = new THREE.Matrix4();
-        const _nbRootWorldQ = new THREE.Quaternion();
-        const _nbRootInvQ = new THREE.Quaternion();
-        const _nbParentWorldQ = new THREE.Quaternion();
-        const _nbParentRootQ = new THREE.Quaternion();
-        const _nbDesiredRootQ = new THREE.Quaternion();
-        const _nbDeltaQ = new THREE.Quaternion();
-        const _nbRollQ = new THREE.Quaternion();
-        const _nbTmpV1 = new THREE.Vector3();
-        const _nbTmpV2 = new THREE.Vector3();
-        const _nbTmpV3 = new THREE.Vector3();
-        const _nbKneePole = new THREE.Vector3(0, 0.14, 1.0).normalize();
-        const _nbKneeOut = new THREE.Vector3();
-        const _nbAnkleOut = new THREE.Vector3();
-        const _nbElbowOut = new THREE.Vector3();
-        const _nbWristOut = new THREE.Vector3();
-        const _nbAnkleTgt = new THREE.Vector3();
-        const _nbFootTgtDir = new THREE.Vector3();
-
-        function bakeNativeBoneRig(containerRoot, analysis, localBox) {
-            containerRoot.updateMatrixWorld(true);
-            const rootInv = new THREE.Matrix4().copy(containerRoot.matrixWorld).invert();
-            const rootWorldQ = new THREE.Quaternion();
-            containerRoot.getWorldQuaternion(rootWorldQ);
-            const rootInvQ = rootWorldQ.clone().invert();
-
-            const tmpP = new THREE.Vector3();
-            const tmpQ = new THREE.Quaternion();
-
-            analysis.allBones.forEach((b) => {
-                b.userData.restLocalPos = b.position.clone();
-                b.userData.restLocalQuat = b.quaternion.clone();
-                b.userData.restQuat = b.quaternion.clone();
-                tmpP.setFromMatrixPosition(b.matrixWorld).applyMatrix4(rootInv);
-                b.userData.restRootPos = tmpP.clone();
-                b.getWorldQuaternion(tmpQ);
-                b.userData.restRootQuat = rootInvQ.clone().multiply(tmpQ).normalize();
-            });
-
-            // Sort spine chain bottom-to-top in model-root space
-            const spines = (analysis.spines || []).slice().sort(
-                (a, b) => a.userData.restRootPos.y - b.userData.restRootPos.y
-            );
-            analysis.spines = spines;
-
-            const canDrive = !!(
-                analysis.hips &&
-                analysis.lThigh && analysis.rThigh &&
-                analysis.lShin && analysis.rShin
-            );
-
-            const minY = localBox.min.y;
-            const maxY = localBox.max.y;
-            const totalH = Math.max(maxY - minY, 0.5);
-            const pelvisRestPos = analysis.hips
-                ? analysis.hips.userData.restRootPos.clone()
-                : new THREE.Vector3(0, minY + totalH * 0.5, 0);
-
-            const bonePos = (b, fallback) => (b ? b.userData.restRootPos.clone() : fallback.clone());
-            const hipPosL = bonePos(analysis.lThigh, new THREE.Vector3(0.10, pelvisRestPos.y, pelvisRestPos.z));
-            const hipPosR = bonePos(analysis.rThigh, new THREE.Vector3(-0.10, pelvisRestPos.y, pelvisRestPos.z));
-            const kneePosL = bonePos(analysis.lShin, new THREE.Vector3(hipPosL.x, minY + totalH * 0.30, hipPosL.z));
-            const kneePosR = bonePos(analysis.rShin, new THREE.Vector3(hipPosR.x, minY + totalH * 0.30, hipPosR.z));
-            const anklePosL = bonePos(analysis.lFoot, new THREE.Vector3(kneePosL.x, minY + totalH * 0.08, kneePosL.z));
-            const anklePosR = bonePos(analysis.rFoot, new THREE.Vector3(kneePosR.x, minY + totalH * 0.08, kneePosR.z));
-            const toePosL = analysis.lToes ? analysis.lToes.userData.restRootPos.clone() : anklePosL.clone().add(new THREE.Vector3(0, -0.10, 0.08));
-            const toePosR = analysis.rToes ? analysis.rToes.userData.restRootPos.clone() : anklePosR.clone().add(new THREE.Vector3(0, -0.10, 0.08));
-
-            const shoulderPosL = bonePos(analysis.lUpperArm, new THREE.Vector3(0.15, minY + totalH * 0.72, 0));
-            const shoulderPosR = bonePos(analysis.rUpperArm, new THREE.Vector3(-0.15, minY + totalH * 0.72, 0));
-            const elbowPosL = bonePos(analysis.lForeArm, shoulderPosL.clone().add(new THREE.Vector3(0.06, -0.20, 0)));
-            const elbowPosR = bonePos(analysis.rForeArm, shoulderPosR.clone().add(new THREE.Vector3(-0.06, -0.20, 0)));
-            const wristPosL = bonePos(analysis.lHand, elbowPosL.clone().add(new THREE.Vector3(0.05, -0.20, 0.04)));
-            const wristPosR = bonePos(analysis.rHand, elbowPosR.clone().add(new THREE.Vector3(-0.05, -0.20, 0.04)));
-
-            const headRestPos = analysis.head
-                ? analysis.head.userData.restRootPos.clone()
-                : new THREE.Vector3(pelvisRestPos.x, minY + totalH * 0.80, pelvisRestPos.z);
-            const upperSpineBone = spines.length > 0 ? spines[spines.length - 1] : analysis.spine;
-            const chestRestPos = upperSpineBone
-                ? upperSpineBone.userData.restRootPos.clone()
-                : new THREE.Vector3(pelvisRestPos.x, minY + totalH * 0.65, pelvisRestPos.z);
-
-            const bodyRefH = clamp((headRestPos.y - minY) / 0.875, totalH * 0.68, totalH * 1.02);
-            const hipJointY = 0.5 * (hipPosL.y + hipPosR.y);
-            const pelvisToHipY = hipJointY - pelvisRestPos.y;
-
-            const safeDir = (from, to, fb) => {
-                const v = new THREE.Vector3().subVectors(to, from);
-                return v.lengthSq() > 1e-6 ? v.normalize() : fb.clone();
-            };
-
-            const controlledBones = [
-                analysis.hips,
-                ...spines,
-                analysis.neck,
-                analysis.head,
-                analysis.lThigh, analysis.lShin, analysis.lFoot,
-                analysis.rThigh, analysis.rShin, analysis.rFoot,
-                analysis.lUpperArm, analysis.lForeArm,
-                analysis.rUpperArm, analysis.rForeArm
-            ].filter(Boolean);
-
-            return {
-                canDrive,
-                controlledBones,
-                minY,
-                maxY,
-                totalH,
-                bodyRefH,
-                pelvisRestPos,
-                hipJointY,
-                pelvisToHipY,
-                headRestPos,
-                headTopOffset: Math.max(maxY - headRestPos.y, 0.15),
-                chestRestPos,
-                upperSpineBone,
-                restHipL: hipPosL,
-                restHipR: hipPosR,
-                restKneeL: kneePosL,
-                restKneeR: kneePosR,
-                restAnkleL: anklePosL,
-                restAnkleR: anklePosR,
-                restToeL: toePosL,
-                restToeR: toePosR,
-                thighLenL: Math.max(hipPosL.distanceTo(kneePosL), 0.14),
-                shinLenL: Math.max(kneePosL.distanceTo(anklePosL), 0.14),
-                thighLenR: Math.max(hipPosR.distanceTo(kneePosR), 0.14),
-                shinLenR: Math.max(kneePosR.distanceTo(anklePosR), 0.14),
-                restThighDirL: safeDir(hipPosL, kneePosL, new THREE.Vector3(0, -1, 0)),
-                restShinDirL: safeDir(kneePosL, anklePosL, new THREE.Vector3(0, -1, 0)),
-                restFootDirL: safeDir(anklePosL, toePosL, new THREE.Vector3(0, -0.8, 0.6).normalize()),
-                restThighDirR: safeDir(hipPosR, kneePosR, new THREE.Vector3(0, -1, 0)),
-                restShinDirR: safeDir(kneePosR, anklePosR, new THREE.Vector3(0, -1, 0)),
-                restFootDirR: safeDir(anklePosR, toePosR, new THREE.Vector3(0, -0.8, 0.6).normalize()),
-                restShoulderL: shoulderPosL,
-                restShoulderR: shoulderPosR,
-                restElbowL: elbowPosL,
-                restElbowR: elbowPosR,
-                restWristL: wristPosL,
-                restWristR: wristPosR,
-                upperArmLenL: Math.max(shoulderPosL.distanceTo(elbowPosL), 0.10),
-                foreArmLenL: Math.max(elbowPosL.distanceTo(wristPosL), 0.10),
-                upperArmLenR: Math.max(shoulderPosR.distanceTo(elbowPosR), 0.10),
-                foreArmLenR: Math.max(elbowPosR.distanceTo(wristPosR), 0.10),
-                restUpArmDirL: safeDir(shoulderPosL, elbowPosL, new THREE.Vector3(0.25, -0.96, 0).normalize()),
-                restForeArmDirL: safeDir(elbowPosL, wristPosL, new THREE.Vector3(0.25, -0.94, 0.2).normalize()),
-                restUpArmDirR: safeDir(shoulderPosR, elbowPosR, new THREE.Vector3(-0.25, -0.96, 0).normalize()),
-                restForeArmDirR: safeDir(elbowPosR, wristPosR, new THREE.Vector3(-0.25, -0.94, 0.2).normalize()),
-                lWristRelSpine: new THREE.Vector3().subVectors(wristPosL, shoulderPosL),
-                rWristRelSpine: new THREE.Vector3().subVectors(wristPosR, shoulderPosR)
-            };
-        }
-
-        function resetNativeBonesToRest(nativeRig) {
-            if (!nativeRig) return;
-            for (const b of nativeRig.controlledBones) {
-                if (b.userData.restLocalPos) b.position.copy(b.userData.restLocalPos);
-                if (b.userData.restLocalQuat) b.quaternion.copy(b.userData.restLocalQuat);
-            }
-        }
-
-        function setBoneDeltaRootQuat(bone, qDeltaRoot, rootInvQuat) {
-            if (!bone || !bone.parent || !bone.userData.restRootQuat) return;
-            bone.parent.updateMatrixWorld(true);
-            bone.parent.getWorldQuaternion(_nbParentWorldQ);
-            _nbParentRootQ.copy(rootInvQuat).multiply(_nbParentWorldQ);
-            _nbDesiredRootQ.copy(qDeltaRoot).multiply(bone.userData.restRootQuat);
-            bone.quaternion.copy(_nbParentRootQ).invert().multiply(_nbDesiredRootQ).normalize();
-            bone.updateMatrixWorld(true);
-        }
-
-        function aimBoneInRootSpace(bone, restDirRoot, targetDirRoot, rollRad, rootInvQuat) {
-            if (!bone) return;
-            _nbDeltaQ.setFromUnitVectors(restDirRoot, targetDirRoot);
-            if (Math.abs(rollRad) > 1e-4) {
-                _nbRollQ.setFromAxisAngle(targetDirRoot, rollRad);
-                _nbDeltaQ.premultiply(_nbRollQ);
-            }
-            setBoneDeltaRootQuat(bone, _nbDeltaQ, rootInvQuat);
-        }
-
-        function setBoneRootPosition(bone, targetRootPos, containerRoot) {
-            if (!bone || !bone.parent) return;
-            bone.parent.updateMatrixWorld(true);
-            _nbTmpV1.copy(targetRootPos).applyMatrix4(containerRoot.matrixWorld);
-            bone.parent.worldToLocal(_nbTmpV1);
-            bone.position.copy(_nbTmpV1);
-            bone.updateMatrixWorld(true);
-        }
-
-        function getBoneRootPos(bone, rootInvMat, outVec) {
-            bone.updateMatrixWorld(true);
-            outVec.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(rootInvMat);
-            return outVec;
-        }
-
-        function applyNativeBonePose(bData, kneelFactor, handsDownFactor, elapsedSec) {
-            const analysis = bData?.analysis;
-            const nr = bData?.nativeRig;
-            if (!analysis || !nr || !nr.canDrive) return 0;
-
-            resetNativeBonesToRest(nr);
-
-            bipedRoot.updateMatrixWorld(true);
-            _nbRootInvMat.copy(bipedRoot.matrixWorld).invert();
-            bipedRoot.getWorldQuaternion(_nbRootWorldQ);
-            _nbRootInvQ.copy(_nbRootWorldQ).invert();
-
-            const vrMetrics = bData.virtualRig?.posedMetrics;
-
-            if (kneelFactor <= 0.002 && Math.abs(state.hipDropOffset) < 1e-4) {
-                if (vrMetrics) {
-                    vrMetrics.headTopY = nr.maxY;
-                    vrMetrics.chestY = nr.chestRestPos.y;
-                    vrMetrics.botY = 0;
-                    vrMetrics.backZ = nr.pelvisRestPos.z - 0.14;
-                }
-                return 0;
-            }
-
-            const bH = nr.bodyRefH;
-            const gWeight = clamp(state.kneelGravity, 0, 1.4);
+        function applyNativeBonePose(analysis, kneelFactor) {
+            if (!analysis || analysis.allBones.length === 0) return;
+            const k = easeInOutSine(kneelFactor);
             const isPrayer = state.crawlStyle === 'prayer';
             const isOpenHands = isPrayer && state.prayerHandPose === 'open';
-            const isProwl = state.crawlStyle === 'prowl';
 
-            const kBase = easeInOutSine(kneelFactor);
-            const leadDrop = gWeight > 0.01
-                ? lerp(kBase, easeInQuad(smoothstep(0.02, 0.52, kneelFactor)), Math.min(gWeight, 1.0))
-                : kBase;
-            const trailDrop = gWeight > 0.01
-                ? lerp(kBase, easeInQuad(smoothstep(0.28, 0.84, kneelFactor)), Math.min(gWeight, 1.0))
-                : kBase;
-            const hipSettle = gWeight > 0.01
-                ? Math.sin(smoothstep(0.45, 0.96, kneelFactor) * Math.PI) * 0.026 * gWeight
-                : 0;
-            const breath = Math.sin(elapsedSec * 1.45) * 0.008;
-
-            const crouch = clamp(state.legCrouch, 0.25, 1.15);
-            const avgDrop = 0.5 * (leadDrop + trailDrop);
-            const maxDrop = Math.max(leadDrop, trailDrop);
-            const avgThighLen = 0.5 * (nr.thighLenL + nr.thighLenR);
-
-            // Anatomical knee contact height above plinth floor
-            const kneeFloorY = nr.minY + 0.068;
-            const thighVert = isPrayer
-                ? lerp(0.96, 0.78, clamp((crouch - 0.45) / 0.70, 0, 1))
-                : lerp(0.94, 0.84, clamp((crouch - 0.45) / 0.70, 0, 1));
-            const kneelHipJointY = Math.max(kneeFloorY + avgThighLen * thighVert, kneeFloorY + 0.16)
-                + state.hipDropOffset - hipSettle;
-            const kneelPelvisY = kneelHipJointY - nr.pelvisToHipY;
-            const pelvisY = lerp(nr.pelvisRestPos.y, kneelPelvisY, avgDrop);
-
-            const weightShiftX = Math.sin(smoothstep(0.0, 0.65, kneelFactor) * Math.PI) * 0.032 * gWeight;
-            const pelvisZ = nr.pelvisRestPos.z + lerp(0, isPrayer ? -0.04 : -0.10, maxDrop);
-            const pelvisPitch = THREE.MathUtils.degToRad(lerp(0, isPrayer ? 4 : (isProwl ? 38 : 30), maxDrop));
-            const pelvisRoll = Math.sin(smoothstep(0.05, 0.80, kneelFactor) * Math.PI) * 0.024 * gWeight;
-
-            // 1. Pose Hips / Pelvis (root.x)
-            const pelvisPos = _nbTmpV2.set(nr.pelvisRestPos.x + weightShiftX, pelvisY, pelvisZ);
-            const qPelvis = _qA.setFromEuler(_eA.set(pelvisPitch, 0, pelvisRoll, 'YXZ'));
-            setBoneRootPosition(analysis.hips, pelvisPos, bipedRoot);
-            setBoneDeltaRootQuat(analysis.hips, qPelvis, _nbRootInvQ);
-
-            // 2. Distribute Spine Pitch smoothly across all spine segments + Neck + Head
-            const spinePitch = THREE.MathUtils.degToRad(
-                lerp(0, state.spinePitchDeg, easeInOutSine(smoothstep(0.18, 0.95, kneelFactor)))
-            ) + breath * 0.5;
-            const headLag = smoothstep(0.28, 1.0, kneelFactor);
-            const headNodImpact = Math.sin(smoothstep(0.45, 0.78, kneelFactor) * Math.PI) * 0.08 * gWeight;
-            const headPitch = THREE.MathUtils.degToRad(lerp(0, state.headLiftDeg, headLag)) + headNodImpact + breath * 0.35;
-
-            const spineChain = analysis.spines && analysis.spines.length > 0
-                ? analysis.spines
-                : (analysis.spine ? [analysis.spine] : []);
-            const nSpines = spineChain.length;
-            for (let i = 0; i < nSpines; i++) {
-                const frac = (i + 1) / nSpines;
-                const segPitch = pelvisPitch + spinePitch * frac;
-                const segRoll = pelvisRoll * (1 - frac);
-                _qB.setFromEuler(_eA.set(segPitch, 0, segRoll, 'YXZ'));
-                setBoneDeltaRootQuat(spineChain[i], _qB, _nbRootInvQ);
-            }
-
-            const upperTorsoPitch = pelvisPitch + spinePitch;
-            if (analysis.neck) {
-                _qB.setFromEuler(_eA.set(upperTorsoPitch + headPitch * 0.35, 0, 0, 'YXZ'));
-                setBoneDeltaRootQuat(analysis.neck, _qB, _nbRootInvQ);
-            }
-            if (analysis.head) {
-                _qB.setFromEuler(_eA.set(upperTorsoPitch + headPitch, 0, 0, 'YXZ'));
-                setBoneDeltaRootQuat(analysis.head, _qB, _nbRootInvQ);
-            }
-
-            // 3. Legs: World-Space 2-Bone IK on Real Thigh -> Shin -> Foot Bones
-            const legs = [
-                {
-                    thigh: analysis.lThigh, shin: analysis.lShin, foot: analysis.lFoot, toes: analysis.lToes,
-                    side: 1, drop: trailDrop,
-                    l1: nr.thighLenL, l2: nr.shinLenL,
-                    rThigh: nr.restThighDirL, rShin: nr.restShinDirL, rFoot: nr.restFootDirL,
-                    restAnkle: nr.restAnkleL
-                },
-                {
-                    thigh: analysis.rThigh, shin: analysis.rShin, foot: analysis.rFoot, toes: analysis.rToes,
-                    side: -1, drop: leadDrop,
-                    l1: nr.thighLenR, l2: nr.shinLenR,
-                    rThigh: nr.restThighDirR, rShin: nr.restShinDirR, rFoot: nr.restFootDirR,
-                    restAnkle: nr.restAnkleR
-                }
-            ];
-
-            let lowestContactY = Infinity;
-            const hipPosed = new THREE.Vector3();
-
-            for (const lg of legs) {
-                getBoneRootPos(lg.thigh, _nbRootInvMat, hipPosed);
-                const d = lg.drop;
-
-                // Sweep ankle smoothly back along the plinth as the knee lowers to the floor
-                const ankleKneelY = kneeFloorY + 0.032;
-                const ankleKneelZ = hipPosed.z - lg.l2 * (0.86 + 0.08 * crouch);
-                _nbAnkleTgt.set(
-                    lg.restAnkle.x + lg.side * 0.012 * d,
-                    lerp(lg.restAnkle.y, ankleKneelY, d),
-                    lerp(lg.restAnkle.z, ankleKneelZ, d)
+            const applyRot = (bone, xDeg, yDeg = 0, zDeg = 0) => {
+                if (!bone || !bone.userData.restQuat) return;
+                const q = new THREE.Quaternion().setFromEuler(
+                    new THREE.Euler(THREE.MathUtils.degToRad(xDeg * k), THREE.MathUtils.degToRad(yDeg * k), THREE.MathUtils.degToRad(zDeg * k), 'YXZ')
                 );
+                bone.quaternion.copy(bone.userData.restQuat).multiply(q);
+            };
 
-                solveTwoBoneIK(hipPosed, _nbAnkleTgt, lg.l1, lg.l2, _nbKneePole, _nbKneeOut, _nbAnkleOut);
+            applyRot(analysis.spine, state.spinePitchDeg);
+            applyRot(analysis.head, state.headLiftDeg);
+            applyRot(analysis.lThigh, -58 * state.legCrouch);
+            applyRot(analysis.rThigh, -58 * state.legCrouch);
+            applyRot(analysis.lShin, 98 * state.legCrouch);
+            applyRot(analysis.rShin, 98 * state.legCrouch);
 
-                const thighDir = _vA.subVectors(_nbKneeOut, hipPosed).normalize();
-                const shinDir = _vB.subVectors(_nbAnkleOut, _nbKneeOut).normalize();
-
-                aimBoneInRootSpace(lg.thigh, lg.rThigh, thighDir, 0, _nbRootInvQ);
-                aimBoneInRootSpace(lg.shin, lg.rShin, shinDir, 0, _nbRootInvQ);
-
-                // Smoothly point stiletto heels/toes back along the floor while kneeling
-                if (lg.foot) {
-                    _nbFootTgtDir.set(0, -0.34, -0.94).normalize();
-                    _vC.copy(lg.rFoot).lerp(_nbFootTgtDir, smoothstep(0.15, 0.92, d)).normalize();
-                    aimBoneInRootSpace(lg.foot, lg.rFoot, _vC, 0, _nbRootInvQ);
-                }
-
-                // Track lowest real anatomical contact (knee cap / foot / toes)
-                const kneeContact = _nbKneeOut.y - 0.068;
-                const ankleContact = _nbAnkleOut.y - lerp(lg.restAnkle.y - nr.minY, 0.085, d);
-                lowestContactY = Math.min(lowestContactY, kneeContact, ankleContact);
-                if (lg.toes) {
-                    getBoneRootPos(lg.toes, _nbRootInvMat, _nbTmpV3);
-                    lowestContactY = Math.min(lowestContactY, _nbTmpV3.y - 0.048);
-                }
+            if (isOpenHands) {
+                applyRot(analysis.lUpperArm, -20, 0, -48 - state.armSpread * 25);
+                applyRot(analysis.rUpperArm, -20, 0, 48 + state.armSpread * 25);
+                applyRot(analysis.lForeArm, -16, -24, 0);
+                applyRot(analysis.rForeArm, -16, 24, 0);
+            } else if (isPrayer) {
+                applyRot(analysis.rUpperArm, -34, 24, 18);
+                applyRot(analysis.rForeArm, -72, 0, -28);
+                applyRot(analysis.lUpperArm, 6, 0, -10);
+                applyRot(analysis.lForeArm, -14, 0, 0);
+            } else {
+                applyRot(analysis.lUpperArm, -65, 0, -10);
+                applyRot(analysis.rUpperArm, -65, 0, 10);
             }
-
-            // 4. Arms: World-Space 2-Bone IK on Real UpperArm -> ForeArm Bones
-            if (analysis.lUpperArm && analysis.lForeArm && analysis.rUpperArm && analysis.rForeArm) {
-                const armBlend = isPrayer
-                    ? smoothstep(0.28, 0.96, kneelFactor)
-                    : smoothstep(0.10, 0.90, kneelFactor);
-                const spread = state.armSpread;
-                const reach = state.armReach;
-
-                const lShoulderP = getBoneRootPos(analysis.lUpperArm, _nbRootInvMat, new THREE.Vector3());
-                const rShoulderP = getBoneRootPos(analysis.rUpperArm, _nbRootInvMat, new THREE.Vector3());
-                const shoulderCenterP = lShoulderP.clone().add(rShoulderP).multiplyScalar(0.5);
-
-                const qTorso = new THREE.Quaternion().setFromEuler(_eA.set(upperTorsoPitch, 0, 0, 'YXZ'));
-                const lWristStand = nr.lWristRelSpine.clone().applyQuaternion(qTorso).add(lShoulderP);
-                const rWristStand = nr.rWristRelSpine.clone().applyQuaternion(qTorso).add(rShoulderP);
-
-                let lHandTgt, rHandTgt;
-                let lPoleTgt, rPoleTgt;
-                let lRoll = 0, rRoll = 0;
-
-                if (isPrayer) {
-                    if (isOpenHands) {
-                        const vWidth = (0.20 + spread * 0.24) * bH;
-                        const vHeight = (0.14 + reach * 0.30) * bH;
-                        lHandTgt = lShoulderP.clone().add(new THREE.Vector3(vWidth, vHeight, 0.14 * bH));
-                        rHandTgt = rShoulderP.clone().add(new THREE.Vector3(-vWidth, vHeight, 0.14 * bH));
-                        lPoleTgt = new THREE.Vector3(0.45, -0.78, 0.42).normalize();
-                        rPoleTgt = new THREE.Vector3(-0.45, -0.78, 0.42).normalize();
-                        lRoll = THREE.MathUtils.degToRad(-22);
-                        rRoll = THREE.MathUtils.degToRad(22);
-                    } else {
-                        rHandTgt = shoulderCenterP.clone().add(new THREE.Vector3(-0.015 * bH, -0.05 * bH, (0.14 + spread * 0.05) * bH));
-                        rPoleTgt = new THREE.Vector3(-0.85, -0.35, 0.35).normalize();
-                        rRoll = THREE.MathUtils.degToRad(-55);
-                        lHandTgt = lShoulderP.clone().add(new THREE.Vector3((0.08 + spread * 0.12) * bH, -0.30 * bH, 0.05 * bH));
-                        lPoleTgt = new THREE.Vector3(0.85, -0.25, -0.35).normalize();
-                    }
-                } else {
-                    const handY = Math.max(nr.minY + 0.06, 0.06);
-                    const forwardZ = nr.pelvisRestPos.z + 0.24 * bH + reach * 0.42 * bH;
-                    const sX = (0.14 + spread * 0.14) * bH;
-                    lHandTgt = new THREE.Vector3(nr.pelvisRestPos.x + sX, handY, forwardZ);
-                    rHandTgt = new THREE.Vector3(nr.pelvisRestPos.x - sX, handY, forwardZ);
-                    lPoleTgt = new THREE.Vector3(0.65, 0.22, -0.72).normalize();
-                    rPoleTgt = new THREE.Vector3(-0.65, 0.22, -0.72).normalize();
-                    lowestContactY = Math.min(lowestContactY, handY - 0.04);
-                }
-
-                const lWristGoal = lWristStand.clone().lerp(lHandTgt, armBlend);
-                const rWristGoal = rWristStand.clone().lerp(rHandTgt, armBlend);
-                const lPoleRest = new THREE.Vector3(0.75, -0.25, -0.45).normalize();
-                const rPoleRest = new THREE.Vector3(-0.75, -0.25, -0.45).normalize();
-                const lPole = lPoleRest.lerp(lPoleTgt, armBlend).normalize();
-                const rPole = rPoleRest.lerp(rPoleTgt, armBlend).normalize();
-
-                const applyRealArmIK = (upBone, loBone, shP, wristGoal, l1, l2, pole, rUpDir, rLoDir, rollRad) => {
-                    if (armBlend <= 0.002) return;
-                    solveTwoBoneIK(shP, wristGoal, l1, l2, pole, _nbElbowOut, _nbWristOut);
-                    const upDir = _vA.subVectors(_nbElbowOut, shP).normalize();
-                    const loDir = _vB.subVectors(_nbWristOut, _nbElbowOut).normalize();
-                    aimBoneInRootSpace(upBone, rUpDir, upDir, 0, _nbRootInvQ);
-                    aimBoneInRootSpace(loBone, rLoDir, loDir, rollRad, _nbRootInvQ);
-                };
-
-                applyRealArmIK(analysis.lUpperArm, analysis.lForeArm, lShoulderP, lWristGoal, nr.upperArmLenL, nr.foreArmLenL, lPole, nr.restUpArmDirL, nr.restForeArmDirL, lRoll * armBlend);
-                applyRealArmIK(analysis.rUpperArm, analysis.rForeArm, rShoulderP, rWristGoal, nr.upperArmLenR, nr.foreArmLenR, rPole, nr.restUpArmDirR, nr.restForeArmDirR, rRoll * armBlend);
-            }
-
-            // 5. Auto-Ground entire skeleton cleanly so knees/feet rest flush on y = 0
-            let groundShiftY = 0;
-            if (state.autoGround && Number.isFinite(lowestContactY)) {
-                groundShiftY = (nr.minY - lowestContactY) * smoothstep(0.0, 0.08, kneelFactor);
-                if (Math.abs(groundShiftY) > 1e-4) {
-                    pelvisPos.y += groundShiftY;
-                    setBoneRootPosition(analysis.hips, pelvisPos, bipedRoot);
-                }
-            }
-
-            // 6. Update posedMetrics from actual posed bones so Head Melt & Auto-Chest Trigger align accurately
-            if (vrMetrics) {
-                const headNow = analysis.head
-                    ? getBoneRootPos(analysis.head, _nbRootInvMat, _nbTmpV1)
-                    : _nbTmpV1.set(0, nr.headRestPos.y + groundShiftY, 0);
-                const chestNow = nr.upperSpineBone
-                    ? getBoneRootPos(nr.upperSpineBone, _nbRootInvMat, _nbTmpV3)
-                    : _nbTmpV3.set(0, nr.chestRestPos.y + groundShiftY, 0);
-                vrMetrics.headTopY = headNow.y + nr.headTopOffset;
-                vrMetrics.chestY = chestNow.y;
-                vrMetrics.botY = 0;
-                vrMetrics.backZ = pelvisPos.z - 0.14;
-            }
-
-            return groundShiftY;
         }
 
         // =========================================================================
@@ -3378,6 +3290,7 @@
             bipedRoot.add(modelRoot);
 
             const analysis = analyzeSkeleton(modelRoot);
+            analysis.allBones.forEach((b) => { b.userData.restQuat = b.quaternion.clone(); });
 
             let mixer = null;
             if (gltf.animations && gltf.animations.length > 0) {
@@ -3386,14 +3299,10 @@
                 action.play();
             }
 
-            const localBox = new THREE.Box3().setFromObject(modelRoot);
-            const nativeRig = bakeNativeBoneRig(bipedRoot, analysis, localBox);
-
             const meshEntries = buildMeshEntryList(modelRoot, bipedRoot);
             const virtualRig = bakeVirtualRig(bipedRoot, meshEntries);
 
             meshEntries.forEach(({ mesh, meshToRoot, rootToMesh }) => {
-                if (mesh.isSkinnedMesh) mesh.frustumCulled = false;
                 applyMorphMaterial(mesh, 'biped', meshToRoot, rootToMesh);
             });
 
@@ -3404,9 +3313,10 @@
                 bipedRoot.add(skeletonHelper);
             }
 
+            const localBox = new THREE.Box3().setFromObject(modelRoot);
             bipedBackAnchorLocal.set(0, localBox.min.y + (localBox.max.y - localBox.min.y) * 0.44, localBox.min.z * 0.55);
 
-            bipedData = { modelRoot, meshEntries, analysis, nativeRig, virtualRig, mixer, skeletonHelper, localBox };
+            bipedData = { modelRoot, meshEntries, analysis, virtualRig, mixer, skeletonHelper, localBox };
             applyXrayState();
         }
 
@@ -3457,11 +3367,442 @@
             applyXrayState();
         }
 
+        // =========================================================================
+        // PHASE 2: SURFACE-TO-SURFACE GPU PARTICLE BRIDGE (12,000 SAMPLED POINTS)
+        // =========================================================================
+        function extractTextureSampler(mat) {
+            const baseCol = mat && mat.color ? mat.color : new THREE.Color('#dbeafe');
+            const fallback = [baseCol.r, baseCol.g, baseCol.b];
+            if (!mat || !mat.map || !mat.map.image) return () => fallback;
+            try {
+                const img = mat.map.image;
+                const w = Math.min(img.width || 0, 128);
+                const h = Math.min(img.height || 0, 128);
+                if (w < 2 || h < 2) return () => fallback;
+                const cvs = document.createElement('canvas');
+                cvs.width = w;
+                cvs.height = h;
+                const ctx = cvs.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                const px = ctx.getImageData(0, 0, w, h).data;
+                return (u, v) => {
+                    const uu = ((u % 1) + 1) % 1;
+                    const vv = ((1 - (v % 1)) + 1) % 1;
+                    const ix = clamp(Math.floor(uu * (w - 1)), 0, w - 1);
+                    const iy = clamp(Math.floor(vv * (h - 1)), 0, h - 1);
+                    const off = (iy * w + ix) * 4;
+                    return [
+                        (px[off] / 255) * baseCol.r,
+                        (px[off + 1] / 255) * baseCol.g,
+                        (px[off + 2] / 255) * baseCol.b
+                    ];
+                };
+            } catch (_) {
+                return () => fallback;
+            }
+        }
+
+        function sampleModelSurface(meshEntries, count, isBiped) {
+            // Build area-weighted triangle table across all meshes
+            const triMeshes = [];
+            const triIndices = [];
+            const cumAreas = [];
+            let totalArea = 0;
+
+            const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+            const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), cr = new THREE.Vector3();
+            const samplers = meshEntries.map((entry) => {
+                const m = Array.isArray(entry.mesh.material) ? entry.mesh.material[0] : entry.mesh.material;
+                return extractTextureSampler(m);
+            });
+
+            for (let mIdx = 0; mIdx < meshEntries.length; mIdx++) {
+                const entry = meshEntries[mIdx];
+                const geom = entry.mesh.geometry;
+                const pos = geom.attributes.position;
+                if (!pos || pos.count < 3) continue;
+                const idx = geom.index;
+                const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+                // Keep triangle list snappy even on ultra-high-poly uploads
+                const stride = triCount > 80000 ? 2 : 1;
+                for (let t = 0; t < triCount; t += stride) {
+                    const a = idx ? idx.getX(t * 3) : t * 3;
+                    const b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+                    const c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+                    v0.fromBufferAttribute(pos, a).applyMatrix4(entry.meshToRoot);
+                    v1.fromBufferAttribute(pos, b).applyMatrix4(entry.meshToRoot);
+                    v2.fromBufferAttribute(pos, c).applyMatrix4(entry.meshToRoot);
+                    e1.subVectors(v1, v0);
+                    e2.subVectors(v2, v0);
+                    const area = cr.crossVectors(e1, e2).length() * 0.5;
+                    if (area > 1e-8) {
+                        totalArea += area;
+                        cumAreas.push(totalArea);
+                        triMeshes.push(mIdx);
+                        triIndices.push(a, b, c);
+                    }
+                }
+            }
+
+            const samples = [];
+            if (cumAreas.length === 0) return samples;
+
+            let minY = Infinity, maxY = -Infinity;
+            const p = new THREE.Vector3();
+            for (let s = 0; s < count; s++) {
+                const r = Math.random() * totalArea;
+                let lo = 0, hi = cumAreas.length - 1;
+                while (lo < hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (cumAreas[mid] < r) lo = mid + 1;
+                    else hi = mid;
+                }
+                const mIdx = triMeshes[lo];
+                const entry = meshEntries[mIdx];
+                const geom = entry.mesh.geometry;
+                const pos = geom.attributes.position;
+                const uv = geom.attributes.uv;
+                const a = triIndices[lo * 3], b = triIndices[lo * 3 + 1], c = triIndices[lo * 3 + 2];
+
+                let r1 = Math.random(), r2 = Math.random();
+                if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+                const b0 = 1 - r1 - r2, b1 = r1, b2 = r2;
+
+                v0.fromBufferAttribute(pos, a).applyMatrix4(entry.meshToRoot);
+                v1.fromBufferAttribute(pos, b).applyMatrix4(entry.meshToRoot);
+                v2.fromBufferAttribute(pos, c).applyMatrix4(entry.meshToRoot);
+                p.set(
+                    v0.x * b0 + v1.x * b1 + v2.x * b2,
+                    v0.y * b0 + v1.y * b1 + v2.y * b2,
+                    v0.z * b0 + v1.z * b1 + v2.z * b2
+                );
+                cr.crossVectors(e1.subVectors(v1, v0), e2.subVectors(v2, v0)).normalize();
+                if (p.y < minY) minY = p.y;
+                if (p.y > maxY) maxY = p.y;
+
+                let col = [0.75, 0.88, 1.0];
+                if (uv) {
+                    const u = uv.getX(a) * b0 + uv.getX(b) * b1 + uv.getX(c) * b2;
+                    const v = uv.getY(a) * b0 + uv.getY(b) * b1 + uv.getY(c) * b2;
+                    col = samplers[mIdx](u, v);
+                } else {
+                    col = samplers[mIdx](0.5, 0.5);
+                }
+
+                const rec = { x: p.x, y: p.y, z: p.z, nx: cr.x, ny: cr.y, nz: cr.z, r: col[0], g: col[1], b: col[2] };
+                if (isBiped) {
+                    // Nearest vertex for discrete bone indices (never interpolate bone IDs)
+                    const bestV = b0 >= b1 && b0 >= b2 ? a : (b1 >= b2 ? b : c);
+                    const vrIdx = geom.attributes.aVRIdx;
+                    const vrWt = geom.attributes.aVRWt;
+                    rec.vrIdx = vrIdx
+                        ? [vrIdx.getX(bestV), vrIdx.getY(bestV), vrIdx.getZ(bestV), vrIdx.getW(bestV)]
+                        : [0, 0, 0, 0];
+                    rec.vrWt = vrWt
+                        ? [vrWt.getX(bestV), vrWt.getY(bestV), vrWt.getZ(bestV), vrWt.getW(bestV)]
+                        : [1, 0, 0, 0];
+                } else {
+                    const qhw = geom.attributes.aQHeadW;
+                    rec.qHeadW = qhw ? (qhw.getX(a) * b0 + qhw.getX(b) * b1 + qhw.getX(c) * b2) : 0;
+                }
+                samples.push(rec);
+            }
+
+            // Hers in the order they leave, from the top down; the quad's in the order it forms, from the floor up.
+            // Pairing first with first gives every particle about the same time in the air.
+            const spanY = Math.max(maxY - minY, 0.1);
+            samples.sort((a, b) => {
+                const bandA = Math.floor(((a.y - minY) / spanY) * 28);
+                const bandB = Math.floor(((b.y - minY) / spanY) * 28);
+                if (bandA !== bandB) return isBiped ? bandB - bandA : bandA - bandB;
+                return Math.atan2(a.x, a.z) - Math.atan2(b.x, b.z);
+            });
+            return samples;
+        }
+
+        function rebuildSurfaceBridge() {
+            if (surfaceBridgePoints) {
+                scene.remove(surfaceBridgePoints);
+                surfaceBridgePoints.geometry.dispose();
+                surfaceBridgePoints.material.dispose();
+                surfaceBridgePoints = null;
+                surfaceBridgeUniforms = null;
+            }
+            if (!bipedData || !quadData) return;
+
+            const srcSamples = sampleModelSurface(bipedData.meshEntries, BRIDGE_PARTICLE_COUNT, true);
+            const dstSamples = sampleModelSurface(quadData.meshEntries, BRIDGE_PARTICLE_COUNT, false);
+            const count = Math.min(srcSamples.length, dstSamples.length);
+            if (count === 0) return;
+
+            const posArr = new Float32Array(count * 3);
+            const srcPosArr = new Float32Array(count * 3);
+            const dstPosArr = new Float32Array(count * 3);
+            const srcNrmArr = new Float32Array(count * 3);
+            const dstNrmArr = new Float32Array(count * 3);
+            const srcColArr = new Float32Array(count * 3);
+            const dstColArr = new Float32Array(count * 3);
+            const srcVRIdxArr = new Float32Array(count * 4);
+            const srcVRWtArr = new Float32Array(count * 4);
+            const dstQHeadWArr = new Float32Array(count);
+            const seedArr = new Float32Array(count * 4);
+
+            for (let i = 0; i < count; i++) {
+                const s = srcSamples[i];
+                const d = dstSamples[i];
+                posArr[i * 3] = s.x; posArr[i * 3 + 1] = s.y; posArr[i * 3 + 2] = s.z;
+                srcPosArr[i * 3] = s.x; srcPosArr[i * 3 + 1] = s.y; srcPosArr[i * 3 + 2] = s.z;
+                dstPosArr[i * 3] = d.x; dstPosArr[i * 3 + 1] = d.y; dstPosArr[i * 3 + 2] = d.z;
+                srcNrmArr.set([s.nx, s.ny, s.nz], i * 3);
+                dstNrmArr.set([d.nx, d.ny, d.nz], i * 3);
+                srcColArr[i * 3] = s.r; srcColArr[i * 3 + 1] = s.g; srcColArr[i * 3 + 2] = s.b;
+                dstColArr[i * 3] = d.r; dstColArr[i * 3 + 1] = d.g; dstColArr[i * 3 + 2] = d.b;
+
+                srcVRIdxArr[i * 4] = s.vrIdx[0]; srcVRIdxArr[i * 4 + 1] = s.vrIdx[1];
+                srcVRIdxArr[i * 4 + 2] = s.vrIdx[2]; srcVRIdxArr[i * 4 + 3] = s.vrIdx[3];
+                srcVRWtArr[i * 4] = s.vrWt[0]; srcVRWtArr[i * 4 + 1] = s.vrWt[1];
+                srcVRWtArr[i * 4 + 2] = s.vrWt[2]; srcVRWtArr[i * 4 + 3] = s.vrWt[3];
+                dstQHeadWArr[i] = d.qHeadW;
+
+                seedArr[i * 4 + 0] = Math.random();                 // jitter / delay
+                seedArr[i * 4 + 1] = 0.55 + Math.random() * 1.15;   // droplet size
+                seedArr[i * 4 + 2] = Math.random() < 0.5 ? -1 : 1;  // vortex handedness
+                seedArr[i * 4 + 3] = Math.random();                 // filament ribbon stream
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            geo.setAttribute('aSrcPos', new THREE.BufferAttribute(srcPosArr, 3));
+            geo.setAttribute('aDstPos', new THREE.BufferAttribute(dstPosArr, 3));
+            geo.setAttribute('aSrcNrm', new THREE.BufferAttribute(srcNrmArr, 3));
+            geo.setAttribute('aDstNrm', new THREE.BufferAttribute(dstNrmArr, 3));
+            geo.setAttribute('aSrcCol', new THREE.BufferAttribute(srcColArr, 3));
+            geo.setAttribute('aDstCol', new THREE.BufferAttribute(dstColArr, 3));
+            geo.setAttribute('aVRIdx', new THREE.BufferAttribute(srcVRIdxArr, 4));
+            geo.setAttribute('aVRWt', new THREE.BufferAttribute(srcVRWtArr, 4));
+            geo.setAttribute('aDstQHeadW', new THREE.BufferAttribute(dstQHeadWArr, 1));
+            geo.setAttribute('aSeed', new THREE.BufferAttribute(seedArr, 4));
+
+            surfaceBridgeUniforms = {
+                uTime: sharedUniforms.uTime,
+                uXray: sharedUniforms.uXray,
+                uWaveMode: sharedUniforms.uWaveMode,
+                uEnergyColor: sharedUniforms.uEnergyColor,
+                uRippleStrength: sharedUniforms.uRippleStrength,
+                uBoundsMin: sharedUniforms.uBoundsMin,
+                uBoundsMax: sharedUniforms.uBoundsMax,
+                uAlignCenter: sharedUniforms.uAlignCenter,
+                uVRBlend: sharedUniforms.uVRBlend,
+                uVRDqReal: sharedUniforms.uVRDqReal,
+                uVRDqDual: sharedUniforms.uVRDqDual,
+                uMeltStyle: bipedMeltUniforms.uMeltStyle,
+                uMeltSpeed: bipedMeltUniforms.uMeltSpeed,
+                uMeltStrength: bipedMeltUniforms.uMeltStrength,
+                uMeltCombine: bipedMeltUniforms.uMeltCombine,
+                uMeltWeightsA: bipedMeltUniforms.uMeltWeightsA,
+                uMeltWeightsB: bipedMeltUniforms.uMeltWeightsB,
+                uModelMin: bipedMeltUniforms.uModelMin,
+                uModelMax: bipedMeltUniforms.uModelMax,
+                uQHeadActive: quadHeadUniforms.uQHeadActive,
+                uQHeadPivot: quadHeadUniforms.uQHeadPivot,
+                uQHeadQuat: quadHeadUniforms.uQHeadQuat,
+                uQHeadShift: quadHeadUniforms.uQHeadShift,
+                uIsBiped: { value: 1.0 },
+                uBipedDissolve: sharedUniforms.uBipedDissolve,
+                uQuadAppear: { value: 0.0 },
+                uMorphT: { value: 0.0 },
+                uSpans: { value: new THREE.Vector4(0, 1, 0.3, 0.7) }, // her melt: start, length; the quad: start, length
+                uQStyle: quadMeltUniforms.uMeltStyle,
+                uQCombine: quadMeltUniforms.uMeltCombine,
+                uQWeightsA: quadMeltUniforms.uMeltWeightsA,
+                uQWeightsB: quadMeltUniforms.uMeltWeightsB,
+                uQMin: quadMeltUniforms.uModelMin,
+                uQMax: quadMeltUniforms.uModelMax,
+                uBipedMatrixWorld: { value: new THREE.Matrix4() },
+                uQuadMatrixWorld: { value: new THREE.Matrix4() },
+                uBridgeStrength: { value: state.particleBridge },
+                uViewHeight: { value: renderer.domElement.height }
+            };
+
+            const mat = new THREE.ShaderMaterial({
+                transparent: true,
+                depthWrite: false,
+                uniforms: surfaceBridgeUniforms,
+                vertexShader: `
+                    attribute vec3 aSrcPos;
+                    attribute vec3 aDstPos;
+                    attribute vec3 aSrcNrm;
+                    attribute vec3 aDstNrm;
+                    attribute vec3 aSrcCol;
+                    attribute vec3 aDstCol;
+                    attribute vec4 aVRIdx;
+                    attribute vec4 aVRWt;
+                    attribute float aDstQHeadW;
+                    attribute vec4 aSeed;
+
+                    uniform float uTime;
+                    uniform float uXray;
+                    uniform float uWaveMode;
+                    uniform vec3 uEnergyColor;
+                    uniform float uRippleStrength;
+                    uniform vec3 uBoundsMin;
+                    uniform vec3 uBoundsMax;
+                    uniform vec3 uAlignCenter;
+                    uniform float uVRBlend;
+                    uniform vec4 uVRDqReal[${VR_BONE_COUNT}];
+                    uniform vec4 uVRDqDual[${VR_BONE_COUNT}];
+                    uniform float uMeltStyle;
+                    uniform float uMeltSpeed;
+                    uniform float uMeltStrength;
+                    uniform float uMeltCombine;
+                    uniform vec4 uMeltWeightsA;
+                    uniform vec2 uMeltWeightsB;
+                    uniform vec3 uModelMin;
+                    uniform vec3 uModelMax;
+                    uniform float uQHeadActive;
+                    uniform vec3 uQHeadPivot;
+                    uniform vec4 uQHeadQuat;
+                    uniform vec3 uQHeadShift;
+                    uniform float uIsBiped;
+                    uniform float uBipedDissolve;
+                    uniform float uQuadAppear;
+                    uniform float uMorphT;
+                    uniform vec4 uSpans;
+                    uniform float uQStyle;
+                    uniform float uQCombine;
+                    uniform vec4 uQWeightsA;
+                    uniform vec2 uQWeightsB;
+                    uniform vec3 uQMin;
+                    uniform vec3 uQMax;
+                    uniform mat4 uBipedMatrixWorld;
+                    uniform mat4 uQuadMatrixWorld;
+                    uniform float uBridgeStrength;
+                    uniform float uViewHeight;
+
+                    varying vec3 vCol;
+                    varying float vAlpha;
+
+                    ${GLSL_NOISE_CHUNK}
+                    ${GLSL_FRONT_CHUNK}
+                    ${GLSL_MELT_EVAL_CHUNK}
+                    ${GLSL_VR_HELPER}
+
+                    // Analytic 3D curl-like flow field for liquid filament swirls
+                    vec3 curlFlow(vec3 p) {
+                        float t = uTime * 0.65;
+                        float n1 = morphNoise(p * 2.1 + vec3(0.0, t, 0.0)) - 0.5;
+                        float n2 = morphNoise(p * 2.1 + vec3(3.7, -t * 0.8, 1.9)) - 0.5;
+                        float n3 = morphNoise(p * 2.1 + vec3(-2.4, 1.3, t * 0.9)) - 0.5;
+                        return vec3(n2 - n3, n3 - n1, n1 - n2);
+                    }
+
+                    void main() {
+                        vAlpha = 0.0;
+                        vCol = uEnergyColor;
+
+                        if (uXray > 0.5 || uBridgeStrength < 0.005 || (uBipedDissolve < 0.003 && uQuadAppear < 0.003)) {
+                            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+                            gl_PointSize = 0.0;
+                            return;
+                        }
+
+                        // Exact posed world position on Daniela (Dual Quaternion Virtual Rig)
+                        vec3 sp = aSrcPos;
+                        vec3 sn = aSrcNrm;
+                        if (uVRBlend > 0.5) {
+                            vec4 qr, qd;
+                            getBlendedVRDq(aVRIdx, aVRWt, qr, qd);
+                            sp = dqTransformPos(qr, qd, sp);
+                            sn = quatRotateVec(qr, sn);
+                        }
+                        vec3 srcW = (uBipedMatrixWorld * vec4(sp, 1.0)).xyz;
+
+                        // Exact posed world position on Idia (with Ethereal Head Lift)
+                        vec3 dp = aDstPos;
+                        if (uQHeadActive > 0.5 && aDstQHeadW > 0.001) {
+                            vec4 hq = uQHeadQuat.w < 0.0 ? -uQHeadQuat : uQHeadQuat;
+                            vec4 qb = normalize(mix(vec4(0.0, 0.0, 0.0, 1.0), hq, aDstQHeadW));
+                            dp = uQHeadPivot + quatRotateVec(qb, dp - uQHeadPivot) + uQHeadShift * aDstQHeadW;
+                        }
+                        vec3 dstW = (uQuadMatrixWorld * vec4(dp, 1.0)).xyz;
+
+                        // It leaves with the patch of her it lies on, and lands just before its patch of the quad turns solid.
+                        float leaves = uSpans.x + (0.06 + 0.88 * evalMorphField(srcW) + morphUneven(srcW) + (aSeed.x - 0.5) * 0.10) * uSpans.y;
+                        float forms = uWaveMode < 2.5 ? evalMorphField(dstW)
+                            : uQStyle > 0.5 ? evalCombinedMelt(dstW, uQMin, uQMax, uQWeightsA, uQWeightsB, uQCombine)
+                            : clamp(length(dstW - uAlignCenter) / max(length(uQMax - uQMin) * 0.55, 0.45), 0.0, 1.0);
+                        float lands = uSpans.z + (0.06 + 0.88 * forms - morphUneven(dstW)) * uSpans.w - 0.05 * aSeed.x;
+                        lands = min(max(lands, leaves + 0.14), 1.0);
+                        leaves = min(leaves, lands - 0.02);
+
+                        float u = clamp((uMorphT - leaves) / (lands - leaves), 0.0, 1.0);
+                        // It is there a moment before her skin goes, and stays until the quad's has closed over it.
+                        float vis = smoothstep(leaves - 0.035, leaves, uMorphT) * (1.0 - smoothstep(lands + 0.05, lands + 0.09, uMorphT))
+                            * (1.0 - smoothstep(0.985, 1.0, uMorphT));
+                        if (vis < 0.008) {
+                            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+                            gl_PointSize = 0.0;
+                            return;
+                        }
+
+                        // Slow off her, slow onto the quad.
+                        float smoothU = u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
+                        float arc = sin(smoothU * 3.1415926);
+                        vec3 basePos = mix(srcW, dstW, smoothU);
+
+                        // A gentle shared turn around the middle, with a drift that keeps neighbours together.
+                        vec3 rel = basePos - uAlignCenter;
+                        float swirlAng = arc * (0.55 + aSeed.w * 0.25);
+                        float cs = cos(swirlAng), si = sin(swirlAng);
+                        vec3 swirled = vec3(rel.x * cs - rel.z * si, rel.y, rel.x * si + rel.z * cs) + uAlignCenter;
+                        vec3 finalPos = swirled + curlFlow(basePos * 0.8 + aSeed.w * 0.25) * (0.42 * arc);
+                        finalPos += (aSeed.xwy - vec3(0.5, 0.5, 1.1)) * 0.10 * arc;
+                        // Melting sinks before it rises again.
+                        finalPos.y -= 0.16 * uMeltStrength * sin(min(smoothU * 1.3, 1.0) * 3.1415926);
+                        finalPos.y = max(0.012 + 0.03 * aSeed.x * arc, finalPos.y);
+
+                        // Lit like the skin it came from and the skin it becomes, with the energy colour in between.
+                        vec3 n = normalize(mix(mat3(uBipedMatrixWorld) * sn, mat3(uQuadMatrixWorld) * aDstNrm, smoothU) + 0.0001);
+                        vec3 toEye = normalize(cameraPosition - finalPos);
+                        if (arc < 0.25 && dot(n, toEye) < -0.1) vis *= smoothstep(0.1, 0.25, arc);
+                        float key = max(dot(n, normalize(vec3(3.2, 5.2, 3.8))), 0.0);
+                        vec3 light = vec3(0.30, 0.32, 0.40) + vec3(0.72, 0.69, 0.66) * key
+                            + vec3(0.06, 0.12, 0.16) * max(dot(n, normalize(vec3(-3.5, 2.2, 1.5))), 0.0);
+                        vec3 midGlow = mix(uEnergyColor, vec3(0.91, 0.47, 0.98), smoothU);
+                        vCol = mix(mix(aSrcCol, aDstCol, smoothU) * light, midGlow * (0.45 + 0.45 * aSeed.w), 0.55 * arc);
+
+                        vAlpha = vis * clamp(uBridgeStrength, 0.0, 1.0) * mix(1.0, 0.75, arc);
+
+                        vec4 mvPos = viewMatrix * vec4(finalPos, 1.0);
+                        mvPos.z += 0.006;
+                        gl_Position = projectionMatrix * mvPos;
+                        // About the spacing between particles on her skin, so that together they cover it.
+                        float across = (0.0068 + 0.0030 * aSeed.y) * sqrt(130000.0 / ${count.toFixed(1)}) * mix(1.0, 0.72, arc) * mix(0.8, 1.2, clamp(uBridgeStrength * 0.5, 0.0, 1.0));
+                        gl_PointSize = clamp(across * projectionMatrix[1][1] * 0.5 * uViewHeight / max(-mvPos.z, 0.2), 1.0, 24.0);
+                    }
+                `,
+                fragmentShader: `
+                    varying vec3 vCol;
+                    varying float vAlpha;
+                    void main() {
+                        vec2 uv = gl_PointCoord * 2.0 - 1.0;
+                        float r2 = dot(uv, uv);
+                        if (r2 > 1.0) discard;
+                        gl_FragColor = vec4(vCol, vAlpha * (1.0 - smoothstep(0.45, 1.0, r2)));
+                    }
+                `
+            });
+
+            surfaceBridgePoints = new THREE.Points(geo, mat);
+            surfaceBridgePoints.frustumCulled = false;
+            surfaceBridgePoints.renderOrder = 7;
+            scene.add(surfaceBridgePoints);
+        }
+
         function isUsingVirtualRig() {
             if (!bipedData) return false;
             if (state.poseMode === 'mesh') return true;
             if (state.poseMode === 'bones') return false;
-            if (bipedData.nativeRig && bipedData.nativeRig.canDrive) return false;
             const limbCount = [
                 bipedData.analysis.lThigh, bipedData.analysis.rThigh,
                 bipedData.analysis.lShin, bipedData.analysis.rShin,
@@ -3845,10 +4186,12 @@
             pushMeltUniforms(quadMeltUniforms, state.quadMelt, false);
 
             const p = clamp(state.progress, 0, 1);
-            const kneelFactor = smoothstep(0.02, 0.34, p);
-            const handsDownFactor = smoothstep(0.08, 0.34, p);
-            const chargeT = smoothstep(0.28, 0.44, p) * (1 - smoothstep(0.84, 0.98, p));
-            const morphT = smoothstep(0.42, 0.94, p);
+            const kneelFactor = smoothstep(0.02, 0.34, p) * state.kneelDepth;
+            const handsDownFactor = smoothstep(0.08, 0.34, p) * state.kneelDepth;
+            // Without the kneel there is nothing to wait for, so the melt starts sooner.
+            const meltFrom = lerp(0.08, 0.42, state.kneelDepth);
+            const chargeT = smoothstep(meltFrom - 0.08, meltFrom + 0.06, p) * (1 - smoothstep(0.84, 0.98, p));
+            const morphT = lerp(smoothstep(meltFrom, 0.94, p), clamp((p - meltFrom) / (0.94 - meltFrom), 0, 1), 0.5);
 
             bipedRoot.scale.setScalar(state.bipedScale);
             bipedRoot.rotation.set(
@@ -3864,13 +4207,11 @@
 
             if (bipedData) {
                 if (state.useEmbeddedAnim && bipedData.mixer) {
-                    sharedUniforms.uVRBlend.value = 0.0;
                     bipedData.mixer.update(dt * state.speed);
                 } else if (useVR) {
-                    resetNativeBonesToRest(bipedData.nativeRig);
                     bipedGroundY = updateVirtualRigPose(bipedData.virtualRig, kneelFactor, handsDownFactor, elapsedSec);
                 } else {
-                    bipedGroundY = applyNativeBonePose(bipedData, kneelFactor, handsDownFactor, elapsedSec);
+                    applyNativeBonePose(bipedData.analysis, kneelFactor);
                 }
                 if (bipedData.skeletonHelper) {
                     bipedData.skeletonHelper.visible = state.showBones && !useVR;
@@ -3888,7 +4229,7 @@
             if (bipedData) {
                 expandWorldBoxFromLocal(bipedData.localBox, bipedRoot.matrixWorld, _bMinW, _bMaxW);
                 const headTopW = bipedData.virtualRig.posedMetrics.headTopY * state.bipedScale + bipedRoot.position.y;
-                if (Number.isFinite(headTopW)) {
+                if (useVR && Number.isFinite(headTopW)) {
                     _bMaxW.y = Math.max(headTopW, bipedRoot.position.y + 0.55);
                 }
                 bipedMeltUniforms.uModelMin.value.copy(_bMinW);
@@ -4024,14 +4365,137 @@
             const energyPeak = Math.max(chargeT, Math.sin(bipedDissolve * Math.PI), Math.sin(quadAppearT * Math.PI));
             bloomPass.strength = state.bloomStrength + qHeadCrestAmt * 0.14;
 
+            // Phase 2: Wet Obsidian Stage roughness & glossy reflectivity
+            const wetT = clamp(state.stageWetness, 0, 1.5);
+            floorMat.roughness = lerp(0.74, 0.28, Math.min(wetT, 1.0)) * (wetT > 1.0 ? lerp(1.0, 0.78, (wetT - 1.0) * 2.0) : 1.0);
+            plinthMat.roughness = lerp(0.68, 0.25, Math.min(wetT, 1.0)) * (wetT > 1.0 ? lerp(1.0, 0.78, (wetT - 1.0) * 2.0) : 1.0);
+            floorMat.envMapIntensity = lerp(0.55, 1.55, clamp(wetT / 1.2, 0, 1));
+            plinthMat.envMapIntensity = lerp(0.65, 1.65, clamp(wetT / 1.2, 0, 1));
+
+            // Phase 2: Surface-to-Surface GPU Particle Bridge uniform sync
+            if (surfaceBridgeUniforms) {
+                surfaceBridgeUniforms.uBipedMatrixWorld.value.copy(bipedRoot.matrixWorld);
+                surfaceBridgeUniforms.uQuadMatrixWorld.value.copy(quadRoot.matrixWorld);
+                surfaceBridgeUniforms.uQuadAppear.value = quadAppearT;
+                surfaceBridgeUniforms.uMorphT.value = morphT;
+                surfaceBridgeUniforms.uSpans.value.set(bStart, bDur, idiaStart, qDur);
+                surfaceBridgeUniforms.uViewHeight.value = renderer.domElement.height;
+                surfaceBridgeUniforms.uBridgeStrength.value = state.particleBridge;
+            }
+
+            // Phase 2: Animated Molten Floor Puddle (expands as Daniela melts, drains back as Idia solidifies)
+            const poolFill = smoothstep(0.02, 0.62, bipedDissolve);
+            const poolDrain = 1.0 - smoothstep(0.52, 0.99, quadAppearT);
+            const poolRadius = state.xrayMode ? 0 : (poolFill * poolDrain * 1.42 + chargeT * 0.28 * (1 - quadAppearT));
+            const dripActivity = state.xrayMode ? 0 : (Math.sin(bipedDissolve * Math.PI) * clamp(state.bipedMelt.dripStrength, 0.2, 1.6));
+            const poolEnergy = state.xrayMode ? 0 : clamp(energyPeak * 1.15 + dripActivity * 0.35, 0, 1.5);
+
+            moltenPuddle.position.set(center.x, 0.0042, center.z);
+            puddleUniforms.uTime.value = elapsedSec;
+            puddleUniforms.uPoolRadius.value = poolRadius;
+            puddleUniforms.uPoolEnergy.value = poolEnergy;
+            puddleUniforms.uDripActivity.value = dripActivity;
+            puddleUniforms.uIntensity.value = state.puddleIntensity;
+            puddleUniforms.uColorA.value.set(state.energyColorHex);
+
+            // Phase 2: Ground-level puddle bounce uplight (illuminates Idia's belly, chin, knees & legs from below)
+            const bounceColor = new THREE.Color(state.energyColorHex).lerp(new THREE.Color('#e879f9'), clamp(quadAppearT * 0.85, 0, 1));
+            puddleBounceLight.color.copy(bounceColor);
+            puddleBounceLight.position.set(center.x, 0.14, center.z + 0.12);
+            puddleBounceLight.intensity = state.xrayMode ? 0 : clamp(poolRadius * 2.8 * (0.45 + poolEnergy * 0.85) * state.puddleIntensity * 0.3, 0, 6.2);
+
             ringUniforms.uTime.value = elapsedSec;
-            ringUniforms.uIntensity.value = state.xrayMode ? 0.0 : clamp(energyPeak * 1.15, 0, 1.2);
+            ringUniforms.uIntensity.value = state.xrayMode ? 0.0 : clamp(energyPeak * 0.4, 0, 1.2);
             ringUniforms.uColorA.value.set(state.energyColorHex);
 
             morphCoreLight.color.set(state.energyColorHex);
-            morphCoreLight.intensity = state.xrayMode ? 0 : energyPeak * 4.2;
-            const lightY = lerp(_bMaxW.y * 0.9, _bMinW.y + 0.35, bipedDissolve);
-            morphCoreLight.position.set(center.x, clamp(lightY, 0.25, 2.2), center.z + 0.32);
+            morphCoreLight.intensity = state.xrayMode ? 0 : energyPeak * 0.5;
+            const activeFrontY = clamp(lerp(_bMaxW.y * 0.9, _bMinW.y + 0.22, bipedDissolve), 0.18, 2.2);
+            morphCoreLight.position.set(center.x, activeFrontY, center.z + 0.32);
+
+            // Phase 2: Contact Vapor / Mist & Rising Sparks around active melt front and puddle rim
+            const vaporLevel = state.xrayMode ? 0 : clamp((Math.max(energyPeak, poolRadius * 0.72) * state.vaporMist), 0, 1.6);
+            const vAttr = vaporGeo.attributes.position;
+            const effPoolR = Math.max(poolRadius * 0.88, 0.32);
+            for (let i = 0; i < VAPOR_COUNT; i++) {
+                const isRim = i < VAPOR_COUNT * 0.55;
+                const rFrac = vaporSeeds[i * 4 + 0];
+                const ang = vaporSeeds[i * 4 + 1] + elapsedSec * (isRim ? 0.22 : 0.42) * vaporSeeds[i * 4 + 3];
+                const life = (vaporSeeds[i * 4 + 2] + elapsedSec * 0.24 * vaporSeeds[i * 4 + 3]) % 1.0;
+                const rad = isRim
+                    ? lerp(effPoolR * 0.45, effPoolR * 1.08, rFrac) + life * 0.18
+                    : lerp(0.12, 0.52, rFrac) + life * 0.24;
+                const baseY = isRim ? 0.04 : activeFrontY - 0.10;
+                const riseY = baseY + life * (isRim ? 0.65 : 0.85);
+                vAttr.setXYZ(i, center.x + Math.cos(ang) * rad, riseY, center.z + Math.sin(ang) * rad);
+            }
+            vAttr.needsUpdate = true;
+            vaporMat.color.copy(bounceColor).lerp(new THREE.Color('#e0f2fe'), 0.45);
+            vaporMat.opacity = clamp(vaporLevel * 0.16, 0, 0.26);
+
+            const sAttr = sparkGeo.attributes.position;
+            for (let i = 0; i < SPARK_COUNT; i++) {
+                const fromPool = i < SPARK_COUNT * 0.45;
+                const rBase = fromPool ? sparkSeeds[i * 4 + 0] * effPoolR : 0.16 + sparkSeeds[i * 4 + 0] * 0.45;
+                const ang = sparkSeeds[i * 4 + 1] + elapsedSec * 1.15 * sparkSeeds[i * 4 + 3];
+                const life = (sparkSeeds[i * 4 + 2] + elapsedSec * 0.42 * sparkSeeds[i * 4 + 3]) % 1.0;
+                const y0 = fromPool ? 0.02 : activeFrontY - 0.14;
+                const y = y0 + life * (fromPool ? 1.15 : 1.05);
+                const driftR = rBase + Math.sin(life * Math.PI * 2.0 + i) * 0.09;
+                sAttr.setXYZ(i, center.x + Math.cos(ang) * driftR, y, center.z + Math.sin(ang) * driftR);
+            }
+            sAttr.needsUpdate = true;
+            sparkMat.color.set(state.energyColorHex).lerp(new THREE.Color('#fef08a'), 0.55);
+            sparkMat.opacity = clamp(vaporLevel * 0.72, 0, 0.92);
+
+            // Phase 2: Dynamic Contact AO Shadows under Daniela's knees/feet & Idia's paws
+            const aoStrength = state.xrayMode ? 0 : clamp(0.68 * Math.min(state.stageWetness, 1.35), 0, 0.85);
+            if (bipedData) {
+                const vr = bipedData.virtualRig;
+                const bAlpha = (1.0 - smoothstep(0.55, 0.98, bipedDissolve)) * aoStrength;
+                const kneeVis = smoothstep(0.18, 0.72, kneelFactor);
+                const contactIdxs = [8, 11, 9, 12]; // L Knee, R Knee, L Foot, R Foot
+                for (let k = 0; k < 4; k++) {
+                    const bIdx = contactIdxs[k];
+                    const pt = vr.restPivots[bIdx].clone();
+                    if (useVR) pt.applyMatrix4(vr.boneDeltaMats[bIdx]);
+                    pt.applyMatrix4(bipedRoot.matrixWorld);
+                    const blob = contactBlobs.biped[k];
+                    blob.position.set(pt.x, 0.0026, pt.z);
+                    const heightFade = 1.0 - smoothstep(0.03, 0.42, Math.max(0, pt.y));
+                    const isKnee = k < 2;
+                    blob.material.opacity = bAlpha * heightFade * (isKnee ? (0.25 + 0.75 * kneeVis) : 0.92);
+                }
+            }
+            if (quadData) {
+                const qAlpha = smoothstep(0.04, 0.65, quadAppearT) * aoStrength;
+                const qb = quadData.localBox;
+                const qW = qb.max.x - qb.min.x;
+                const qD = qb.max.z - qb.min.z;
+                const qCx = 0.5 * (qb.min.x + qb.max.x);
+                const qCz = 0.5 * (qb.min.z + qb.max.z);
+                const pawOffsets = [
+                    [qCx + qW * 0.28, qb.min.y, qCz + qD * 0.30],
+                    [qCx - qW * 0.28, qb.min.y, qCz + qD * 0.30],
+                    [qCx + qW * 0.28, qb.min.y, qCz - qD * 0.30],
+                    [qCx - qW * 0.28, qb.min.y, qCz - qD * 0.30],
+                    [qCx, qb.min.y, qCz]
+                ];
+                for (let k = 0; k < 5; k++) {
+                    const pLocal = new THREE.Vector3(pawOffsets[k][0], pawOffsets[k][1], pawOffsets[k][2]);
+                    pLocal.applyMatrix4(quadRoot.matrixWorld);
+                    const blob = contactBlobs.quad[k];
+                    blob.position.set(pLocal.x, 0.0026, pLocal.z);
+                    const sScale = state.scaleRatio;
+                    if (k < 4) {
+                        blob.scale.set(0.32 * sScale, 1, 0.34 * sScale);
+                        blob.material.opacity = qAlpha * 0.85;
+                    } else {
+                        blob.scale.set(0.86 * sScale, 1, 1.15 * sScale);
+                        blob.material.opacity = qAlpha * 0.42;
+                    }
+                }
+            }
 
             if (quadData) {
                 const hpWorld = quadData.headRig.basePivot.clone().applyMatrix4(quadRoot.matrixWorld);
@@ -4048,17 +4512,6 @@
                 eAttr.needsUpdate = true;
                 emberMat.opacity = state.xrayMode ? 0 : clamp((qHeadGlowAmt + qHeadCrestAmt) * 0.65, 0, 0.85);
             }
-
-            const pAttr = particleGeo.attributes.position;
-            for (let i = 0; i < PARTICLE_COUNT; i++) {
-                const rad = pSeeds[i * 4 + 0] * (1.0 - 0.25 * Math.sin(morphT * Math.PI));
-                const ang = pSeeds[i * 4 + 1] + elapsedSec * 0.75 * pSeeds[i * 4 + 3];
-                const h = (pSeeds[i * 4 + 2] + elapsedSec * 0.22 * pSeeds[i * 4 + 3]) % 1.0;
-                pAttr.setXYZ(i, center.x + Math.cos(ang) * rad, h * 1.95, center.z + Math.sin(ang) * rad);
-            }
-            pAttr.needsUpdate = true;
-            particleMat.color.set(state.energyColorHex);
-            particleMat.opacity = state.xrayMode ? 0 : clamp(energyPeak * 0.72, 0, 0.85);
 
             const tl = document.getElementById('timeline-slider');
             if (tl && document.activeElement !== tl) tl.value = p.toFixed(3);
@@ -4095,10 +4548,10 @@
             const badge = document.getElementById('phase-badge');
             if (badge) {
                 if (p < 0.08) badge.textContent = 'PHASE 1: BIPED STANCE';
-                else if (p < 0.34) badge.textContent = 'PHASE 2: WEIGHTED KNEEL-DOWN';
-                else if (p < 0.42) badge.textContent = 'PHASE 3: ENERGY CHARGE & VEINS';
-                else if (p < 0.72) badge.textContent = isHeadMelt ? 'PHASE 4A: HEAD MELT → CHEST TRIGGER' : 'PHASE 4A: METAMORPHOSIS WAVE';
-                else if (p < 0.94) badge.textContent = 'PHASE 4B: IDIA ETHEREAL HEAD LIFT';
+                else if (p < 0.34 && state.kneelDepth > 0.02) badge.textContent = 'PHASE 2: WEIGHTED KNEEL-DOWN';
+                else if (p < meltFrom + 0.03) badge.textContent = 'PHASE 3: ENERGY CHARGE';
+                else if (quadAppearT < 0.5) badge.textContent = isHeadMelt ? 'PHASE 4A: MELTING INTO PARTICLES' : 'PHASE 4A: METAMORPHOSIS WAVE';
+                else if (p < 0.94) badge.textContent = 'PHASE 4B: PARTICLES FORM IDIA';
                 else badge.textContent = 'PHASE 5: IDIA SETTLED';
             }
 
@@ -4559,6 +5012,7 @@
             });
             bindSlider('slider-spine', 'val-spine', (v) => { state.spinePitchDeg = v; }, (v) => `${Math.round(v)}°`);
             bindSlider('slider-head', 'val-head', (v) => { state.headLiftDeg = v; }, (v) => `${Math.round(v)}°`);
+            bindSlider('slider-kneel-depth', 'val-kneel-depth', (v) => { state.kneelDepth = v; }, (v) => v.toFixed(2));
             bindSlider('slider-crouch', 'val-crouch', (v) => { state.legCrouch = v; }, (v) => v.toFixed(2));
             bindSlider('slider-kneel-gravity', 'val-kneel-gravity', (v) => { state.kneelGravity = v; }, (v) => v.toFixed(2));
             bindSlider('slider-reach', 'val-reach', (v) => { state.armReach = v; }, (v) => v.toFixed(2));
@@ -4716,8 +5170,8 @@
             document.getElementById('btn-reset-phase1')?.addEventListener('click', () => {
                 state.shadowMeltSync = true;
                 state.liquidPhysics = 1.0;
-                state.preMeltVeins = 1.0;
-                state.interiorGlow = 1.0;
+                state.preMeltVeins = 0.0;
+                state.interiorGlow = 0.15;
                 const cb = document.getElementById('toggle-shadow-melt');
                 if (cb) cb.checked = true;
                 const syncP1 = (sid, vid, val) => {
@@ -4727,9 +5181,32 @@
                     if (vl) vl.textContent = val.toFixed(2);
                 };
                 syncP1('slider-liquid-physics', 'val-liquid-physics', 1.0);
-                syncP1('slider-pre-veins', 'val-pre-veins', 1.0);
-                syncP1('slider-interior-glow', 'val-interior-glow', 1.0);
+                syncP1('slider-pre-veins', 'val-pre-veins', 0.0);
+                syncP1('slider-interior-glow', 'val-interior-glow', 0.15);
                 showToast('Reset Phase 1 surface realism sliders.');
+            });
+
+            // Phase 2 Mass Transfer & Stage Controls
+            bindSlider('slider-particle-bridge', 'val-particle-bridge', (v) => { state.particleBridge = v; }, (v) => v.toFixed(2));
+            bindSlider('slider-puddle-intensity', 'val-puddle-intensity', (v) => { state.puddleIntensity = v; }, (v) => v.toFixed(2));
+            bindSlider('slider-vapor-mist', 'val-vapor-mist', (v) => { state.vaporMist = v; }, (v) => v.toFixed(2));
+            bindSlider('slider-stage-wetness', 'val-stage-wetness', (v) => { state.stageWetness = v; }, (v) => v.toFixed(2));
+            document.getElementById('btn-reset-phase2')?.addEventListener('click', () => {
+                state.particleBridge = 1.0;
+                state.puddleIntensity = 0.35;
+                state.vaporMist = 0.35;
+                state.stageWetness = 0.45;
+                const syncP2 = (sid, vid, val) => {
+                    const sl = document.getElementById(sid);
+                    const vl = document.getElementById(vid);
+                    if (sl) sl.value = String(val);
+                    if (vl) vl.textContent = val.toFixed(2);
+                };
+                syncP2('slider-particle-bridge', 'val-particle-bridge', 1.0);
+                syncP2('slider-puddle-intensity', 'val-puddle-intensity', 0.35);
+                syncP2('slider-vapor-mist', 'val-vapor-mist', 0.35);
+                syncP2('slider-stage-wetness', 'val-stage-wetness', 0.45);
+                showToast('Reset Phase 2 mass transfer & stage sliders.');
             });
             bindSlider('slider-overlap', 'val-overlap', (v) => { state.blendOverlap = v; }, (v) => v.toFixed(2));
             bindSlider('slider-edge-width', 'val-edge-width', (v) => { state.edgeWidth = v; }, (v) => v.toFixed(2));
@@ -4783,6 +5260,7 @@
                 try {
                     const gltf = await loadGLB(url, file.name);
                     setupBipedModel(gltf);
+                    rebuildSurfaceBridge();
                     updateDiagnostics();
                     showToast(`Loaded custom biped: ${file.name}`);
                 } catch (err) {
@@ -4798,6 +5276,7 @@
                 try {
                     const gltf = await loadGLB(url, file.name);
                     setupQuadModel(gltf);
+                    rebuildSurfaceBridge();
                     updateDiagnostics();
                     showToast(`Loaded custom Idia: ${file.name}`);
                 } catch (err) {
@@ -4819,9 +5298,10 @@
                     loadGLB(BIPED_URL, 'Biped GLB', (p) => { bipedProg = p; updateBar(); }),
                     loadGLB(QUAD_URL, 'Idia GLB', (p) => { quadProg = p; updateBar(); })
                 ]);
-                setLoadingProgress(96, 'Baking Dual Quaternion rig & Phase 1 shaders...');
+                setLoadingProgress(94, 'Baking Dual Quaternion rig, Phase 1 shaders & Phase 2 bridge...');
                 setupBipedModel(bipedGltf);
                 setupQuadModel(quadGltf);
+                rebuildSurfaceBridge();
                 syncTransformUI();
                 syncPostureUI();
                 syncMeltUI();
