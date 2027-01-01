@@ -1644,8 +1644,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const STALL_DEPTH = 2.12;
   const STALL_CENTER_X = STALL_OUTER_X + STALL_DEPTH * 0.5;
   const plannedStalls = [];
-  // Counted from the gate, on the left (-1) and the right (1).
-  const OPEN_FRONTS = { [-1]: [3, 7], 1: [3, 6, 10] };
+  // Counted from the gate, on the left (-1) and the right (1). The third and fourth on the left
+  // leave the door home in plain sight.
+  const OPEN_FRONTS = { [-1]: [2, 3, 7], 1: [3, 6, 10] };
   function canopyShape(s, index) {
     let state =
       (Math.imul(Math.round(s.z * 1000), 2654435761) ^

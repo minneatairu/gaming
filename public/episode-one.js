@@ -25,9 +25,9 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createHomeWorld } from '/episode-one/home-world.js?v=soft-paws-v1';
+import { createHomeWorld } from '/episode-one/home-world.js?v=home-exit-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=home-haze-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=home-exit-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -3403,6 +3403,20 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         homeVeil.id = 'home-veil';
         homeVeil.setAttribute('aria-hidden', 'true');
         sceneRoot.append(homeVeil);
+        // Home has no landmarks, so there is always a way straight back.
+        const homeExit = document.createElement('button');
+        homeExit.id = 'home-exit';
+        homeExit.type = 'button';
+        homeExit.innerHTML = '<kbd aria-hidden="true">H</kbd><span>Back to the street</span>';
+        homeExit.setAttribute('aria-keyshortcuts', 'H');
+        sceneRoot.append(homeExit);
+        const leaveHome = () => !isPaused && !isInfoModalOpen() && !document.querySelector('dialog[open]') && homeWorld?.leave();
+        homeExit.addEventListener('click', () => { leaveHome(); homeExit.blur(); });
+        window.addEventListener('keydown', event => {
+            if (event.code !== 'KeyH' || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+                event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            if (leaveHome()) event.preventDefault();
+        });
         homeWorld = createHomeWorld({
             THREE, loader, cloneModel: SkeletonUtils.clone, scene, world: rotatingWorld, street, groundLevel: GROUND_LEVEL,
             envMap: silverEnvMap, veil: homeVeil, getPlayer: () => idiaPlayer, still: () => settings.reduced,
@@ -4264,6 +4278,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (mapJustPressed && tutorial.suspended) { sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(); return; }
             if (mapJustPressed && !tacticalMap.isOpen && canOpenTacticalMap()) {
                 tacticalMap.open({ source: 'gamepad' });
+                return;
+            }
+            if (homeWorld?.inside) {
+                homeExit.firstElementChild.textContent = gameplayInputMode === 'gamepad' ? 'X' : 'H';
+                if (markJustPressed) leaveHome();
                 return;
             }
             if (markJustPressed && tutorial.suspended && tutorial.snapshot.stage === 2 && tutorial.snapshot.announcementError) { tutorialScenario?.retry(); return; }
