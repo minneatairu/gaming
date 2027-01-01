@@ -7809,7 +7809,7 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 :is(#home-exit, #home-dance):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 @media (hover: none) and (pointer: coarse) { :is(#home-exit, #home-dance) kbd { display: none; } }
 
-/* The dance menu: only the names, in one narrow column. The move she is doing is lit, with a short silver stroke before it. */
+/* The dance menu: only the names, in one narrow column. The move she is doing is lit and the others dim. */
 #home-moves {
     position: absolute;
     top: max(22px, env(safe-area-inset-top));
@@ -7835,26 +7835,19 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
-    transition: color 0.2s;
-}
-#home-moves button::before {
-    content: "";
-    width: 0;
-    height: 1.5px;
-    background: #fff;
-    box-shadow: 0 0 4px rgb(0 0 0 / 70%);
-    transition: width 0.25s ease-out, margin 0.25s ease-out;
+    transition: color 0.2s, opacity 0.3s;
 }
 #home-moves button:is(:hover, [aria-pressed='true']) { color: #fff; }
 #home-moves button[aria-pressed='true'] { font-weight: 700; }
-#home-moves button[aria-pressed='true']::before { width: 16px; margin-right: 9px; }
+#home-moves:has([aria-pressed='true']) button:not([aria-pressed='true'], :hover, :focus-visible) { opacity: 0.64; }
 #home-moves button:focus-visible { outline: 1.5px solid #fff; outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { #home-moves button, #home-moves button::before { transition: none; } }
-[data-reduced-motion] #home-moves button, [data-reduced-motion] #home-moves button::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { #home-moves button { transition: none; } }
+[data-reduced-motion] #home-moves button { transition: none; }
 @media (max-width: 640px) {
     #home-moves { top: calc(max(22px, env(safe-area-inset-top)) + 50px); left: max(18px, env(safe-area-inset-left)); }
     /* The mist is brighter behind it here. */
     #home-moves button { color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / 90%), 0 0 4px rgb(0 0 0 / 85%), 0 0 9px rgb(0 0 0 / 80%), 0 0 16px rgb(0 0 0 / 60%); }
+    #home-moves:has([aria-pressed='true']) button:not([aria-pressed='true'], :hover, :focus-visible) { opacity: 0.78; }
 }
 @media (hover: none) and (pointer: coarse) { #home-moves button { min-height: 44px; min-width: 96px; } }
 @media (max-height: 460px) { #home-moves button { min-height: 36px; } }
