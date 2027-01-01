@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RING, createCompany, shotAt } from '../public/episode-one/home-circle.js';
-import { TEMPO } from '../public/episode-one/home-dance.js';
+import { RING, createCompany, createOperator, shotAt } from '../public/episode-one/home-circle.js';
+import { CYCLE, TEMPO, danceAt } from '../public/episode-one/home-dance.js';
 import { STAGE } from '../public/episode-one/home-world.js';
 
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -97,4 +97,23 @@ test('the camera stays low, inside the ring, and moves without a jolt', () => {
     was = shot;
   }
   assert.ok(shotAt(0, 1).lens > shotAt(0, 0).lens && shotAt(0, 1).distance * 1.1 < RING.wide);
+});
+
+test('the camera is carried by the dance, a breath behind it, and never thrown about', () => {
+  const operator = createOperator(), sway = { dance: [], camera: [] };
+  let was = null, closest = 0;
+  for (let beat = 0; beat < CYCLE * 2; beat += TEMPO / 3600) {
+    const pose = danceAt(beat, { stay: true }), now = { ...operator.update(beat, pose, 1, 1 / 60) };
+    sway.dance.push(pose.hips.x); sway.camera.push(now.aside);
+    closest = Math.min(closest, now.push);
+    assert.ok(Math.abs(now.roll) < 0.1 && Math.abs(now.swing) < 0.3 && now.push > -0.3 && Math.abs(now.lift) < 0.25);
+    if (was) for (const key of Object.keys(now)) assert.ok(Math.abs(now[key] - was[key]) * 60 < 1.2, key);
+    was = now;
+  }
+  assert.ok(closest < -0.12, 'it comes in on the kicks');
+  const alike = lag => sway.dance.slice(0, -40).reduce((sum, x, i) => sum + x * sway.camera[i + lag], 0);
+  const best = [...Array(30).keys()].reduce((a, b) => (alike(b) > alike(a) ? b : a));
+  assert.ok(best >= 3 && best <= 15, `it follows ${best} frames behind`);
+  operator.reset();
+  assert.ok(Object.values(operator.update(0, danceAt(0), 0, 1 / 60)).every(value => value === 0), 'and is still when asked to be');
 });

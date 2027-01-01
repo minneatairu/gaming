@@ -9,7 +9,7 @@ import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v4';
 import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v2';
-import { createCompany, shotAt } from './home-circle.js?v=circle-v2';
+import { createCompany, createOperator, shotAt } from './home-circle.js?v=operator-v2';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -616,7 +616,7 @@ export function createHomeWorld({
   }
   // The dancers' floor, wherever they have taken it.
   const floor = { x: STAGE.x, z: STAGE.z, room: STAGE.room };
-  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio);
+  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio), operator = createOperator();
   // Where a sound comes from, left to right, as the camera faces.
   const right = new THREE.Vector3(), toward = new THREE.Vector3();
   function sideOf(position) {
@@ -689,6 +689,12 @@ export function createHomeWorld({
     framing += ((dancing ? 1 : 0) - framing) * (1 - Math.exp(-delta * 1.6));
     shotTime = taken ? shotTime + delta : 0;
     const shot = shotAt(shotTime, framing);
+    if (taken) {
+      // It moves with her once she dances. Until then it only feels what the others are dancing.
+      const carried = operator.update(beat, danceAt(beat, { stay: true }), 0.45 + 0.55 * ease(framing), delta);
+      const way = Math.PI - player.visibleModel.rotation.y, s = Math.sin(way), c = Math.cos(way), { aside, ahead } = carried;
+      Object.assign(shot, carried, { x: -c * aside + s * ahead, z: s * aside + c * ahead });
+    } else operator.reset();
     player.stageShot?.(taken ? shot : null, ease(taken));
     return held ? shot.turn : 0;
   }

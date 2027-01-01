@@ -150,7 +150,7 @@ export function createCompany({ stage, stance = { x: 0.2, z: 0 } }) {
 // How the camera takes the ring: low behind Venus's shoulder, from inside it, so the dancers sweep past beyond her.
 // Once she dances it drops back and down, to see her feet, and turns faster.
 const WATCH = { distance: 1.9, elevation: 0.0, side: 0.86, lens: 48, focus: 1.5, turn: 0.2 };
-const DANCE = { distance: 2.15, elevation: -0.05, side: 0.4, lens: 56, focus: 0.98, turn: 0.34 };
+const DANCE = { distance: 2.4, elevation: -0.05, side: 0.4, lens: 56, focus: 0.98, turn: 0.34 };
 /** The shot at a moment: `dancing` goes from 0 to 1. It rises and sinks slowly and passes from shoulder to shoulder. */
 export function shotAt(time, dancing = 0) {
   const shot = Object.fromEntries(Object.keys(WATCH).map(key => [key, mix(WATCH[key], DANCE[key], ease(dancing))]));
@@ -158,4 +158,33 @@ export function shotAt(time, dancing = 0) {
   shot.distance *= 1 + Math.sin(time * 0.29 + 1) * 0.08;
   shot.side *= Math.tanh(Math.cos(time * 0.19) * 5);
   return shot;
+}
+
+// Whoever films is in the dance too. The camera has a weight of its own: it is carried along by the dancer's hips
+// and the bounce of her knees, a breath behind her, leans as she leans, and comes in on every kick.
+const CARRY = { aside: 0, ahead: 0, lift: 0, roll: 0, swing: 0, push: 0 };
+const PULL = 120, HOLD = 17;
+export function createOperator() {
+  const now = { ...CARRY }, speed = { ...CARRY };
+  return {
+    reset() { Object.assign(now, CARRY); Object.assign(speed, CARRY); },
+    /** `pose` is the dance it follows and `amount` how far it is taken by it. Metres and radians, aside to the dancer's left. */
+    update(beat, pose, amount, delta) {
+      const { hips, feet } = pose, high = Math.max(feet[0].y, feet[1].y), t = beat * Math.PI / 4;
+      const to = {
+        aside: hips.x * 1.1, ahead: hips.z * 0.6, lift: (hips.y + 0.16) * 0.95,
+        roll: clamp(hips.roll * 0.4, -0.09, 0.09),
+        swing: Math.sin(t) * 0.15 - hips.yaw * 0.28,
+        push: -clamp(high - 0.1, 0, 0.3) * 0.5 - Math.sin(t / 2) ** 2 * 0.08,
+      };
+      for (let rest = Math.min(delta, 0.1); rest > 1e-6; rest -= 1 / 120) {
+        const step = Math.min(rest, 1 / 120);
+        for (const key of Object.keys(CARRY)) {
+          speed[key] += ((to[key] * amount - now[key]) * PULL - speed[key] * HOLD) * step;
+          now[key] += speed[key] * step;
+        }
+      }
+      return now;
+    },
+  };
 }

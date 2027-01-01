@@ -1327,6 +1327,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     if (leap) filmLeap(step);
     camera.lookAt(controls.target);
+    if (view.roll) camera.rotateZ(view.roll);
     camera.updateMatrixWorld();
   }
 

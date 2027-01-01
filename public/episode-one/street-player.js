@@ -226,7 +226,8 @@ export function createStreetPlayer({
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; stageLens = null; stageReach = 1; }
   }
   // A composed shot laid over the staged view by `amount`: { distance, elevation, side, lens, focus }, in metres and
-  // radians, with the lens in degrees and `focus` a height. What the player tilts or zooms meanwhile is added to it.
+  // radians, with the lens in degrees and `focus` a height. It may also be carried along: `x`, `z` and `lift` move it
+  // bodily, `swing` turns it about her without turning which way she is steered, `roll` leans it and `push` brings it in. What the player tilts or zooms meanwhile is added to it.
   function stageShot(shot, amount = 1) {
     if (!shot || !unstaged) { stageShotNow = null; return; }
     const from = stageShotNow?.from ?? { ...presets.third };
@@ -2458,10 +2459,13 @@ export function createStreetPlayer({
       height * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)), player.z];
     const shot = stageShotNow, by = shot?.amount ?? 0, toward = (from, to) => from + (to - from) * by;
     if (!shot) return { ...cameraFrame(buildCameraView(focus, orbitYaw, pitch, distance, 0, [], 1.4 * cameraScale), 1), lens: stageLens };
-    focus[1] = toward(focus[1], ground + shot.focus);
+    focus[0] += (shot.x ?? 0) * by;
+    focus[1] = toward(focus[1], ground + shot.focus + (shot.lift ?? 0));
+    focus[2] += (shot.z ?? 0) * by;
     const tilt = C(toward(pitch, shot.elevation + elevation - shot.from.elevation), LOOK.third[0], 1.34);
-    const reach = toward(distance, shot.distance * distance / shot.from.distance);
-    return { ...cameraFrame(buildCameraView(focus, orbitYaw, tilt, reach, shot.side * by, [], 1.4 * cameraScale), 1), lens: toward(stageLens, shot.lens) };
+    const reach = toward(distance, shot.distance * (1 + (shot.push ?? 0)) * distance / shot.from.distance);
+    return { ...cameraFrame(buildCameraView(focus, orbitYaw + (shot.swing ?? 0) * by, tilt, reach, shot.side * by, [], 1.4 * cameraScale), 1),
+      lens: toward(stageLens, shot.lens), roll: (shot.roll ?? 0) * by };
   }
 
   // dt is null to read the settled view without moving the camera along.
