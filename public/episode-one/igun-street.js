@@ -5400,16 +5400,17 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const BUS_ROOF_HEIGHT = 2.2;
   const BUS_FLOOR_HEIGHT = 0.465;
   // The passenger door, slid all the way back: it hangs outside the rear quarter on its track and
-  // half covers the wheel. Kept apart from the bodywork so nobody can stand on its top edge.
+  // half covers the wheel. Most buses ride with it only half open, drawn forward by HALF_SHUT. Kept apart from the bodywork so nobody can stand on its top edge.
   const SLID_DOOR = { x: -1.004, inner: -.974, front: .6, back: 1.8, low: .425, waist: 1.24, sill: 1.35, head: 1.9, top: 1.985 };
+  const HALF_SHUT = .6;
   // The buses' windows take the clearer of the two glass finishes.
   function busGlass(body) {
     for (let i = 6; i < body.length; i += 12) if (body[i] === 5) body[i] = 19;
     return body;
   }
-  function* slidDoor(c) {
+  function* slidDoor(c, forward = 0) {
     data = [];
-    const { x, inner, front, back, low, waist, sill, head, top } = SLID_DOOR;
+    const { x, inner, low, waist, sill, head, top } = SLID_DOOR, front = SLID_DOOR.front - forward, back = SLID_DOOR.back - forward;
     const panel = (z0, z1, y0, y1, k) => face([[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]], k, 4);
     // Pressed steel below: a shallow swage line catches the light, as on the bodywork behind.
     for (const [y0, y1, k] of [[low, .7, shade(RED, .94)], [.7, .73, shade(RED, .7)], [.73, waist, RED]]) panel(front, back, y0, y1, k);
@@ -5437,7 +5438,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     rod([-.9, .425, front - .07], [inner - .006, .45, front + .05], .013, darkSteel, data, 6);
     return busGlass(yield* curvedBody(data, 'bus'));
   }
-  function* bus(c, lit, doorsClosed = false) {
+  function* bus(c, lit, doorsClosed = false, doorForward = HALF_SHUT) {
     data = [];
     let lights = [],
       half = 0.93,
@@ -5802,7 +5803,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     plateHolder('bus');
     let curved = busGlass(yield* curvedBody(data, 'bus'));
     vehicleProfiles.bus ??= createHeightProfile([curved]);
-    if (!doorsClosed) append(curved, yield* slidDoor(c));
+    if (!doorsClosed) append(curved, yield* slidDoor(c, doorForward));
     append(curved, yield* sideMirrors('bus', c));
     let m = yield* meshAsync(curved);
     data = [];
@@ -5848,6 +5849,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const c = busColors[index];
     buses.push([yield* bus(c, true, index === 1), yield* bus(c, false, index === 1)]);
   }
+  // A bus that carries a CUPID in its doorway keeps the door right back, clear of them.
+  const loadedBus = [yield* bus(busColors[0], true, false, 0), yield* bus(busColors[0], false, false, 0)];
   // Woven check fabric, still sampled by the street shader.
   // Repeatable woven polypropylene tartan, filtered with mipmaps at distant views.
   const ghanaPlaidTex = (() => {
@@ -7776,8 +7779,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const model = (v) => {
     const lightVariant = v.lightsOff ? 1 : 0;
     if (v.type === 'keke') return kekes[lightVariant];
-    const variant = v.index % buses.length;
-    return buses[(v.collector || v.cashDelivery || v === cashVehicle) && variant === 1 ? 0 : variant][lightVariant];
+    if (v.collector || v.cashDelivery || v.cinematicCash || v === activeCashVehicle || v === cashVehicle) return loadedBus[lightVariant];
+    return buses[v.index % buses.length][lightVariant];
   };
   // Damage belongs to the vehicle instance, not its current position on the road.
   // Each stiletto heel strike renders as a single lightweight curved-surface decal quad (2 triangles)
@@ -11185,6 +11188,41 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     return shadowLightSample;
   }
+  /** Every light reaching a place, as { x, y, z, color, power } in the scene's own space. */
+  function lightsNear(point) {
+    const px = point.x / scale, py = (point.y - groundLevel) / scale, pz = entranceZ - point.z / scale, found = [];
+    const add = (x, y, z, color, strength, soft, reach) => {
+      const dd = (px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2;
+      if (dd < reach) found.push({ x: x * scale, y: y * scale + groundLevel, z: (entranceZ - z) * scale, color, power: strength / (dd + soft) * (1 - dd / reach) });
+    };
+    const supply = settings.street * powerGrid.supply(px, pz);
+    if (supply > 0 && powerGrid.at(px, pz) >= .5) {
+      for (const p of lamps) add(p[0], p[1], p[2], shadeColor(p, [1, .76, .40]), supply * (p.power ?? 1) * 62, 4, 110);
+      for (const p of warmLights) add(p[0], p[1], p[2], [1, .82, .50], supply * (p.dim ?? 1) * 8, 2, 36);
+      for (const sign of neonSigns) {
+        const front = sign.front - sign.side * .2;
+        if ((px - front) * -sign.side < -.5) continue;
+        const z = C(pz, Math.min(...sign.ends), Math.max(...sign.ends));
+        add(front, (sign.bottom + sign.top) / 2, z, sign.glow, Math.min(supply, 1) * 26, 2, 55);
+      }
+    }
+    if (sparks.flash > .01) add(...sparks.place, [.7, .85, 1], sparks.flash * 60, 12, 1600);
+    if (settings.vehicle > 0) for (const v of traffic) {
+      if (v.remove || v.extractionBike || v.lightsOff || (px - v.x) ** 2 + (pz - v.z) ** 2 > 324) continue;
+      const ca = Math.cos(v.a), sa = Math.sin(v.a), rise = humpVehicleHeight(v);
+      for (const { p, kind } of model(v).lights) {
+        const head = kind === 2, way = head ? -1 : 1;
+        if (!head && !v.brake) continue;
+        const x = v.x + p[0] * ca + p[2] * sa, z = v.z - p[0] * sa + p[2] * ca;
+        const ahead = ((px - x) * sa + (pz - z) * ca) * way, aside = Math.abs((pz - z) * sa - (px - x) * ca);
+        const wide = head ? 1.5 + ahead * .25 : 1.5, far = head ? 15 : 5.5;
+        if (ahead <= .1 || ahead >= far || aside >= wide) continue;
+        const beam = (1 - aside / wide) * (1 - ahead / far) * settings.vehicle;
+        add(x, p[1] + rise, z, head ? [.94, .98, 1] : [1, .12, .055], (head ? 14 : 3.2) * beam, 3, far * far * 1.2);
+      }
+    }
+    return found;
+  }
   const mapGeometry = {
     bounds: { west: -19.4, east: 22.0, south: -30, north: 151 },
     mainRoadSouth: -10,
@@ -11323,7 +11361,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   return {
     frame,
     dispose, configureStreet, setBlackout, powerWarning, powerAt, powerBlast, lampNear, takePowerSounds, updateAudio,
-    elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, shadowLightAt,
+    elevation, humpVehicleHeight, bodyLiftAt, vehicleSway: vehicleMotion.sway, lightAt, lightsNear, shadowLightAt,
     nearSalonPoster,
     readableSign,
     readableSignCandidates,
