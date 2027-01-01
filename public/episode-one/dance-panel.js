@@ -1,11 +1,11 @@
-// The dance menu at home: press a move and she does it, press it again and she stops. Auto dance goes through them all.
+// The dance menu at home: press a move and she does it, press it again and she stops. All moves goes through them in turn.
 export function createDancePanel({ styles, onPick }) {
   const element = document.createElement('div');
   element.id = 'home-moves';
   element.hidden = true;
   element.setAttribute('role', 'group');
   element.setAttribute('aria-label', 'Dance moves');
-  const buttons = ['Auto dance', ...styles.map(({ name }) => name)].map((name, key) => {
+  const buttons = ['All moves', ...styles.map(({ name }) => name)].map((name, key) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = name;
