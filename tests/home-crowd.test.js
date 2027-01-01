@@ -55,10 +55,32 @@ test('when the dance is over they wander off into the mist, and come back if it 
   assert.equal(crowd.watchers.length, 0);
 });
 
-test('a shape is found for every side she is seen from', () => {
-  for (let degrees = -180; degrees <= 180; degrees += 3) {
-    const [side, next, over] = sideAt(degrees * Math.PI / 180);
-    assert.ok(Math.abs(SIDES[side] + (SIDES[side + 1] - SIDES[side]) * next - Math.abs(degrees)) < 1e-6);
-    if (degrees && Math.abs(degrees) < 180) assert.equal(over, degrees < 0);
+test('nobody slides backwards, spins or blinks out as they leave', () => {
+  const crowd = createCrowd({ random: seeded(11) });
+  crowd.start(venus); run(crowd, 20);
+  crowd.stop();
+  let sliding = 0, all = 0, was = new Map();
+  for (let t = 0; t < 30; t += 1 / 60) {
+    const before = [...crowd.watchers];
+    crowd.update(1 / 60, venus, camera, 0.4);
+    for (const one of crowd.watchers) {
+      all++;
+      if (one.speed > 0.4 && Math.cos(Math.atan2(one.vx, one.vz) - one.heading) < 0) sliding++;
+      assert.ok(Math.abs(one.turning) <= 2.61);
+      was.set(one, one.shown);
+    }
+    for (const one of before) if (!crowd.watchers.includes(one)) assert.ok(was.get(one) < 0.03, 'the mist has already taken her');
+  }
+  assert.ok(sliding / all < 0.005, `${sliding} of ${all}`);
+  assert.equal(crowd.watchers.length, 0);
+});
+
+test('a shape is found for every side she is seen from, without a jump anywhere round', () => {
+  const end = n => SIDES[n] * Math.PI / 180;
+  for (let degrees = -360; degrees <= 360; degrees += 1) {
+    const angle = degrees * Math.PI / 180, [side, to, next] = sideAt(angle);
+    const gap = Math.atan2(Math.sin(end(to) - end(side)), Math.cos(end(to) - end(side)));
+    assert.ok(gap > 0 && gap < 0.3);
+    assert.ok(Math.cos(end(side) + gap * next - angle) > 1 - 1e-9);
   }
 });

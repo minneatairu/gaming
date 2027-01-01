@@ -26,7 +26,7 @@ export function createCrowd({ random = Math.random } = {}) {
     // Not straight in, but across a little, so she is seen walking.
     const from = place.angle + (random() < 0.5 ? -1 : 1) * some(0.25, 0.6), toX = centre.x + Math.sin(place.angle) * place.out, toZ = centre.z + Math.cos(place.angle) * place.out;
     const x = centre.x + Math.sin(from) * CROWD.from, z = centre.z + Math.cos(from) * CROWD.from;
-    watchers.push({ x, z, toX, toZ, heading: Math.atan2(toX - x, toZ - z), pace: some(0.85, 1.3), speed: 0, go: 1, step: random(), seed: random(), tall: some(0.9, 1.07), linger: 0, leaving: false });
+    watchers.push({ x, z, toX, toZ, heading: Math.atan2(toX - x, toZ - z), pace: some(0.85, 1.3), speed: 0, go: 1, step: random(), seed: random(), tall: some(0.9, 1.07), linger: 0, leaving: false, shown: 0 });
   }
   return {
     get watchers() { return watchers; },
@@ -45,7 +45,11 @@ export function createCrowd({ random = Math.random } = {}) {
     stop() {
       if (!open) return;
       open = false; waiting = [];
-      for (const one of watchers) { one.leaving = true; one.linger = some(0.6, 4.5); }
+      for (const one of watchers) {
+        // Those at the back go first, so nobody has to push through.
+        one.leaving = true;
+        one.linger = clamp(11 - Math.hypot(one.x - centre.x, one.z - centre.z), 0, 6) * 0.75 + some(0.3, 1.8);
+      }
     },
     /** `looking` is the way the camera faces, so that some are always seen arriving. */
     update(delta, venus, camera = null, looking = null, passing = []) {
@@ -65,12 +69,18 @@ export function createCrowd({ random = Math.random } = {}) {
       const others = passing.map(other => [other, 1.05]), spots = [[venus, SHY], [camera, LENS_SHY], ...others];
       for (const one of watchers) {
         let vx = 0, vz = 0, facing = Math.atan2(centre.x - one.x, centre.z - one.z);
+        const ahead = (x, z) => clamp((Math.cos(Math.atan2(x, z) - one.heading) - 0.3) / 0.6, 0, 1); // She turns before she goes.
+        let bound = null;
         if (one.leaving && (one.linger -= delta) <= 0) {
-          vx = -Math.sin(facing) * WALK * one.pace; vz = -Math.cos(facing) * WALK * one.pace;
+          bound = facing + Math.PI;
+          const pace = WALK * one.pace * ahead(-Math.sin(facing), -Math.cos(facing));
+          vx = Math.sin(bound) * pace; vz = Math.cos(bound) * pace;
         } else if (!one.leaving) {
           const dx = one.toX - one.x, dz = one.toZ - one.z, left = Math.hypot(dx, dz);
-          const quick = left > (one.go < 0.05 ? 0.3 : 0.04) ? Math.min(WALK * one.pace * (1 + (HURRY - 1) * clamp((left - 1) / 2, 0, 1)), left * 2.2 + 0.1) / left : 0;
-          vx = dx * quick; vz = dz * quick;
+          const quick = left > (one.go < 0.05 || (left < 0.7 && !ahead(dx, dz)) ? 0.7 : 0.08) ? Math.min(WALK * one.pace * (1 + (HURRY - 1) * clamp((left - 1) / 2, 0, 1)), left * 2.2 + 0.1) / left : 0;
+          if (quick) bound = Math.atan2(dx, dz);
+          const ready = ahead(dx, dz);
+          vx = dx * quick * ready; vz = dz * quick * ready;
         }
         // They open up for Venus, and never come up against the camera. Whoever else is walking about they let by.
         for (const [spot, room] of spots) {
@@ -92,27 +102,39 @@ export function createCrowd({ random = Math.random } = {}) {
         one.vx = (one.vx ?? vx) + (vx - (one.vx ?? vx)) * t; one.vz = (one.vz ?? vz) + (vz - (one.vz ?? vz)) * t;
         one.x += one.vx * delta; one.z += one.vz * delta;
         one.speed = Math.hypot(one.vx, one.vz);
-        if (walking) facing = Math.atan2(one.vx, one.vz);
-        const turn = wrap(facing - one.heading);
-        one.heading += clamp(turn * 5, -3, 3) * delta;
-        one.go += ((one.speed > 0.15 ? 1 : 0) - one.go) * (1 - Math.exp(-delta * 7));
-        one.step = (one.step + one.speed * delta / CYCLE_LENGTH) % 1;
+        if (walking && one.speed > 0.35) facing = Math.atan2(one.vx, one.vz);
+        else if (bound !== null) facing = bound;
+        // Her turning has a weight too, and she steps round rather than spinning.
+        const turning = clamp(wrap(facing - one.heading) * 4, -2.6, 2.6);
+        one.turning = (one.turning ?? 0) + (turning - (one.turning ?? 0)) * (1 - Math.exp(-delta * 9));
+        one.heading += one.turning * delta;
+        const round = Math.abs(one.turning) > 0.5 ? Math.abs(one.turning) * 0.35 : 0;
+        one.go += ((one.speed > 0.15 || round ? 1 : 0) - one.go) * (1 - Math.exp(-delta * 7));
+        // Held up on her way, she makes do with where she is.
+        one.held = !one.leaving && bound !== null && one.speed < 0.25 && !round ? (one.held ?? 0) + delta : 0;
+        if (one.held > 0.5) { one.toX = one.x; one.toZ = one.z; }
+        one.step = (one.step + Math.max(one.speed, round) * delta / CYCLE_LENGTH) % 1;
+        // The mist takes her, and gives her up, little by little.
+        const lost = one.leaving && Math.hypot(one.x - centre.x, one.z - centre.z) > CROWD.gone - 1.5;
+        one.shown = clamp(one.shown + (lost ? -0.8 : 1.4) * delta, 0, 1);
       }
-      if (watchers.some(one => one.leaving)) watchers = watchers.filter(one => !one.leaving || Math.hypot(one.x - centre.x, one.z - centre.z) < CROWD.gone);
+      if (watchers.some(one => one.leaving)) watchers = watchers.filter(one => !one.leaving || one.shown > 0);
     },
   };
 }
 
-// The sides she is drawn from, in degrees round from her front; the other half is the same the other way about.
-// They lie closest together near her front, which is what is mostly seen.
-export const SIDES = [0, 9, 18, 28, 40, 56, 76, 100, 135, 180];
-const STEPS = 10, CELL = 160, VIEW = 2.3; // Moments of her walk, then pixels and metres to a drawing.
+// The sides she is drawn from, in degrees, all the way round. They lie closest together near her front.
+const HALF = [8, 17, 28, 40, 54, 69, 85, 101, 117, 133, 149, 165];
+export const SIDES = [-180, ...HALF.map(side => -side).reverse(), 0, ...HALF];
+const STEPS = 16, CELL = 128, VIEW = 2.3; // Moments of her walk, then pixels and metres to a drawing.
 
-/** Where between two drawings a side falls: `[which, how far to the next, whether it is turned over]`. */
+/** Which two drawings a side falls between, and how far from the first to the second. */
 export function sideAt(angle) {
-  const turned = wrap(angle), degrees = Math.abs(turned) * 180 / Math.PI;
-  const n = clamp(SIDES.findIndex(side => side > degrees) - 1, 0, SIDES.length - 2), from = degrees >= 180 ? SIDES.length - 2 : n;
-  return [from, clamp((degrees - SIDES[from]) / (SIDES[from + 1] - SIDES[from]), 0, 1), turned < 0];
+  const degrees = wrap(angle) * 180 / Math.PI;
+  let from = SIDES.length - 1;
+  while (from > 0 && SIDES[from] > degrees) from--;
+  const to = (from + 1) % SIDES.length, end = to ? SIDES[to] : 180;
+  return [from, to, clamp((degrees - SIDES[from]) / (end - SIDES[from]), 0, 1)];
 }
 
 /** `make` gives a leopard to draw: `{ model, pose(step) }`, where a `step` of null is standing. `K` is a metre in the scene. */
@@ -120,7 +142,7 @@ export function createCrowdShapes({ THREE, K, make }) {
   const columns = SIDES.length, rows = STEPS + 1, total = columns * rows;
   let sheet = null, easel = null, print = null, sitter = null, studio = null, lens = null, drawn = 0;
   const box = new THREE.InstancedBufferGeometry(), ground = new THREE.InstancedBufferGeometry();
-  const at = new THREE.InstancedBufferAttribute(new Float32Array(CROWD.count * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(CROWD.count * 3), 3);
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(CROWD.count * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(CROWD.count * 4), 4);
   const look = new THREE.InstancedBufferAttribute(new Float32Array(CROWD.count * 3), 3);
   for (const geometry of [box, ground]) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
@@ -131,35 +153,37 @@ export function createCrowdShapes({ THREE, K, make }) {
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), sheet: { value: null }, shine: { value: 0 }, pulse: { value: 0 } };
   const shapes = new THREE.Mesh(box, new THREE.ShaderMaterial({
     uniforms, fog: true, transparent: true, depthWrite: false, toneMapped: false,
-    vertexShader: `attribute vec4 at; attribute vec3 how; attribute vec3 look; varying vec2 vWalk; varying vec4 vStand; varying float vGo; varying float vSeed; uniform float pulse;
+    vertexShader: `attribute vec4 at; attribute vec4 how; attribute vec3 look; varying vec2 vUv; flat varying vec4 vCell; varying vec4 vHow; varying float vNext; uniform float pulse;
 #include <fog_pars_vertex>
 void main() {
-  // at: place and height. how: how much she walks, the moment of her walk, and her own seed. look: side, toward the next, turned over.
+  // at: place and height. how: how much she walks, the moment of her walk, her own seed, how far she is out of the mist.
+  // look: the two sides she is seen between, and how far from one to the other.
   vec2 away = normalize(cameraPosition.xz - at.xz);
   float bob = pulse * (1.0 - how.x), lean = sin(how.z * 6.283 + pulse * 1.3) * 0.05 * (1.0 - how.x);
   float side = position.x + lean * position.y, up = position.y * (1.0 - 0.028 * bob * (0.5 + how.z));
   vec3 p = at.xyz + (vec3(away.y, 0.0, -away.x) * side + vec3(0.0, up, 0.0)) * at.w;
-  vec2 cell = vec2(1.0 / ${columns}.0, 1.0 / ${rows}.0), uv = vec2(mix(position.x, -position.x, look.z) * 0.985 + 0.5, position.y * 0.985 + 0.0075);
-  vWalk = (uv + vec2(look.x, how.y)) * cell;
-  vStand = vec4((uv + vec2(look.x, ${STEPS}.0)) * cell, look.y, cell.x);
-  vGo = how.x; vSeed = how.z;
+  vUv = vec2(position.x, position.y) * 0.98 + vec2(0.5, 0.01);
+  vCell = vec4(look.xy, floor(how.y), mod(floor(how.y) + 1.0, ${STEPS}.0));
+  vHow = how; vNext = look.z;
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
-    fragmentShader: `uniform sampler2D sheet; uniform float shine; varying vec2 vWalk; varying vec4 vStand; varying float vGo; varying float vSeed;
+    fragmentShader: `uniform sampler2D sheet; uniform float shine; varying vec2 vUv; flat varying vec4 vCell; varying vec4 vHow; varying float vNext;
 #include <common>
 #include <fog_pars_fragment>
-vec4 from(vec2 uv) { return mix(texture2D(sheet, uv), texture2D(sheet, uv + vec2(vStand.w, 0.0)), vStand.z); }
+const vec2 cell = vec2(1.0 / ${columns}.0, 1.0 / ${rows}.0);
+vec4 from(float row) { return mix(texture2D(sheet, (vUv + vec2(vCell.x, row)) * cell), texture2D(sheet, (vUv + vec2(vCell.y, row)) * cell), vNext); }
 void main() {
   vec4 seen = vec4(0.0);
-  if (vGo > 0.01) seen += from(vWalk) * vGo;
-  if (vGo < 0.99) seen += from(vStand.xy) * (1.0 - vGo);
+  seen += mix(from(vCell.z), from(vCell.w), fract(vHow.y)) * vHow.x;
+  seen += from(${STEPS}.0) * (1.0 - vHow.x);
   // Between two drawings the edge lies halfway, so one shape flows into the next.
-  float edge = max(fwidth(seen.r), 0.02), shape = smoothstep(0.5 - edge, 0.5 + edge, seen.r);
+  float edge = clamp(fwidth(seen.r), 0.02, 0.4), shape = smoothstep(0.5 - edge, 0.5 + edge, seen.r);
+  shape *= vHow.w;
   if (shape < 0.01) discard;
   float glass = smoothstep(0.4, 0.6, seen.g), high = seen.b / max(seen.g, 0.05);
-  float gleam = exp(-pow((high - 0.35 - (fract(shine * 1.3 + vSeed) * 5.0 - 2.5)) / 0.3, 2.0));
+  float gleam = exp(-pow((high - 0.35 - (fract(shine * 1.3 + vHow.z) * 5.0 - 2.5)) / 0.3, 2.0));
   vec3 silver = vec3(mix(0.16, 0.66, smoothstep(0.25, 0.75, high)) + gleam * 0.5);
   gl_FragColor = vec4(silver * glass, shape);
   #include <colorspace_fragment>
@@ -169,15 +193,15 @@ void main() {
   }));
   const shades = new THREE.Mesh(ground, new THREE.ShaderMaterial({
     uniforms, fog: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: `attribute vec4 at; varying vec2 vUv;
+    vertexShader: `attribute vec4 at; attribute vec4 how; varying vec2 vUv; varying float vShown;
 #include <fog_pars_vertex>
-void main() { vUv = vec2(position.x * 2.0, position.y * 2.0 - 1.0); vec4 mvPosition = viewMatrix * vec4(at.x + vUv.x * at.w * 0.45, at.y + at.w * 0.01, at.z + vUv.y * at.w * 0.45, 1.0); gl_Position = projectionMatrix * mvPosition;
+void main() { vShown = how.w; vUv = vec2(position.x * 2.0, position.y * 2.0 - 1.0); vec4 mvPosition = viewMatrix * vec4(at.x + vUv.x * at.w * 0.45, at.y + at.w * 0.01, at.z + vUv.y * at.w * 0.45, 1.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
-    fragmentShader: `varying vec2 vUv;
+    fragmentShader: `varying vec2 vUv; varying float vShown;
 #include <common>
 #include <fog_pars_fragment>
-void main() { float mist = exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); gl_FragColor = vec4(vec3(0.0), 0.34 * pow(max(0.0, 1.0 - length(vUv)), 1.3) * mist); }`,
+void main() { float mist = exp(-fogDensity * fogDensity * vFogDepth * vFogDepth); gl_FragColor = vec4(vec3(0.0), 0.34 * pow(max(0.0, 1.0 - length(vUv)), 1.3) * mist * vShown); }`,
   }));
   shades.material.side = THREE.DoubleSide;
   const group = new THREE.Group();
@@ -192,12 +216,13 @@ void main() { float mist = exp(-fogDensity * fogDensity * vFogDepth * vFogDepth)
       if (drawn >= total) return;
       if (!sheet) {
         sheet = new THREE.WebGLRenderTarget(columns * CELL, rows * CELL, { depthBuffer: false });
-        // Each is drawn smoothly on a small easel, then copied to its place on the sheet.
-        easel = new THREE.WebGLRenderTarget(CELL, CELL, { depthBuffer: true, samples: 4 });
+        // Each is drawn large on an easel, then copied small and a little soft to its place on the sheet,
+        // so that its outline stays smooth when it is seen close.
+        easel = new THREE.WebGLRenderTarget(CELL * 2, CELL * 2, { depthBuffer: true, samples: 4 });
         print = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
           uniforms: { easel: { value: easel.texture } }, depthTest: false, depthWrite: false, toneMapped: false,
           vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-          fragmentShader: 'uniform sampler2D easel; varying vec2 vUv; void main() { gl_FragColor = texture2D(easel, vUv); }',
+          fragmentShader: 'uniform sampler2D easel; varying vec2 vUv; void main() { vec4 sum = vec4(0.0); float all = 0.0; for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) { vec2 o = vec2(float(x), float(y)); float w = exp(-dot(o, o) / 3.0); sum += texture2D(easel, vUv + o * ' + (0.5 / CELL).toFixed(6) + ') * w; all += w; } gl_FragColor = sum / all; }',
         }));
         print.frustumCulled = false;
         uniforms.sheet.value = sheet.texture;
@@ -241,11 +266,10 @@ void main() { float mist = exp(-fogDensity * fogDensity * vFogDepth * vFogDepth)
       uniforms.pulse.value = still ? 0 : 0.5 + 0.5 * Math.cos(beat * Math.PI * 2);
       const seen = watchers.map(one => { const p = place(one.x, one.z), x = camera.position.x - p.x, z = camera.position.z - p.z; return { one, p, x, z, off: x * x + z * z }; }).sort((a, b) => b.off - a.off);
       seen.forEach(({ one, p, x, z }, n) => {
-        const [side, next, over] = sideAt(Math.atan2(x, z) - (Math.PI - one.heading));
-        const moment = Math.floor(((one.step + (over ? 0.5 : 0)) % 1) * STEPS) % STEPS;
+        const [side, to, next] = sideAt(Math.atan2(x, z) - (Math.PI - one.heading));
         at.setXYZW(n, p.x, p.y, p.z, VIEW * K * one.tall);
-        how.setXYZ(n, one.go, moment, one.seed);
-        look.setXYZ(n, side, next, over ? 1 : 0);
+        how.setXYZW(n, one.go, (one.step * STEPS) % STEPS, one.seed, one.shown);
+        look.setXYZ(n, side, to, next);
       });
       box.instanceCount = ground.instanceCount = seen.length;
       at.needsUpdate = how.needsUpdate = look.needsUpdate = true;
