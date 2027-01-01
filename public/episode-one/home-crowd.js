@@ -7,9 +7,9 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Rows of watchers, `[how far out, how many]`, behind the front row, who are there in the round. */
-const ROWS = [[6.3, 11], [7.3, 14], [8.4, 18], [9.7, 21]];
-export const CROWD = { front: 4.95, from: 15, gone: 15.5, fill: 24, count: ROWS.reduce((sum, [, n]) => sum + n, 0) };
-const WALK = 1.55, SHY = 3.3, LENS_SHY = 2.6, CYCLE_LENGTH = 2.1; // The last is what one turn of her walk covers.
+const ROWS = [[6.1, 26], [7.1, 32], [8.1, 38], [9.2, 44], [10.4, 50]];
+export const CROWD = { front: 4.95, from: 15, gone: 15.5, fill: 6.5, count: ROWS.reduce((sum, [, n]) => sum + n, 0) };
+const WALK = 1.55, HURRY = 1.5, SHY = 3.3, LENS_SHY = 2.6, CYCLE_LENGTH = 2.1; // The last is what one turn of her walk covers.
 
 export function createCrowd({ random = Math.random } = {}) {
   const centre = { x: 0, z: 0 };
@@ -18,7 +18,7 @@ export function createCrowd({ random = Math.random } = {}) {
   const some = (a, b) => a + random() * (b - a);
   function plan() {
     const places = ROWS.flatMap(([out, count], row) => Array.from({ length: count }, (_, n) =>
-      ({ angle: (n + row * 0.5 + some(-0.24, 0.24)) / count * Math.PI * 2, out: out + some(-0.3, 0.3), row })));
+      ({ angle: (n + row * 0.5 + some(-0.2, 0.2)) / count * Math.PI * 2, out: out + some(-0.25, 0.25), row })));
     return places.filter(({ angle, out }) => !watchers.some(one => Math.hypot(one.toX - centre.x - Math.sin(angle) * out, one.toZ - centre.z - Math.cos(angle) * out) < 0.8))
       .slice(0, CROWD.count - watchers.length);
   }
@@ -52,27 +52,28 @@ export function createCrowd({ random = Math.random } = {}) {
       time += delta;
       if (open && waiting.length) {
         // A few at first, then more and more.
-        const due = Math.ceil(CROWD.count * clamp(time / CROWD.fill, 0, 1) ** 1.25);
+        const due = Math.ceil(CROWD.count * clamp(time / CROWD.fill, 0, 1) ** 1.15);
         while (waiting.length && watchers.length < due) {
-          const seen = looking !== null && random() < 0.7;
+          const seen = looking !== null && random() < 0.65;
           const n = seen ? waiting.reduce((best, { angle, row }, i) => {
-            const off = Math.abs(wrap(angle - looking - 0.9)) + row * 0.12;
+            const off = Math.abs(wrap(angle - looking - 0.5)) + row * 0.45;
             return off < best.off ? { i, off } : best;
-          }, { i: 0, off: Infinity }).i : Math.floor(random() * waiting.length);
+          }, { i: 0, off: Infinity }).i : Math.floor(random() ** 1.6 * waiting.length); // Mostly the nearer rows first.
           enter(waiting.splice(n, 1)[0]);
         }
       }
+      const others = passing.map(other => [other, 1.05]), spots = [[venus, SHY], [camera, LENS_SHY], ...others];
       for (const one of watchers) {
         let vx = 0, vz = 0, facing = Math.atan2(centre.x - one.x, centre.z - one.z);
         if (one.leaving && (one.linger -= delta) <= 0) {
           vx = -Math.sin(facing) * WALK * one.pace; vz = -Math.cos(facing) * WALK * one.pace;
         } else if (!one.leaving) {
           const dx = one.toX - one.x, dz = one.toZ - one.z, left = Math.hypot(dx, dz);
-          const quick = left > (one.go < 0.05 ? 0.3 : 0.04) ? Math.min(WALK * one.pace, left * 1.8 + 0.1) / left : 0;
+          const quick = left > (one.go < 0.05 ? 0.3 : 0.04) ? Math.min(WALK * one.pace * (1 + (HURRY - 1) * clamp((left - 1) / 2, 0, 1)), left * 2.2 + 0.1) / left : 0;
           vx = dx * quick; vz = dz * quick;
         }
         // They open up for Venus, and never come up against the camera. Whoever else is walking about they let by.
-        for (const [spot, room] of [[venus, SHY], [camera, LENS_SHY], ...passing.map(other => [other, 1.05])]) {
+        for (const [spot, room] of spots) {
           if (!spot) continue;
           const ax = one.x - spot.x, az = one.z - spot.z, gap = Math.hypot(ax, az) || 1e-3;
           if (gap < room) { const push = Math.min(3.2, (room - gap) * 5) / gap; vx += ax * push; vz += az * push; }

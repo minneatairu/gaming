@@ -9,7 +9,7 @@ import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v4';
 import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v2';
-import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v1';
+import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v2';
 import { createCompany, createOperator, shotAt } from './home-circle.js?v=operator-v2';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
@@ -723,7 +723,7 @@ export function createHomeWorld({
   const facing = new THREE.Vector3();
   function moveCrowd(delta, venus) {
     danced = dancing ? danced + delta : 0;
-    if (danced > 1.2 && !crowd.open) {
+    if (danced > 0.25 && !crowd.open) {
       crowd.start(company.centre);
       const free = members.filter(member => !manners.act?.who.includes(member)), turn = Math.random() * Math.PI;
       // Everyone to the place nearest her, going round in the order they already stand.

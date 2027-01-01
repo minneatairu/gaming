@@ -8,21 +8,23 @@ const run = (crowd, seconds, each = () => {}) => { for (let t = 0; t < seconds; 
 const out = one => Math.hypot(one.x - venus.x, one.z - venus.z);
 
 test('they arrive on foot out of the mist, a few and then many, and turn to watch', () => {
-  const crowd = createCrowd({ random: seeded() }), counts = {}, was = new Map();
+  const crowd = createCrowd({ random: seeded() }), counts = {}, there = {}, was = new Map(), near = t => there[t];
   crowd.start(venus);
   let walked = 0;
   run(crowd, 42, t => {
     counts[Math.round(t)] = crowd.watchers.length;
+    there[Math.round(t)] = crowd.watchers.filter(one => Math.hypot(one.toX - one.x, one.toZ - one.z) < 1.2).length;
     for (const one of crowd.watchers) {
       const before = was.get(one);
-      if (before) assert.ok(Math.hypot(one.x - before.x, one.z - before.z) * 30 < 3.5, 'nobody jumps');
+      if (before) assert.ok(Math.hypot(one.x - before.x, one.z - before.z) * 30 < 5, 'nobody jumps');
       else assert.ok(out(one) > 14, 'nobody appears close by');
       if (one.speed > 1 && one.go > 0.9) walked++;
       was.set(one, { x: one.x, z: one.z });
     }
   });
-  assert.ok(counts[3] >= 1 && counts[3] < 12 && counts[12] > 15 && counts[12] < 45);
-  assert.equal(crowd.watchers.length, CROWD.count);
+  assert.ok(counts[1] >= 5 && counts[1] < 45 && counts[3] > 50 && counts[3] < 130, JSON.stringify(counts));
+  assert.equal(counts[8], CROWD.count, 'nobody waits long for them');
+  assert.ok(near(10) > CROWD.count * 0.8, `${near(10)} are there after ten seconds`);
   assert.ok(walked > 1000);
   const settled = crowd.watchers.filter(one => one.go < 0.05);
   assert.ok(settled.length > CROWD.count * 0.9, `${settled.length} have settled`);
