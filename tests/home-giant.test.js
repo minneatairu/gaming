@@ -66,3 +66,35 @@ test('the leopards make way for her', () => {
     }
   }
 });
+
+test('the view at home keeps to the hand, rises over her and never jumps', async () => {
+  const { createStreetPlayer } = await import('../public/episode-one/street-player.js');
+  const giant = createGiant();
+  const motion = createStreetPlayer({
+    player: {}, vehicles: () => [], cargoIndex: () => -1, humpHeight: () => 0, humpVehicleHeight: () => 0,
+    pedRadius: () => 0.3, pedClearance: () => 9, clear: () => true, cameraObstacles: [], worldScale: 16,
+  });
+  motion.setActorHeight(2.2);
+  motion.stageCamera({ elevation: 0.12, distance: 4.3, lift: 0.5 });
+  const [x, z] = giant.point(1.9, 0.5);
+  motion.reset(x, z, 0, 0);
+  let before = motion.camera(1 / 30, giant.boxes(false)), highest = 0;
+  for (let i = 0; i < 180; i++) {
+    motion.drag(4, 0);
+    const now = motion.camera(1 / 30, giant.boxes(false));
+    const turned = Math.atan2(Math.sin(now.yaw - before.yaw), Math.cos(now.yaw - before.yaw));
+    assert.ok(Math.abs(turned + 0.036) < 1e-6, 'only the hand turns it');
+    assert.ok(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z) < 0.9, 'it never jumps');
+    highest = Math.max(highest, now.y);
+    before = now;
+  }
+  assert.ok(highest > 3.2, 'it looks over her back');
+  motion.zoom(1e5);
+  assert.ok(motion.camera(1 / 30).distance > 15, 'and can stand back far enough to see all of her');
+  motion.stageDistance(5);
+  for (let i = 0; i < 90; i++) motion.camera(1 / 30);
+  assert.ok(motion.camera(1 / 30).distance > 15, 'the distance the player chose is kept');
+  motion.stageCamera(null);
+  motion.zoom(1e5);
+  assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
+});

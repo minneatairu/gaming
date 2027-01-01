@@ -6,9 +6,9 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=members-climb-v1';
-import { createVenusClimb } from './venus-climb.js?v=members-climb-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=members-climb-v1';
+import { PLACES, aboard, boarding, createClimber, onGiant, updateClimber } from './home-climbers.js?v=home-camera-v1';
+import { createVenusClimb } from './venus-climb.js?v=home-camera-v1';
+import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=home-camera-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;
@@ -18,6 +18,9 @@ const HAZE = 0.018 / 0.15;
 // Its camera too: off the grid of the floor, low, and circling once a minute. It stands only a little
 // further back than on the street, so Venus looks the size she is.
 export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.12, distance: 4.3, lift: 0.5 };
+export const RIDING_DISTANCE = 7; // Far enough back, once she is on the giant, to take in everyone aboard.
+const CLEAR_VIEW = 0.6; // The most haze there may be between the camera and Venus, as the haze thickens: it thins as she zooms out.
+const HANDS_OFF = 5; // Seconds after the player last moved the view before it circles again.
 const CIRCLE = Math.PI * 2 / 60;
 /** How fast the view circles: easing in while she stands, and giving way as soon as she walks. */
 export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now) * (1 - Math.exp(-delta * (moving ? 6 : 0.9)));
@@ -579,6 +582,7 @@ export function createHomeWorld({
   };
   const hidden = [];
   const haze = new THREE.FogExp2(0xffffff, HAZE / K);
+  const clearHaze = (camera, venus) => Math.min(HAZE, CLEAR_VIEW / Math.max(1, camera.position.distanceTo(venus.position) / K)) / K;
   return {
     get inside() { return inside; },
     get crossing() { return crossing !== null; },
@@ -607,7 +611,12 @@ export function createHomeWorld({
         const moving = lastSeen !== null && Math.hypot(here.x - lastSeen.x, here.z - lastSeen.z) > 0.05 * step;
         lastSeen = here;
         circling = circleSpeed(circling, moving, step);
-        if (!still() && !moving) player.driftCamera?.((turnToClimbers(venus, player, step) ?? CIRCLE * circling) * step);
+        if (!still() && !moving) {
+          // Once the player has turned the view themselves, it is not turned to the giant for them.
+          const toGiant = turnToClimbers(venus, player, step);
+          if (toGiant === null || !player.driftCamera?.(toGiant * step, Infinity)) player.driftCamera?.(CIRCLE * circling * step, HANDS_OFF);
+        }
+        player.stageDistance?.(player.ride ? RIDING_DISTANCE : HOME_VIEW.distance);
         const away = Math.abs(venus.z - HOME.z), toward = Math.cos(Math.PI - model.rotation.y) * Math.sign(HOME.z - venus.z || 1);
         if (away > 1.3) armed = true;
         if (armed && !crossing && entersDoor({ away, aside: venus.x - HOME.x, facing: toward, width: door.width })) crossing = { time: 0, to: false };
@@ -653,6 +662,8 @@ export function createHomeWorld({
       }
       const restore = silhouette(getPlayer()?.visibleModel, shade);
       scene.background = white;
+      const seen = getPlayer()?.visibleModel;
+      haze.density = seen ? clearHaze(camera, seen) : HAZE / K;
       scene.fog = haze;
       try { renderer.render(scene, camera); } finally {
         restore();
