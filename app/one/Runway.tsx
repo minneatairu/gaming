@@ -49,7 +49,7 @@ export default function Runway({ visible, exiting = false, onExit }: {
   }, []);
   const loading = useRef<Promise<RunwayScene | null>>();
   useEffect(() => {
-    const url = '/episode-one/runway.js?v=home-guards-v1';
+    const url = '/episode-one/runway.js?v=home-leopard-v1';
     let disposed = false;
     loading.current = import(/* webpackIgnore: true */ url)
       .then(module => disposed ? null : module.loadRunway())

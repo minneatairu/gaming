@@ -2,7 +2,7 @@
 // shapes and joined by material, so a whole bike is about a dozen draws. Lengths are metres, the
 // front points to +z and the wheels stand on y = 0. Riders sit by the anchors below.
 import { drawIgunPlate, IGUN_PLATE_ASPECT } from './igun-vehicle-style.js?v=bolted-plates-v1';
-import { ageMaterial, wearTexture } from './okada-wear.js?v=home-guards-v1';
+import { ageMaterial, wearTexture } from './okada-wear.js?v=home-leopard-v1';
 import { GLARE_CELLS, GLARE_SIZE, GLARE_TILT, glareOf, paintGlare } from './glare.js?v=okada-v1';
 
 export const WHEEL_RADIUS = 0.315;

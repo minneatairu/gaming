@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { changing, GUARDS, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -55,7 +55,7 @@ test('walkers stay apart and inside home through a long visit', () => {
 test('home stays light to download and the street waits while she is there', () => {
   const size = name => statSync(new URL(`../public/episode-one/${name}`, import.meta.url)).size;
   assert.ok(size('home-leopard.glb') < 200_000);
-  assert.ok(size('home-member.glb') < 420_000);
+  assert.ok(size('home-guard.glb') < 200_000);
   assert.ok(size('home-air.mp3') < 1_000_000);
   const game = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
   const loop = game.slice(game.indexOf('pollTacticalMapGamepadTrigger();\n\n'));
@@ -81,7 +81,7 @@ test('at home she is one black shape, and everything of hers comes back', () => 
 });
 
 test('the members stand apart, turn to Venus as she comes, and turn back when she goes', () => {
-  MEMBERS.forEach((a, n) => MEMBERS.slice(n + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2)));
+  MEMBERS.forEach((a, n) => MEMBERS.slice(n + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2.2)));
   for (const spec of MEMBERS) {
     const her = { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0 };
     const venus = { x: her.x - 3, z: her.z - 1 }, off = heading => Math.abs(Math.atan2(Math.sin(her.heading - heading), Math.cos(her.heading - heading)));
@@ -123,11 +123,6 @@ test('nothing on screen is shown over the white between home and the street', as
   const fades = game.match(/HOME_HIDES = `([^`]*)`/)[1].split(',').map(name => name.trim());
   assert.match(css, /\[data-crossing\] #home-exit \{ visibility: hidden/);
   for (const name of fades) assert.ok(name === '#home-exit' || hidden.includes(name), name);
-  for (const model of ['home-member']) {
-    const file = await readFile(new URL(`../public/episode-one/${model}.glb`, import.meta.url));
-    const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
-    assert.ok(!nodes.some(node => node.mesh !== undefined && /glasses/.test(node.name)), model);
-  }
 });
 
 test('home keeps the street camera, turned only by the hand, and can stand further back', async () => {
@@ -167,4 +162,35 @@ test('two guards in purple glasses flank the way out without narrowing it', () =
   assert.ok(file.length < 400_000);
   const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
   for (const name of ['Shades', 'Body', 'Head', 'Neck', 'Spine2']) assert.ok(nodes.some(node => node.name === name), name);
+});
+
+test('she steps in as Venus and becomes the leopard, with no gap between the two', () => {
+  assert.deepEqual(changing(0), { t: 0, leopard: null, venus: [1, 1] });
+  let before = 0;
+  for (let time = 0; time < 3; time += 1 / 30) {
+    const { leopard: size, venus } = changing(time), leopard = size?.[0] ?? 0;
+    assert.ok(leopard >= before, 'the leopard only grows');
+    assert.ok(leopard > 0.95 || venus, 'there is always someone there');
+    before = leopard;
+  }
+  assert.deepEqual(changing(3), { t: 1, leopard: [1, 1], venus: null });
+});
+
+test('the guards share the leopards\' bones, so everyone can borrow their stillness', () => {
+  const bones = name => {
+    const file = readFileSync(new URL(`../public/episode-one/${name}.glb`, import.meta.url));
+    const { nodes, animations } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+    return { names: new Set(nodes.map(node => node.name)), moved: animations[0].channels.filter(c => c.target.path === 'rotation').map(c => nodes[c.target.node].name) };
+  };
+  const leopard = bones('home-leopard'), guard = bones('home-guard');
+  for (const bone of ['Hips', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'])
+    assert.ok(leopard.names.has(bone) && guard.moved.includes(bone), bone);
+});
+
+test('at home she only walks, and makes no sound a leopard would not', () => {
+  const read = path => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
+  assert.match(read('episode-one/idia-player.js'), /motion\.cameraStaged\) \{ jumpRequested = keyboardJump = mantleRequested = seatRequested = false; held\.delete\('shift'\)/);
+  const game = read('episode-one.js');
+  for (const sound of ['function playHeelClick', 'const playGum', 'const venusBreath', 'const playBangles'])
+    assert.match(game.slice(game.indexOf(sound), game.indexOf(sound) + 260), /!homeWorld\?\.inside/, sound);
 });

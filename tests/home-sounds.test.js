@@ -34,7 +34,9 @@ test('silent settings make no sound and no trouble', () => {
   sounds.prepare(); sounds.cross('draw'); sounds.paw(1, 0); sounds.leave();
   assert.equal(sounds.input(), null);
   const game = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
-  assert.match(game, /homeWorld\?\.soundInput \?\? masterGainNode/);
+  // The room answers paws, hers included, now that no heels are heard there.
+  const room = readFileSync(new URL('../public/episode-one/home-sounds.js', import.meta.url), 'utf8');
+  assert.match(room.slice(room.indexOf('paw(distance')), /play\(source, [^;]*, side, input\(\)\)/);
   assert.match(game, /ambienceScale \* \(homeWorld\?\.streetLevel \?\? 1\)/);
 });
 
