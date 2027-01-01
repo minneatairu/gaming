@@ -1,3 +1,5 @@
+// Compressed models interleave their data, which has no getComponent.
+const READ = ['getX', 'getY', 'getZ', 'getW'];
 // Lets a pose rest on whatever is really there, instead of on per-object numbers.
 //
 // A height profile is a small top-down map baked once from a model's own triangles.
@@ -76,7 +78,7 @@ export function measureSeatPadding(THREE, visual, chain) {
     const step = Math.max(1, Math.floor(position.count / 12000));
     for (let i = 0; i < position.count; i += step) {
       let weight = 0;
-      for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === thighIndex) weight += skinWeight.getComponent(i, k);
+      for (let k = 0; k < 4; k++) if (skinIndex[READ[k]](i) === thighIndex) weight += skinWeight[READ[k]](i);
       if (weight < .6) continue;
       point.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).sub(hip);
       const along = point.dot(axis) / length;
@@ -118,7 +120,7 @@ export function measureHipWidth(THREE, visual, chains, hips) {
     const step = Math.max(1, Math.floor(position.count / 12000));
     for (let i = 0; i < position.count; i += step) {
       let weight = 0;
-      for (let k = 0; k < 4; k++) if (body.has(skinIndex.getComponent(i, k))) weight += skinWeight.getComponent(i, k);
+      for (let k = 0; k < 4; k++) if (body.has(skinIndex[READ[k]](i))) weight += skinWeight[READ[k]](i);
       if (weight < .6) continue;
       point.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).sub(middle);
       const along = point.dot(down) / length;

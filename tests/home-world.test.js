@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
+import { PIT, HOME, HOME_VIEW, MEMBERS, circleSpeed, WALKERS, entersDoor, silhouette, strollWalker, turnMember } from '../public/episode-one/home-world.js';
 
 const walker = (over = {}) => ({
   x: 0, z: 0, route: [[0, 0], [0, 20]], next: 1, heading: 0, speed: 1.8, turn: 6, gait: 1, watched: 0, rested: 0, ...over,
@@ -41,7 +41,7 @@ test('walkers stay apart and inside home through a long visit', () => {
   let closest = Infinity, toMember = Infinity;
   const corners = all.map(() => new Set());
   for (let i = 0; i < 30 * 300; i++) {
-    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 }, MEMBERS);
+    for (const one of all) strollWalker(one, 1 / 30, all, { x: HOME.x, z: HOME.z + 4.6 }, [{ x: PIT.x, z: PIT.z, room: PIT.room, around: true }]);
     if (i > 90) for (const one of all) for (const her of MEMBERS) toMember = Math.min(toMember, Math.hypot(one.x - her.x, one.z - her.z));
     all.forEach((one, n) => corners[n].add(one.next));
     all.forEach((a, n) => all.slice(n + 1).forEach(b => { if (i > 90) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z)); }));
@@ -77,7 +77,7 @@ test('at home she is one black shape, and everything of hers comes back', () => 
 
 test('the members stand apart, turn to Venus as she comes, and turn back when she goes', () => {
   MEMBERS.forEach((a, n) => MEMBERS.slice(n + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2)));
-  for (const spec of MEMBERS) {
+  for (const spec of MEMBERS.filter(member => !member.seated)) {
     const her = { ...spec, rest: spec.heading, greeting: false, turning: false, steps: 0 };
     const venus = { x: her.x - 3, z: her.z - 1 }, off = heading => Math.abs(Math.atan2(Math.sin(her.heading - heading), Math.cos(her.heading - heading)));
     for (let i = 0; i < 240; i++) turnMember(her, 1 / 30, venus);

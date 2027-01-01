@@ -2,9 +2,9 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } fro
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=home-haze-v1';
+import { createStreetPlayer } from './street-player.js?v=home-pit-v1';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
-import { createHeightProfile } from './surface-contact.js?v=hand-room-v1';
+import { createHeightProfile } from './surface-contact.js?v=home-pit-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=street-power-v1';
@@ -9728,7 +9728,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     } : streetBounds);
   }
   const playerOverlap = (x, z, r = playerNavigation.defaultRadius) => away
-    ? Math.max(0, playerBounds.west + r - x, x - (playerBounds.east - r), playerBounds.south + r - z, z - (playerBounds.north - r))
+    ? Math.max(0, playerBounds.west + r - x, x - (playerBounds.east - r), playerBounds.south + r - z, z - (playerBounds.north - r), away.overlap?.(x, z, r) ?? 0)
     : playerNavigation.overlapDepth(x, z, r);
 
   function createPlayer(roofCargoHeight, jumpBoost) {
@@ -9744,7 +9744,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (!profile) return null;
         return profile(u / VEHICLE_SCALE, w / VEHICLE_SCALE) * VEHICLE_SCALE;
       },
-      humpHeight: pedestrianElevation,
+      humpHeight: (x, z) => away ? away.elevation?.(x, z) ?? 0 : pedestrianElevation(x, z),
       humpVehicleHeight,
       pedClearance,
       pedRadius,
@@ -9752,6 +9752,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       overlapDepth: playerOverlap,
       solidBoxes: playerSolidBoxes,
       worldBounds: playerBounds,
+      placeOverlap: (x, z, r, foot) => away?.overlap?.(x, z, r, foot) ?? 0,
       actorRadius: playerNavigation.defaultRadius,
       roofBoxes: [],
       stallRoofs,
@@ -9796,6 +9797,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   const playerNavigation = createStreetNavigation(scale, entranceZ, staticObstacles, vehicleGap);
   if (shouldYield()) yield;
   function nearbyChair(x, z) {
+    if (away) return away.seat?.(x, z) ?? null;
     let best = null, distance = 1.1;
     for (const seat of chairSeats) {
       const approach = seat.approach;
