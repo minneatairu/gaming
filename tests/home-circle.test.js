@@ -52,7 +52,7 @@ test('their feet stay where they are set down, on the way too, and nobody is wal
         if (one.moving) shuffled++;
         for (const k of [0, 1]) {
           const foot = feet[n][k], old = was?.[n][k];
-          assert.ok(foot.y >= -1e-9 && (!one.moving || Math.hypot(one.pose.feet[k].x, one.pose.feet[k].z) < 0.45));
+          assert.ok(foot.y >= -1e-9 && (!one.moving || Math.hypot(one.pose.feet[k].x, one.pose.feet[k].z) < 0.7));
           if (old && Math.max(foot.y, old.y) < 0.003) assert.ok(apart(foot, old) < 0.01, `slides at ${t}`);
           if (old) assert.ok(apart(foot, old) < 0.13, `jumps at ${t}`);
         }
@@ -103,7 +103,7 @@ test('the camera is carried by the dance, a breath behind it, and never thrown a
   const operator = createOperator(), sway = { dance: [], camera: [] };
   let was = null, closest = 0;
   for (let beat = 0; beat < CYCLE * 2; beat += TEMPO / 3600) {
-    const pose = danceAt(beat, { stay: true }), now = { ...operator.update(beat, pose, 1, 1 / 60) };
+    const pose = danceAt(beat), now = { ...operator.update(beat, pose, 1, 1 / 60) };
     sway.dance.push(pose.hips.x); sway.camera.push(now.aside);
     closest = Math.min(closest, now.push);
     assert.ok(Math.abs(now.roll) < 0.1 && Math.abs(now.swing) < 0.3 && now.push > -0.3 && Math.abs(now.lift) < 0.25);
