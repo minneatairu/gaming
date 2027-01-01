@@ -98,3 +98,14 @@ test('home is seen as Calabar was: off the grid, and circling only while she sta
   for (let i = 0; i < 150; i++) speed = circleSpeed(speed, false, 1 / 30);
   assert.ok(speed > 0.95);
 });
+
+test('a walker never stops between the camera and Venus', () => {
+  const venus = { x: 0, z: 10 }, eye = [0, 0.35, 0.7].map(t => ({ x: 0, z: 6 + 4 * t, room: 2.4 - t * 0.9, view: true }));
+  const one = walker({ x: -4, z: 8, route: [[-4, 8], [6, 8]], heading: Math.PI / 2 });
+  let blocked = 0;
+  for (let i = 0; i < 30 * 30; i++) {
+    strollWalker(one, 1 / 30, [one], venus, eye);
+    if (Math.abs(one.x) < 0.9 && one.z > 5.5 && one.z < 9) blocked++;
+  }
+  assert.ok(blocked < 45, `in the way for ${blocked / 30} s`);
+});

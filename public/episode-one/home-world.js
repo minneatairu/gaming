@@ -12,8 +12,9 @@ const CENTRE_Z = HOME.z + 9;
 const TILE = 0.93;
 // Calabar's own white haze, which thickens with the square of distance, for each street metre.
 const HAZE = 0.018 / 0.15;
-// Its camera too: off the grid of the floor, low, standing back, and circling once a minute.
-export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.15, distance: 5.6 };
+// Its camera too: off the grid of the floor, low, and circling once a minute. It stands only a little
+// further back than on the street, so Venus looks the size she is.
+export const HOME_VIEW = { yaw: Math.atan2(18, 43), elevation: 0.12, distance: 4.3, lift: 0.5 };
 const CIRCLE = Math.PI * 2 / 60;
 /** How fast the view circles: easing in while she stands, and giving way as soon as she walks. */
 export const circleSpeed = (now, moving, delta) => now + ((moving ? 0 : 1) - now) * (1 - Math.exp(-delta * (moving ? 6 : 0.9)));
@@ -92,7 +93,9 @@ export function strollWalker(walker, delta, walkers, venus, standing = []) {
   let heading = Math.atan2(dx, dz), speed = walker.speed;
   const near = venus ? Math.hypot(venus.x - walker.x, venus.z - walker.z) : Infinity;
   // They stop and look at her for a while, then wander on around her.
-  if (near < 3 && !walker.rested) {
+  // Never in front of the camera, though: there they just walk on.
+  const inTheWay = standing.some(place => place.view && Math.hypot(place.x - walker.x, place.z - walker.z) < place.room);
+  if (near < 3 && !walker.rested && !inTheWay) {
     walker.watched += delta;
     heading = Math.atan2(venus.x - walker.x, venus.z - walker.z);
     speed = 0;
@@ -112,7 +115,7 @@ export function strollWalker(walker, delta, walkers, venus, standing = []) {
     dx += ox / gap * push; dz += oz / gap * push;
   };
   for (const other of walkers) if (other !== walker) avoid(other.x, other.z, 3.2);
-  for (const person of standing) avoid(person.x, person.z, 2.2);
+  for (const person of standing) avoid(person.x, person.z, person.room ?? 2.2);
   if (venus) avoid(venus.x, venus.z, 2.2);
   walker.x += dx * delta;
   walker.z += dz * delta;
@@ -434,9 +437,15 @@ export function createHomeWorld({
   }
   function moveWalkers(delta, venus) {
     const near = new Set();
+    // The camera's own place, and the line from it to her, are kept clear.
+    const clear = [...members];
+    if (eye) {
+      const from = local(eye.position);
+      for (const t of [0, 0.35, 0.7]) clear.push({ x: from.x + (venus.x - from.x) * t, z: from.z + (venus.z - from.z) * t, room: 2.4 - t * 0.9, view: true });
+    }
     const heard = nearestFew(walkers.map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
     walkers.forEach((walker, index) => {
-      strollWalker(walker, delta, walkers, venus, members);
+      strollWalker(walker, delta, walkers, venus, clear);
       walker.model.position.copy(at(walker.x, 0, walker.z));
       walker.model.rotation.y = Math.PI - walker.heading;
       const advance = delta * walker.pace * walker.gait;
