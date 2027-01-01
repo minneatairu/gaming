@@ -59,10 +59,12 @@ export function createGaze({ reach = 1.1, up = 0.6, down = 0.55, pace = 1, rando
 
 // How a turn of the head is shared out: her shoulders a little, then her neck, and mostly her head.
 const SHARES = [[/^spine_?03x$/, 0.2, 0.12], [/^neckx$/, 0.34, 0.34], [/^headx$/, 0.46, 0.54]];
+// A leopard's: lower down its long neck, and mostly its head.
+export const LEOPARD_SHARES = [[/^spine2$/, 0.15, 0.1], [/^neck$/, 0.35, 0.35], [/^head$/, 0.5, 0.55]];
 
 /** Lays a gaze over whatever pose she is in, and takes it off again with `restore`. */
-export function createHeadTurn(THREE, model) {
-  const bones = SHARES.map(([name, yaw, pitch]) => {
+export function createHeadTurn(THREE, model, shares = SHARES) {
+  const bones = shares.map(([name, yaw, pitch]) => {
     let bone = null;
     model.traverse(node => { if (node.isBone && name.test(node.name.replace(/[^a-z0-9]/gi, '').toLowerCase())) bone ??= node; });
     return bone && { bone, yaw, pitch, saved: new THREE.Quaternion(), on: false };

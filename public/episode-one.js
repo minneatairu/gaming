@@ -12,7 +12,7 @@ import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clin
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-surfaces-v1';
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=soft-shadows-v1';
-import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY, motorcycles, setMotorcycleReflections } from '/episode-one/briefing-motorcycle.js?v=welcome-home-v1';
+import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY, motorcycles, setMotorcycleReflections } from '/episode-one/briefing-motorcycle.js?v=home-leopard-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
 import { createNotifications } from '/episode-one/notifications.js?v=notification-feed-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=blue-signs-v1';
@@ -25,9 +25,9 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createHomeWorld } from '/episode-one/home-world.js?v=welcome-home-v1';
+import { createHomeWorld } from '/episode-one/home-world.js?v=round-leopard-v3';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=welcome-home-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=home-leopard-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
@@ -54,7 +54,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=welcome-home-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=home-leopard-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -1968,14 +1968,14 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         document.addEventListener('visibilitychange', () => { if (document.hidden) cinematicTextAudio.stop(); });
 
         const playHeel = createHeelClick();
-        const playGum = createGumAudio(() => ({ context: audioCtx, output: masterGainNode, enabled: globalVolume > 0 && !document.hidden }));
+        const playGum = createGumAudio(() => ({ context: audioCtx, output: masterGainNode, enabled: !homeWorld?.inside && globalVolume > 0 && !document.hidden }));
         const venusBreath = createBreathAudio(() => ({
             context: audioCtx, output: masterGainNode, level: settings.breath / 100,
-            enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
+            enabled: !homeWorld?.inside && globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
         }));
         const playBangles = createBangleAudio(() => ({
             context: audioCtx, output: masterGainNode,
-            enabled: globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
+            enabled: !homeWorld?.inside && globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen(),
         }));
         const cupidRingAudio = createCupidEncirclementAudio(() => ({
             context: audioCtx,
@@ -2065,10 +2065,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             source.start();
         }
 
+        // At home she is a leopard: no heels, gum or bangles, and no breath of hers.
         function playHeelClick(detail) {
-            if (globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen()) {
+            if (!homeWorld?.inside && globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen()) {
                 const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
-                playHeel(audioCtx, homeWorld?.soundInput ?? masterGainNode, trackSceneAudioNode, gain, detail);
+                playHeel(audioCtx, masterGainNode, trackSceneAudioNode, gain, detail);
             }
         }
 
@@ -3353,7 +3354,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             jumpBoost: () => (encirclement.shouldBoostJump(idiaPlayer?.visibleModel?.position) ? 8.8 : 0),
             isEncircled: () => encirclement.isTrapped(),
             getAmbientTargets: getVenusAmbientTargets,
-            getGaze: (head, root, delta) => homeWorld?.gaze(head, root, delta) ?? null,
             getNotice: () => venusNotice && venusNotice.until > sceneTime ? venusNotice : null,
             getMirror: () => {
                 const mirror = vanityMirror.current;
