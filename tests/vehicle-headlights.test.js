@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { shadeColor } from '../public/episode-one/living-lamps.js';
+import { churchRelief, churchWeather, homeLight } from '../public/episode-one/cathedral.js';
 import { ledPanelShader } from '../public/episode-one/led-signs.js';
 import { bulbLight, bulbShader, roomShader, wallLampLight } from '../public/episode-one/room-light.js';
 import { arcLight, gridUniforms } from '../public/episode-one/power-grid.js';
@@ -22,7 +23,7 @@ test('vehicle headlight fragment shader compiles cleanly with balanced syntax an
      const vary = 'varying highp vec3 p,n;varying highp vec4 c;varying highp vec2 uv;varying highp float depth;varying highp vec3 localPos;uniform highp vec3 eye;uniform highp vec2 shift,clipDepth;';
      const N = 16;
      ${fsSnippet}
-     fs`, { ledPanelShader, roomShader, bulbShader, bulbLight, wallLampLight, signLight, signUniforms, arcLight, gridUniforms },
+     fs`, { ledPanelShader, roomShader, bulbShader, bulbLight, wallLampLight, signLight, signUniforms, arcLight, gridUniforms, churchRelief, churchWeather, homeLight },
   );
 
   // Check balanced braces and parentheses

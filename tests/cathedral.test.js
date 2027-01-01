@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildCathedral, ENTRANCE, gableTop } from '../public/episode-one/cathedral.js';
+
+const street = readFileSync(new URL('../public/episode-one/igun-street.js', import.meta.url), 'utf8');
+const faces = [];
+const built = buildCathedral({ z: 27.5, face: (...piece) => faces.push(piece), bulb: anchor => anchor });
+const inside = (x, y, z) => built.solids.some(([x0, y0, z0, x1, y1, z1]) => x > x0 && x < x1 && y > y0 && y < y1 && z > z0 && z < z1);
+
+test('the far-left gate is the open way home, and every other gate is shut', () => {
+  const { door } = built;
+  assert.equal(door.z, 27.5 + ENTRANCE.a);
+  assert.ok(ENTRANCE.a < -6);
+  // Clear from the road to the doorway itself, as wide as she is.
+  for (let x = -6; x > door.x + 0.1; x -= 0.1) for (const aside of [-0.45, 0, 0.45]) assert.ok(!inside(x, 1, door.z + aside), `blocked at ${x}`);
+  for (const shut of [0, 4, -4, 7.1]) {
+    let met = false;
+    for (let x = -6; x > -10.3; x -= 0.05) met ||= inside(x, 1, 27.5 + shut);
+    assert.ok(met, `no gate at ${shut}`);
+  }
+});
+
+test('it is light, and every face is well formed', () => {
+  const triangles = faces.reduce((sum, [points]) => sum + points.length - 2, 0);
+  assert.ok(triangles < 6000, `${triangles} triangles`);
+  for (const [points, , , uv] of faces) {
+    assert.equal(uv.length, points.length);
+    assert.ok(points.flat().every(Number.isFinite));
+  }
+});
+
+test('the gable peaks in the middle and its roof can be stood on', () => {
+  assert.ok(gableTop(0) > gableTop(3) && gableTop(3) > gableTop(6.5));
+  assert.equal(gableTop(2), gableTop(-2));
+  const [roof] = built.platforms;
+  for (const { box } of built.upper.slice(3)) assert.ok(box[4] <= roof.heightAt(-12, (box[2] + box[5]) / 2));
+});
+
+test('the street gives it two plots, its own bulbs and the door home', () => {
+  assert.match(street, /const isCathedralSlot = side === -1 && \(leftSideHouseCount === 2 \|\| leftSideHouseCount === 3\);/);
+  assert.match(street, /const homeDoor = cathedral\.door;/);
+  assert.equal(built.lamps.length, 2);
+});

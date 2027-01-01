@@ -2,9 +2,9 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } fro
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=same-size-v1';
+import { createStreetPlayer } from './street-player.js?v=cathedral-v1';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
-import { createHeightProfile } from './surface-contact.js?v=same-size-v1';
+import { createHeightProfile } from './surface-contact.js?v=cathedral-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
 import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=street-power-v1';
@@ -12,9 +12,10 @@ import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, s
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
-import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=no-generators-v1';
+import { buildCathedral, churchRelief, churchWeather, homeLight, paintSign } from './cathedral.js?v=cathedral-v1';
+import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=cathedral-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
-import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=same-size-v1';
+import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=cathedral-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -170,7 +171,7 @@ ${bulbSwing}vec3 v=deformed-pivot,N=norm;v=vec3(v.x,v.y*spin.x-v.z*spin.y,v.y*sp
   const fs =
     header +
     vary +
-    `uniform vec4 curtainWear;${gridUniforms}uniform float lampMood,car,gloss,refl,fog,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform vec2 tickerBorder;uniform vec4 wallLamp;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
+    `uniform vec4 curtainWear;${gridUniforms}uniform float lampMood,car,gloss,refl,fog,brake,tiles,windTime,beamClip;uniform vec3 tint,floorLight,floorDark;uniform vec2 yaw,view,pitch,focal;uniform float aerialGround,floorFinish;uniform vec2 renderSize;uniform vec4 lamps[${N}],directions[${N}];uniform vec4 tickerInfo;uniform vec2 tickerBorder;uniform vec4 wallLamp,homeDoor;uniform sampler2D image,environment,weatherMap,plaidMap;uniform int mode;uniform vec4 bodyWear,wheelArches,wounds[5];uniform vec3 paintTint,vanity;uniform sampler2D vanityMap,bulbMap;${signUniforms}// Rotate the checker grid 15 degrees relative to the street, including reflected tiles.
 vec2 tileAxes(vec2 q){return vec2(0.965925826*q.x+0.258819045*q.y,-0.258819045*q.x+0.965925826*q.y);}
 // Night away from the lamps: deep blue, a little brighter from above, with moonlight from one
 // side so opposite faces never match. With the power out, eyes adjust and it lifts slightly.
@@ -454,7 +455,8 @@ if(canvas){
  ln=normalize(ln+vec3(0.,0.,clearPane?0.:sign(localPos.z-(localPos.z<0.?-.2:localPos.z<.38?.18:localPos.z<.75?.58:.93))*.5*(1.-smoothstep(.006,.022,hoop))*(1.-abs(ln.z))));
  nn=vec3(ln.x*yaw.x+ln.z*yaw.y,ln.y,-ln.x*yaw.y+ln.z*yaw.x);
 }
-vec3 R=reflect(-V,nn),light=nightFill(nn),spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;bool porch=masonry&&uv.y>.5;bool plain=mode==0&&c.a<.5&&abs(surface.x)>6.;float lensPower=street*lampMood;float edgeOn=pow(1.-clamp(abs(dot(nn,V)),0.,1.),3.);vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.||((architecture||plain)&&a.z>.5&&a.z<1.5&&abs(a.x)<.5))continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);float own=fract(l.z*.2137+l.x*.11)-.5;tc=vec3(1.,.74+own*.13,.38+own*.22);if(dd<.4)lensPower=street*a.w;k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);if(porch){float head=(surface.y<uv.x?uv.x:uv.y)-.15,cross=mix(surface.y,l.y,(abs(surface.x)-8.1)/max(abs(surface.x)-abs(l.x),.01));k*=1.-.94*smoothstep(-.06,.10,cross-head);}}else if(a.z<1.5){bool pane=abs(a.x)>.5;tc=!pane?vec3(1.,.76,.42):a.w>1.5?vec3(.42,.62,1.):vec3(1.,.72,.40);k=l.w*(pane?7.8:10.5)/(dd+(pane?1.2:.55))*max(0.,1.-dd/32.);if(pane)k*=smoothstep(.05,.75,dot(d,vec3(a.x,-.12,0.))*inversesqrt(max(dd,.001)));else k*=.42*(1.-smoothstep(.45,.85,d.y));}
+${churchRelief}
+vec3 R=reflect(-V,nn),light=nightFill(nn),spec=vec3(0.),extra=vec3(0.);bool headLens=c.a>.5&&c.a<1.5;bool tailLens=c.a>=1.5&&c.a<2.5;bool paint=c.a>3.5&&c.a<4.5;bool mirrorGlass=mode==0&&c.a>18.5&&c.a<19.5;bool sideMirror=mode==0&&c.a>20.5&&c.a<21.5;bool glass=(c.a>4.5&&c.a<5.5)||mirrorGlass||sideMirror;bool metal=c.a>5.5&&c.a<6.5;bool rubber=c.a>6.5&&c.a<7.5;bool cloth=c.a>7.5&&c.a<8.5;bool masonry=mode==0&&c.a>8.5&&c.a<9.5;bool agedRoof=mode==0&&c.a>9.5&&c.a<10.5;bool paintedWood=mode==0&&c.a>11.5&&c.a<12.5;bool oldMetal=mode==0&&c.a>12.5&&c.a<13.5;bool raisedLetter=mode==0&&c.a>13.5&&c.a<14.5;bool ghanaBag=mode==0&&c.a>17.5&&c.a<18.5;bool cargo=mode==0&&((c.a>14.5&&c.a<15.5)||ghanaBag);bool architecture=church>0||masonry||agedRoof||paintedWood||oldMetal||raisedLetter||mode==3;bool porch=masonry&&uv.y>.5;bool plain=mode==0&&c.a<.5&&abs(surface.x)>6.;float lensPower=street*lampMood;float edgeOn=pow(1.-clamp(abs(dot(nn,V)),0.,1.),3.);vec3 archDirect=vec3(0.),archSpec=vec3(0.),paintDirect=vec3(0.),enamelSpec=vec3(0.),carGround=vec3(0.),carRoadSpec=vec3(0.);float ground=1.-smoothstep(.015,.07,surface.y);for(int i=0;i<${N};i++){vec4 l=lamps[i],a=directions[i];if(l.w<=0.||((architecture||plain)&&a.z>.5&&a.z<1.5&&abs(a.x)<.5))continue;vec3 d=surface-l.xyz;float dd=dot(d,d);bool isHead=a.z>=1.5&&a.z<2.5;if(dd>(isHead?576.:225.))continue;vec3 tc;float k,pool=0.;if(a.z<.5){float downCos=-d.y*inversesqrt(max(dd,.001));float hood=smoothstep(-.04,.34,downCos);float own=fract(l.z*.2137+l.x*.11)-.5;tc=vec3(1.,.74+own*.13,.38+own*.22);if(dd<.4)lensPower=street*a.w;k=l.w*16.5/(dd+4.4)*max(0.,1.-dd/160.)*mix(.24,1.,hood);if(porch){float head=(surface.y<uv.x?uv.x:uv.y)-.15,cross=mix(surface.y,l.y,(abs(surface.x)-8.1)/max(abs(surface.x)-abs(l.x),.01));k*=1.-.94*smoothstep(-.06,.10,cross-head);}if((church>0||oldMetal)&&uv.y>3.){float cross=mix(surface.y,l.y,clamp((abs(surface.x)-uv.y)/max(abs(surface.x)-abs(l.x),.01),0.,1.));k*=1.-.92*smoothstep(-.10,.14,cross-uv.x);}}else if(a.z<1.5){bool pane=abs(a.x)>.5;tc=!pane?vec3(1.,.76,.42):a.w>1.5?vec3(.42,.62,1.):vec3(1.,.72,.40);k=l.w*(pane?7.8:10.5)/(dd+(pane?1.2:.55))*max(0.,1.-dd/32.);if(pane)k*=smoothstep(.05,.75,dot(d,vec3(a.x,-.12,0.))*inversesqrt(max(dd,.001)));else k*=.42*(1.-smoothstep(.45,.85,d.y));}
 else{float f=dot(d.xz,a.xy),s=dot(d.xz,vec2(-a.y,a.x)),fwd=smoothstep(-.06,.48,f);bool head=isHead;if(head){float latAng=abs(s)/max(f+.55,.55);float vOff=(d.y+.085*max(f,0.))/max(f+.70,.70);float coreCone=smoothstep(.34,.06,latAng)*smoothstep(.24,.02,abs(vOff))*smoothstep(.17,-.03,vOff);float spillCone=smoothstep(.74,.16,latAng)*smoothstep(.46,.04,abs(vOff))*smoothstep(.30,.02,vOff);float distFade=max(0.,1.-dd/576.);float beam=fwd*distFade*(coreCone*1.20+spillCone*.48);tc=mix(vec3(.84,.91,1.),vec3(.97,.99,1.),clamp(coreCone,0.,1.));k=l.w*16.5/(dd+3.0)*beam;float w=.62+max(f,0.)*.20,q=(f-3.6)/4.2;pool=exp(-s*s/(w*w)-q*q)*fwd*distFade*l.w*ground*.45;}else{float latAng=abs(s)/max(f+.65,.65);float rearCone=fwd*smoothstep(1.15,.22,latAng)*max(0.,1.-dd/64.);tc=vec3(1.,.10,.035);k=l.w*2.6/(dd+1.1)*rearCone;float w=.58+max(f,0.)*.26,q=(f-1.05)/1.55;pool=exp(-s*s/(w*w)-q*q)*rearCone*l.w*ground*.28;}carGround+=tc*(pool+k*ground*.22);}light+=tc*(k+pool);extra+=tc*pool*.1;vec3 L=-d*inversesqrt(max(dd,.001)),B=L+V;B*=inversesqrt(max(dot(B,B),.001));if(a.z>=1.5&&a.z<=3.5&&ground>.01){carRoadSpec+=tc*(pool*.6+k*.18)*pow(max(dot(nn,B),0.),isHead?15.:10.)*ground;}if(isHead&&architecture){
  // The loose edge of a headlamp's beam slides along the walls as the vehicle goes by.
  float ahead=dot(d.xz,a.xy),off=abs(dot(d.xz,vec2(-a.y,a.x)))/max(ahead+.6,.6),rise=d.y/max(ahead+.8,.8);
@@ -465,6 +467,7 @@ if(architecture||cargo){float nd=max(dot(nn,L),0.);if(mode==3)nd=max(nd,.42*max(
 if(glass||metal||tailLens||headLens||mode==4)spec+=tc*k*2.7*pow(max(dot(nn,B),0.),mix(9.,68.,gloss))*max(dot(nn,L),0.);}
 ${bulbLight.replace('BULB_X', '7.08')}
 ${wallLampLight}
+${homeLight}
 ${arcLight}
 ${signLight}
 vec3 colr=base*light+extra;if(architecture){
@@ -476,7 +479,7 @@ vec3 colr=base*light+extra;if(architecture){
  vec3 illum=(directionalAmbient+archDirect)*baseAO;
  // A bounded response prevents lamp hotspots from bleaching architectural pigments.
  illum=illum/(1.+.22*illum);
- if(masonry){float patch=(grain.r-.5)*.24+(grain.g-.5)*.16+(grain.b-.5)*.095;
+ ${churchWeather}else if(masonry){float patch=(grain.r-.5)*.24+(grain.g-.5)*.16+(grain.b-.5)*.095;
   float damp=(1.-smoothstep(.10,.85,surface.y))*(.16+.20*grain.r);
   float streak=smoothstep(.57,.84,texture2D(weatherMap,vec2(st.x*.68,st.y*.11)).g)*.13*(1.-abs(nn.y));
   vec3 pigment=mix(base*(1.+patch),base*vec3(.58,.61,.52),damp+streak);
@@ -723,6 +726,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     'bulbMap',
     'signEnds[0]',
     'wallLamp',
+    'homeDoor',
     'signMap',
     'lamps[0]',
     'directions[0]',
@@ -1750,7 +1754,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     );
   }
 
-  let rightSideHouseCount = 0;
+  let rightSideHouseCount = 0, leftSideHouseCount = 0;
   for (const side of [-1, 1])
     for (let z = 6; z < 119;) {
       if (shouldYield()) yield;
@@ -1765,7 +1769,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       // Reserve right-side slots 2 & 3 (~2 houses past the entrance gate) for the Restitution FM broadcast station.
       const isRestitutionFmSlot = side === 1 && (rightSideHouseCount === 2 || rightSideHouseCount === 3);
       if (side === 1) rightSideHouseCount++;
-      houses.push({ x, z, w, d, h, c, r, side, isRestitutionFmSlot });
+      // The third and fourth plots on the left are the cathedral's, whose open gate leads home.
+      const isCathedralSlot = side === -1 && (leftSideHouseCount === 2 || leftSideHouseCount === 3);
+      if (side === -1) leftSideHouseCount++;
+      houses.push({ x, z, w, d, h, c, r, side, isRestitutionFmSlot, isCathedralSlot, isLandmark: isRestitutionFmSlot || isCathedralSlot });
       if (!isRestitutionFmSlot) {
         let sw = Math.min(4.5, d * 0.73),
           sz = z;
@@ -1828,12 +1835,26 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   for (let index = 0; index < houses.length; index++) {
     if (shouldYield()) yield;
     const house = houses[index];
-    if (house.isRestitutionFmSlot) {
+    if (house.isLandmark) {
       house.veranda = { front: house.x - house.w / 2, windows: [], doors: [], screens: [] };
       continue;
     }
     detailedHouse(house, index);
   }
+  // It fills the gap between the houses on either side of its plots.
+  const plots = houses.filter(house => house.isCathedralSlot), west = houses.filter(house => house.side === -1);
+  const before = west[west.indexOf(plots[0]) - 1], after = west[west.indexOf(plots.at(-1)) + 1];
+  const cathedral = buildCathedral({
+    z: (before.z + before.d / 2 + after.z - after.d / 2) / 2, face,
+    bulb(anchor, seed) {
+      const lamp = Object.assign(hangBulb(face, anchor, seed, bulbVerts), { seed, sway: [0, 0] });
+      stallLights.push(lamp);
+      return lamp;
+    },
+  });
+  const cathedralSign = [];
+  face(cathedral.signCorners, '#ffffff', 0, [[0, 0], [1, 0], [1, 1], [0, 1]], cathedralSign);
+  const cathedralSignMesh = mesh(cathedralSign), cathedralSignTexture = texture(paintSign(canvas(1024, 128), cathedral.signShape));
   // With no canopy the clinic has no bulb of its own, so a small lamp hangs on the wall by its door.
   let clinicLamp = null;
   if (clinic?.cinematicEntrance) {
@@ -4507,7 +4528,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       g.fillRect(((z - w / 2 + 28) / 176) * 2048, (s > 0 ? 128 : 0) + 128 - (y + h) * 16, (w / 176) * 2048, h * 16);
     }
     for (const h of houses) {
-      if (h.isRestitutionFmSlot) continue;
+      if (h.isLandmark) continue;
       rect(h.side, h.z, 0, h.d, h.h, h.c);
       let V = h.veranda,
         bays = architecture.verandaBays(h.d),
@@ -4540,6 +4561,12 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         for (let j = 0; j <= bays; j++) rect(h.side, h.z - h.d / 2 + 0.18 + j * step, lo, 0.24, hi - lo, h.c);
       }
       rect(h.side, h.z, h.h, h.d, 0.85, h.r);
+    }
+    {
+      const { side, z, d, color } = cathedral;
+      rect(side, z, 0, d, 3.25, '#B9B5AA');
+      rect(side, z, 3.25, d, 1.05, color);
+      for (let y = 4.3; y < 8.2; y += .25) rect(side, z, y, 13.2 * Math.min(1, (8.35 - y) / 3.8), .27, color);
     }
     if (restitutionFm) {
       // Paint Restitution FM's pistachio wings, open-brickwork rotunda, warm ivory & cobalt fascia, and warm cream portico into the street reflection map.
@@ -7140,12 +7167,14 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     // Buildings & verandas: grounded sidewalk apron + recessed veranda shade.
     for (const h of houses) {
-      if (h.isRestitutionFmSlot || !h.veranda) continue;
+      if (h.isLandmark || !h.veranda) continue;
       const front = h.veranda.front;
       const recess = h.veranda.recess;
       addRect(front - h.side * 0.48, h.z, 1.35, h.d + 0.5, 0.44);
       addRect((front + recess) * 0.5, h.z, Math.abs(recess - front) + 0.4, h.d + 0.25, 0.52);
     }
+    addRect(cathedral.front + .1, cathedral.z, 2.2, cathedral.d + .5, .46);
+    addRect(-7.9, cathedral.z, 2.6, 7.3, .5);
     if (restitutionFm) {
       addDisc(restitutionFm.rotundaX, restitutionFm.rotundaZ, restitutionFm.rotundaR + 1.45, restitutionFm.rotundaR + 1.45, 0.48);
       addRect(restitutionFm.frontX - restitutionFm.side * 0.55, restitutionFm.z, 1.6, restitutionFm.d + 0.6, 0.44);
@@ -8078,7 +8107,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       z + E.l + margin > near && z - E.l - margin < far)) return true;
     if (
       Math.abs(x) > 6 &&
-      (houses.some((h) => !h.isRestitutionFmSlot && Math.abs(x - h.x) < h.w / 2 + E.w + 0.1 && Math.abs(z - h.z) < h.d / 2 + E.l + 0.1) ||
+      (houses.some((h) => !h.isLandmark && Math.abs(x - h.x) < h.w / 2 + E.w + 0.1 && Math.abs(z - h.z) < h.d / 2 + E.l + 0.1) ||
+        (Math.abs(x - cathedral.x) < cathedral.w / 2 + E.w + .2 && Math.abs(z - cathedral.z) < cathedral.d / 2 + E.l + .15) ||
         (restitutionFm && Math.abs(x - restitutionFm.x) < restitutionFm.w / 2 + E.w + 0.2 && Math.abs(z - restitutionFm.z) < restitutionFm.d / 2 + E.l + 0.15))
     )
       return true;
@@ -8767,6 +8797,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     gl.uniform4f(U.arc, ...(sparks.place || [0, 0, 0]), sparks.flash > .004 ? sparks.flash : 0);
     signLights.update(habitationTime, Math.min(curtainDelta, .1));
     gl.uniform4fv(U['signEnds[0]'], signLights.ends);
+    gl.uniform4f(U.homeDoor, homeDoor ? homeDoor.x + .5 : 0, homeDoor ? homeDoor.y + 1.5 : 0, homeDoor ? homeDoor.z : 0, homeDoor ? 1 : 0);
     gl.uniform4f(U.wallLamp, ...(clinicLamp || [0, 0, 0]), clinicLamp ? clinicLamp.dim : 0);
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, signMap);
@@ -8894,6 +8925,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(neighborhood);
     draw(world);
     draw(rearParkingLines);
+    draw(cathedralSignMesh, 12, cathedralSignTexture);
     if (restitutionFm) {
       const stationPowered = powerGrid.at(restitutionFm.x, restitutionFm.z) > .5;
       const signIlluminated = stationPowered && settings.street > 0.05;
@@ -9113,7 +9145,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   };
   const lowParapetPlatforms = [];
   for (const h of houses) {
-    if (h.isRestitutionFmSlot) continue;
+    if (h.isLandmark) continue;
     const { front, recess, screens, base, split } = h.veranda;
     const back = h.x + h.side * h.w / 2;
     const left = h.z - h.d / 2, right = h.z + h.d / 2;
@@ -9191,6 +9223,9 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     }
     playerSolidBoxes.push(...restitutionFm.upperSolidBoxes);
   }
+  buildingColliders.push(...cathedral.solids);
+  verandaCeilings.push(...cathedral.ceilings, ...cathedral.upper.slice(cathedral.ceilings.length).map(one => one.box));
+  playerSolidBoxes.push(...cathedral.solids.map(box => ({ box, walkableTop: false, material: 'step' })), ...cathedral.upper);
   const heightAwareNavBoxes = new Set();
   for (const collider of buildingColliders) {
     const [x, , z, right, , end] = collider;
@@ -9218,7 +9253,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
 
   function pedestrianElevation(x, z) {
     for (const h of houses) {
-      if (h.isRestitutionFmSlot || Math.abs(z - h.z) > h.d / 2) continue;
+      if (h.isLandmark || Math.abs(z - h.z) > h.d / 2) continue;
       const inset = (x - h.veranda.front) * h.side;
       if (inset >= -.14 && inset <= h.w) {
         const baseY = h.cinematicEntrance &&
@@ -9367,7 +9402,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         Math.max(z0, z1),
       ]);
     for (const h of houses) {
-      if (h.isRestitutionFmSlot) continue;
+      if (h.isLandmark) continue;
       add(
         h.x - h.w / 2 - 0.23,
         h.h - 0.04,
@@ -9674,7 +9709,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         ]
       : []),
     ...houses
-      .filter(h => !h.isRestitutionFmSlot && h.veranda)
+      .filter(h => !h.isLandmark && h.veranda)
       .map(h => {
         const minX = Math.min(h.veranda.front, h.veranda.recess);
         const maxX = Math.max(h.veranda.front, h.veranda.recess);
@@ -9689,6 +9724,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
           blockBelow: true,
         };
       }),
+    ...cathedral.platforms,
     ...lowParapetPlatforms,
     ...entranceUmbrellaSpecs.map(u => ({
       kind: 'plinth',
@@ -9714,11 +9750,8 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     })),
   ];
 
-  // The society's door home: an open-fronted house on the west side, a short walk up the street.
-  const homeDoor = houses.flatMap(h => h.side < 0 && h !== clinic ? h.veranda.doors
-    .filter(d => !stalls.some(s => s.side === h.side && Math.abs(s.z - d.z) < s.w * 0.55))
-    .map(d => ({ x: d.x, y: d.y, z: d.z, width: d.w + 0.06, height: d.h + 0.04, side: h.side, depth: Math.abs(d.x - h.veranda.front) })) : [])
-    .sort((a, b) => Math.abs(a.z - 27) - Math.abs(b.z - 27))[0] ?? null;
+  // The society's door home: the cathedral's left gate, a short walk up the street.
+  const homeDoor = cathedral.door;
   // While Venus is at home, far beyond the compound, her limits and light are home's.
   const streetBounds = { west: -26, east: 26, south: -30, north: 151 }, playerBounds = { ...streetBounds };
   let away = null;
@@ -9759,7 +9792,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       climbablePoles,
       platforms: walkablePlatforms,
       houseRoofs: houses
-        .filter(h => !h.isRestitutionFmSlot)
+        .filter(h => !h.isLandmark)
         .map(h => ({ x: h.x, z: h.z, w: h.w, d: h.d, h: h.h, eaveX: 0.2, eaveZ: 0.2, rise: 0.85 })),
       cameraObstacles: gameplayCameraObstacles,
       jumpBoost,
@@ -9987,7 +10020,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     // 1. House open entrance stoops & Quadrupedal Clinic threshold stoop.
     for (let i = 0; i < houses.length; i++) {
       const h = houses[i];
-      if (h.isRestitutionFmSlot || !h.veranda) continue;
+      if (h.isLandmark || !h.veranda) continue;
       const baseYaw = h.side > 0 ? -PI / 2 : PI / 2;
       const verandaXA = h.veranda.front + h.side * 0.38;
       const verandaXB = h.veranda.recess - h.side * 0.34;
@@ -11166,7 +11199,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       { left: 8.1, near: -3.6, right: 14.5, far: 5.2 },
     ],
     houses: [
-      ...houses.filter(house => !house.isRestitutionFmSlot).map(house => ({
+      ...houses.filter(house => !house.isLandmark).map(house => ({
         x: house.x,
         z: house.z,
         w: house.w,
@@ -11178,6 +11211,10 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         isClinic: house === clinic,
         isHeritageCorner: house.side === 1 && house.z === 6,
       })),
+      {
+        x: cathedral.x, z: cathedral.z, w: cathedral.w, d: cathedral.d, side: cathedral.side, color: cathedral.color, roof: cathedral.roof,
+        verandaDepth: 0, isClinic: false, isHeritageCorner: false, isCathedral: true,
+      },
       ...(restitutionFm ? [{
         x: restitutionFm.x,
         z: restitutionFm.z,

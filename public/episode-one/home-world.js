@@ -6,8 +6,8 @@
 import { createHomeSounds, nearestFew, stepLevel } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { createGaze, createHeadTurn } from './home-gaze.js?v=same-size-v1';
-import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=same-size-v1';
+import { createGaze, createHeadTurn } from './home-gaze.js?v=cathedral-v1';
+import { GIANT_SCALE, createGiant, landings } from './home-giant.js?v=cathedral-v1';
 
 export const HOME = { x: 600, z: 0, reach: 24 };
 const CENTRE_Z = HOME.z + 9;

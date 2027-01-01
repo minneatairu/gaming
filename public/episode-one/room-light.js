@@ -77,7 +77,8 @@ export const bulbLight = `if((architecture||plain)&&street>.001&&abs(surface.x)>
   vec3 d=surface-bulb;float dd=dot(d,d);
   if(dd<32.){
    vec3 L=-d*inversesqrt(max(dd,.001));
-   float k=street*(low?.4:1.)*10.5/(dd+.55)*(1.-dd/32.)*(mode==3?.46:1.-smoothstep(.45,.85,d.y));
+   // The cathedral's hang almost against its white pillars, which would otherwise burn out.
+   float k=street*(low?.4:1.)*10.5/(dd+(church>0?3.4:.55))*(1.-dd/32.)*(mode==3?.46:1.-smoothstep(.45,.85,d.y));
    float nd=max(dot(nn,L),0.);if(mode==3)nd=max(nd,-.42*dot(nn,L));
    archDirect+=vec3(1.,.76,.42)*k*1.45*(.12+.88*nd);
    if(plain)light+=vec3(1.,.76,.42)*k*.42*(.30+.70*nd);
