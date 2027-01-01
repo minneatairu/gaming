@@ -45,22 +45,43 @@ test('left alone they dance each style in turn, without a jolt', () => {
   assert.equal(seen.size, STYLES.length);
 });
 
-test('a style that is picked is kept, however fast they are picked, until she lets them go', () => {
+test('moves that are picked are kept, however fast they are picked, until she lets them go', () => {
   const set = createSet();
-  const picks = new Map([[100, 2], [110, 4], [118, 0], [300, 0], [420, 5], [7.9 / STEP | 0, 3], [900, null]]);
-  let was = null;
-  for (let n = 0; n < 1500; n++) {
+  const picks = new Map([[100, [2]], [110, [4]], [118, [0]], [300, [0]], [420, [5]], [7.9 / STEP | 0, [3]], [900, null], [1100, [1, 4, 2]], [1130, [4, 2]]]);
+  let was = null, changes = [];
+  for (let n = 0; n < 4200; n++) {
     const beat = n * STEP;
-    if (picks.has(n)) set.pick(picks.get(n), beat);
-    const pose = danceAt(beat, { set });
+    if (picks.has(n)) set.pick(picks.get(n), beat, picks.get(n)?.[0]);
+    const pose = danceAt(beat, { set }), { style } = set.at(beat);
     if (was) smooth(pose, was, `at ${beat}`);
     was = pose;
-    if (n === 250 || n === 340) assert.equal(set.at(beat).style, 0);
-    if (n === 880) assert.equal(set.at(beat).style, 5);
+    if (n === 250 || n === 340) assert.equal(style, 0);
+    if (n === 880) assert.equal(style, 5);
+    if (n > 1200 && changes.at(-1)?.style !== style) changes.push({ style, beat });
   }
-  assert.equal(set.at(1500 * STEP).style, Math.floor(1500 * STEP / PHRASE) % STYLES.length);
-  set.pick(99, 50);
+  const order = changes.map(({ style }) => style).join('');
+  assert.match('424242424242', new RegExp(`^${order}`), `only her two moves, in turn: ${order}`);
+  assert.ok(order.length > 4);
+  for (let n = 2; n < changes.length; n++) assert.ok(Math.abs(changes[n].beat - changes[n - 1].beat - PHRASE) < STEP * 2, 'a phrase each');
+  set.pick([99], 99);
   assert.equal(set.picked, null);
+});
+
+test('a new move is gone into at once and lasts long enough to see, and taking another out does not disturb it', () => {
+  for (const beat of [9, 12.5, 15.8]) {
+    const set = createSet();
+    set.pick([3], beat, 3);
+    set.pick([3, 5], beat + 20, 5);
+    assert.equal(set.at(beat + 20.1).style, 5);
+    assert.equal(set.at(beat + 23.9).style, 5);
+    set.pick([5], beat + 23);
+    for (let later = 23; later < 60; later += 0.5) assert.equal(set.at(beat + later).style, 5);
+    set.pick(null, beat + 60);
+    assert.equal(set.at(beat + 60).style, 5, 'left to themselves they go on from there');
+    const seen = new Set();
+    for (let later = 60; later < 60 + CYCLE; later += 1) seen.add(set.at(beat + later).style);
+    assert.equal(seen.size, STYLES.length);
+  }
 });
 
 test('asked to keep still, they only shuffle a little', () => {

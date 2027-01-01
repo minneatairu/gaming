@@ -1,7 +1,7 @@
 // The three dancers as a company. They dance on their own floor until Venus comes close, then shuffle out into
 // a ring about her: they go some of the way round, stop for a phrase of legwork facing her, and go on. When she
 // leaves they dance back to their places. Positions are in street metres and a heading of 0 looks along +z.
-import { PHRASE, TEMPO, createSet, danceAt, stepBetween } from './home-dance.js?v=legwork-v5';
+import { PHRASE, TEMPO, createSet, danceAt, stepBetween } from './home-dance.js?v=legwork-v6';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;

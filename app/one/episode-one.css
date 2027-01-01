@@ -7809,42 +7809,64 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 :is(#home-exit, #home-dance):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 @media (hover: none) and (pointer: coarse) { :is(#home-exit, #home-dance) kbd { display: none; } }
 
-/* The styles of legwork, in a row above the invitation to dance. */
-#home-styles {
+/* The dance menu: every move in its turn, or a routine of her own. */
+#home-moves {
     position: absolute;
-    bottom: calc(max(26px, env(safe-area-inset-bottom)) + 50px);
-    left: 50%;
+    top: max(22px, env(safe-area-inset-top));
+    left: max(22px, env(safe-area-inset-left));
     z-index: 10;
     display: none;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 2px 18px;
-    width: max-content;
-    max-width: calc(100% - 32px);
-    transform: translateX(-50%);
+    grid-template-columns: 1fr;
+    width: 212px;
+    padding: 6px;
+    background: rgb(10 10 12 / 78%);
+    border-top: 1px solid rgb(226 230 236 / 55%);
+    color: #eef0f3;
 }
-.episode-one[data-at-home] #home-styles:not([hidden]) { display: flex; }
-.episode-one[data-crossing] #home-styles { visibility: hidden; }
-#home-styles button {
-    display: inline-flex;
+.episode-one[data-at-home] #home-moves:not([hidden]) { display: grid; }
+.episode-one[data-crossing] #home-moves { visibility: hidden; }
+#home-moves button {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) 22px;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
-    padding: 0 4px;
+    min-height: 38px;
+    padding: 0 8px;
     border: 0;
     background: transparent;
-    color: #f6efe4;
+    color: inherit;
     font: 600 0.92rem/1 var(--app-font);
+    text-align: left;
     white-space: nowrap;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    opacity: 0.72;
     cursor: pointer;
+    touch-action: manipulation;
 }
-#home-styles button[aria-pressed='true'] { opacity: 1; text-decoration: underline; text-underline-offset: 6px; }
-#home-styles button:hover { opacity: 1; }
-#home-styles button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
-#home-styles kbd { min-width: 24px; height: 24px; border: 1.25px solid currentColor; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font: inherit; }
-@media (hover: none) and (pointer: coarse) { #home-styles kbd { display: none; } }
+#home-moves button:hover { background: rgb(255 255 255 / 10%); }
+#home-moves button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#home-moves button[aria-pressed='true'] { background: rgb(226 230 236 / 17%); }
+#home-moves button[data-current='true'] { box-shadow: inset 2px 0 #e2e6ec; }
+#home-moves kbd { font: 600 0.8rem/1 var(--app-font); text-align: center; opacity: 0.6; }
+#home-moves b {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: linear-gradient(140deg, #fff, #b9bec7);
+    color: #111214;
+    font: 700 0.72rem/1 var(--app-font);
+}
+#home-moves b:empty { visibility: hidden; }
+#home-moves p { margin: 0; padding: 8px 8px 5px; font: 500 0.76rem/1.35 var(--app-font); opacity: 0.75; }
+@media (max-width: 760px) { #home-moves { left: 12px; width: 190px; } }
+/* On a phone it lies flat below the way out, clear of the dancers. */
+@media (max-width: 640px) {
+    #home-moves { top: calc(max(22px, env(safe-area-inset-top)) + 50px); left: 12px; right: 12px; width: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #home-moves button { grid-template-columns: minmax(0, 1fr) 20px; min-height: 44px; font-size: 0.84rem; }
+    #home-moves button:first-child, #home-moves p { grid-column: 1 / -1; }
+    #home-moves kbd { display: none; }
+}
+@media (max-height: 460px) { #home-moves button { min-height: 32px; } #home-moves p { display: none; } }
 
 /* Calabar's own heavy vignette, lighter on small screens as it was there. */
 .episode-one[data-at-home] #vignette {
