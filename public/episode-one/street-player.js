@@ -1240,7 +1240,11 @@ export function createStreetPlayer({
   function vehicleRims(v) {
     // A living back has no square roof: she is climbed from either side, and the rim follows her.
     if (v.bounds) return [1, -1].map(nu => at => {
-      const { maxU, minW, maxW } = v.bounds, w = C(at[1], minW + .25, maxW - .25), inside = .44, u = nu * (maxU + v.edge);
+      const { maxU, minW, maxW } = v.bounds, inside = .44, u = nu * (maxU + v.edge);
+      let w = C(at[1], minW + .25, maxW - .25);
+      // Where someone already sits, she takes the nearest open place beside them.
+      const open = shift => [w + shift, w - shift].find(at => at >= minW + .25 && at <= maxW - .25 && !v.taken?.(u - nu * inside, at));
+      for (let shift = 0; shift < 1.4; shift += .1) { const free = open(shift); if (free !== undefined) { w = free; break; } }
       return { kind: 'edge', vehicle: v, u, w, nu, nw: 0, inside, material: 'bus', h: v.surface(u, w), landH: v.surface(u - nu * inside, w) };
     });
     const { minU, maxU, minW, maxW } = roofBounds(v), top = roofHeight(v, 0, 0) - humpVehicleHeight(v);
@@ -2759,6 +2763,7 @@ export function createStreetPlayer({
       for (const side of [-1, 1]) {
         const targetU = side * (half - Math.min(.06, half * .15));
         for (const along of locations) {
+          if (vehicle.taken?.(targetU, along, .75)) continue;
           let distance = Math.hypot(targetU - u, along - w);
           if (distance > maxDistance || (best && distance >= best.distance)) continue;
           const legs = climbPoint(vehicle, side * Math.max(half + height * .48, vehicle.width / 2 + .08), along);
