@@ -196,3 +196,11 @@ test('at home she only walks, and makes no sound a leopard would not', () => {
   for (const sound of ['function playHeelClick', 'const playGum', 'const venusBreath', 'const playBangles'])
     assert.match(game.slice(game.indexOf(sound), game.indexOf(sound) + 260), /!homeWorld\?\.inside/, sound);
 });
+
+test('the floor is Calabar\'s painted one, and the doorway\'s tiles never fall below black', () => {
+  const source = readFileSync(new URL('../public/episode-one/home-world.js', import.meta.url), 'utf8');
+  assert.match(source, /return clamp\(0\.5 - 0\.5 \* wave\.x \* wave\.y, 0\.0, 1\.0\);/);
+  const floor = source.slice(source.indexOf('function buildFloor'), source.indexOf('async function load()'));
+  assert.match(floor, /CanvasTexture/);
+  assert.doesNotMatch(floor, /onBeforeCompile/);
+});
