@@ -7,6 +7,7 @@
 // her movement, clothes and camera. Only one of the two places is ever drawn.
 import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
+import { createManners } from './home-manners.js?v=manners-v1';
 import { createExitSign } from './exit-sign.js?v=exit-v2';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -473,7 +474,7 @@ export function createHomeWorld({
   jewel.emissive.setHex(0x1c1e22); // Darker between the lights, so its grooves show.
   jewel.roughness = 0.24;
   // Standing and turning to see, for everyone but the walkers. `steps` is how much of her is walking.
-  function look(one, id, delta, steps, pace) {
+  function look(one, id, delta, steps, pace, bid = null) {
     const { model, mixer, walk, idle, face, gaze } = one;
     face.restore();
     walk.setEffectiveWeight(steps).setEffectiveTimeScale(pace);
@@ -484,9 +485,11 @@ export function createHomeWorld({
       const to = face.toward(at);
       return { id, pull, yaw: to.yaw, pitch: to.pitch, away: to.away / K };
     }));
-    face.apply(gaze.yaw, gaze.pitch, -gaze.yaw * 0.1);
+    // What her manners ask of her head comes before whatever else she would look at.
+    const amount = bid?.amount ?? 0, yaw = gaze.yaw + ((bid?.yaw ?? 0) - gaze.yaw) * amount, pitch = gaze.pitch + ((bid?.pitch ?? 0) - gaze.pitch) * amount;
+    face.apply(yaw, pitch, -yaw * 0.1);
     // With her head turned they rest on her shoulder, and stand off a little more.
-    const rest = 0.08 + Math.abs(gaze.yaw) * 0.36, lift = Math.max(rest, hoopLift((walk.time - landing) / walk.getClip().duration * 2) * steps);
+    const rest = 0.08 + Math.abs(yaw) * 0.36, lift = Math.max(rest, hoopLift((walk.time - landing) / walk.getClip().duration * 2) * steps);
     for (const ring of one.jewels) {
       ring.lift += (lift - ring.lift) * (1 - Math.exp(-delta * 18));
       ring.hoop.rotation.z = ring.side * ring.lift;
@@ -557,6 +560,7 @@ export function createHomeWorld({
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
+  const manners = createManners({ patrol });
   // Where a sound comes from, left to right, as the camera faces.
   const right = new THREE.Vector3(), toward = new THREE.Vector3();
   function sideOf(position) {
@@ -567,12 +571,12 @@ export function createHomeWorld({
   }
   function moveMember(member, index, delta, venus, heard) {
     const { model } = member;
-    patrol(member, delta, [venus]);
     model.position.copy(at(member.x, 0, member.z));
     model.rotation.y = Math.PI - member.heading;
-    if (heard && footfalls?.(member.walk.time, delta * member.pace))
+    const pace = member.pace * Math.max(0.45, member.go);
+    if (heard && member.go > 0.3 && footfalls?.(member.walk.time, delta * pace))
       sounds.paw(Math.hypot(member.x - venus.x, member.z - venus.z), sideOf(model.position));
-    look(member, `member${index}`, delta, 1, member.pace);
+    look(member, `member${index}`, delta, member.go, pace, member.bid);
   }
   // She goes wherever Venus is walked, in her own shape.
   function moveHerself(delta, venus) {
@@ -590,6 +594,7 @@ export function createHomeWorld({
   // Everyone is back where she began each time Venus comes home.
   function gather() {
     for (const member of members) member.gaze.reset();
+    manners.reset(members);
     if (herself) { herself.pace = 0; herself.was = null; herself.gaze.reset(); herself.model.visible = false; }
     for (const walker of [...walkers, ...members]) {
       const [first, second] = walker.route;
@@ -602,8 +607,11 @@ export function createHomeWorld({
     gatherSights();
     moveHerself(delta, venus);
     const heard = nearestFew([...walkers, ...members].map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
+    manners.update(members, delta, venus);
+    // Calabar's leopards yield to nobody who walks, but go round a member who has stopped.
+    const stopped = members.filter(member => member.go < 0.3);
     walkers.forEach((walker, index) => {
-      patrol(walker, delta);
+      patrol(walker, delta, stopped);
       const shove = shoulder(walker, venus);
       if (shove) getPlayer().shove?.(shove.x, shove.z);
       walker.model.position.copy(at(walker.x, 0, walker.z));
@@ -640,6 +648,8 @@ export function createHomeWorld({
     get crossing() { return crossing !== null; },
     door, walkers: contacts,
     get members() { return members; },
+    /** What a member is doing besides walking, if anything. */
+    get act() { return manners.act; },
     /** Venus as she is at home. */
     get herself() { return herself; },
     /** How much of the street is still heard: it is breathed in at the door and let go again after. */
