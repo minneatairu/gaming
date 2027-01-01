@@ -424,7 +424,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let homeWorld = null;
         // What home keeps off the screen, as in the styles for [data-at-home].
         const HOME_HIDES = `#episode-stats, #episode-timecode, #powerups-hud, #mission-guidance, .venus-fund, .auction-item,
-            #restitution-radio-hud, #venus-goals, #roster-list, .game-disclaimer, #home-exit`;
+            #restitution-radio-hud, #venus-goals, #roster-list, .game-disclaimer, #controls-container, #home-exit`;
         let sb2DevPreview = null;
         let exploring = false;
         let wrongItemTimer;

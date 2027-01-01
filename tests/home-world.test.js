@@ -123,6 +123,7 @@ test('nothing on screen is shown over the white between home and the street', as
   const hidden = css.match(/\[data-at-home\], \[data-crossing\]\) :is\(([^)]*)\) \{ visibility: hidden/)[1];
   const fades = game.match(/HOME_HIDES = `([^`]*)`/)[1].split(',').map(name => name.trim());
   assert.match(css, /\[data-crossing\] #home-exit \{ visibility: hidden/);
+  assert.match(hidden, /#controls-container/, 'Esc still opens the pause menu');
   for (const name of fades) assert.ok(name === '#home-exit' || hidden.includes(name), name);
 });
 
