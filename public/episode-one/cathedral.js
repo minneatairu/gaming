@@ -1,5 +1,5 @@
 // The way home: a cathedral in Benin's ribbed red and white mud, after the Holy Aruosa Cathedral. Its
-// left gate stands open on home; the others are shut. Only what has real depth is built here. The ribs
+// left gate stands open on home; the others are shut. An LED ticker over the porch says so. Only what has real depth is built here. The ribs
 // on the gable, the block joints and the weather are worked out as it is drawn, in `churchSurface`.
 // Everything is in street metres: `a` along the front, from left to right as you face it, `o` out
 // towards the road from the main wall, and `y` up.
@@ -135,15 +135,6 @@ export function buildCathedral({ z, face, bulb }) {
   block(0.02, 0.62, 0.1, 2.5, 0.92, 0.96, DEEP_RED, 12, 'b');
   gate(-1.33, 1.33, 3.2, 1.7);
   solid(-1.36, 1.36, 0, PORCH.ceiling, 0.82, 1.75);
-  // The crossed ceremonial blades on the gate, in outline.
-  for (const way of [-1, 1]) {
-    const leaf = [[-0.34, 1.12], [-0.25, 1.24], [0.1, 1.66], [0.16, 1.86], [0.34, 2.0], [0.3, 1.78], [0.2, 1.56], [-0.22, 1.14]];
-    leaf.forEach(([a, y], i) => {
-      const [b, v] = leaf[(i + 1) % leaf.length], run = Math.hypot(b - a, v - y), n = [(y - v) / run * 0.014, (b - a) / run * 0.014];
-      panel([[way * (a - n[0]), y - n[1], 1.745], [way * (b - n[0]), v - n[1], 1.745], [way * (b + n[0]), v + n[1], 1.745], [way * (a + n[0]), y + n[1], 1.745]], [0, 0, 1], '#3A0E0A', IRON);
-    });
-  }
-
   // The red gable, its raised edge and the ribbed strips that divide it.
   const { half, out, eave, peak } = GABLE;
   cover = OPEN;
@@ -172,10 +163,6 @@ export function buildCathedral({ z, face, bulb }) {
 
   // Two bare bulbs under the porch, which also light the wings.
   const lamps = [-1, 1].map((way, i) => bulb(at(way * 2.9, PORCH.ceiling - 0.01, WALL - 7.08), 0.31 + i * 0.42));
-  const sign = { a: 2.95, low: 3.5, high: 4.24, out: PORCH.out };
-  // Its iron edge, a little proud of the board.
-  for (const [a0, a1, y0, y1] of [[-sign.a - 0.04, sign.a + 0.04, sign.high, sign.high + 0.04], [-sign.a - 0.04, sign.a + 0.04, sign.low - 0.04, sign.low],
-    [-sign.a - 0.04, -sign.a, sign.low, sign.high], [sign.a, sign.a + 0.04, sign.low, sign.high]]) block(a0, a1, y0, y1, sign.out, sign.out + 0.05, '#4B3A2C', IRON);
 
   // What she can stand on. The roof is a slope, so what is solid beneath it rises in steps.
   const roof = { minX: -BACK, maxX: X(out + 0.2), minZ: z - half - 0.3, maxZ: z + half + 0.3 };
@@ -195,32 +182,10 @@ export function buildCathedral({ z, face, bulb }) {
     side: -1, x: -(WALL - PORCH.out + BACK) / 2, z, w: BACK - WALL + PORCH.out, d: HALF * 2, h: peak, color: RED, roof: DEEP_RED,
     front: X(WING_OUT), solids: solids.map(order), ceilings: beams.map(order), platforms: tops, lamps,
     upper: upper.map(one => ({ ...one, box: order(one.box) })),
-    signCorners: [[-sign.a, sign.high], [sign.a, sign.high], [sign.a, sign.low], [-sign.a, sign.low]].map(([a, y]) => at(a, y, sign.out + 0.03)),
-    signShape: (sign.a * 2) / (sign.high - sign.low),
+    // The ticker's face: where its case stands on the porch, from left to right, and its height.
+    sign: { front: X(PORCH.out + 0.075), ends: [z - 2.95, z + 2.95], top: 4.2, height: 0.66 },
     door: { x: X(0.02), y: 0, z: z + ENTRANCE.a, width: ENTRANCE.width, height: ENTRANCE.height, side: -1, depth: WING_OUT },
   };
-}
-
-/** Paints the board over the porch: worn white enamel, lettered by hand, with rust creeping in. */
-export function paintSign(canvas, shape) {
-  const g = canvas.getContext('2d'), { width: W, height: H } = canvas;
-  let seed = 1517;
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  g.fillStyle = '#DED8C8'; g.fillRect(0, 0, W, H);
-  g.save();
-  g.translate(W / 2, H * 0.53); g.scale(W / H / shape, 1);
-  g.font = `800 ${H * 0.66}px "Arial Narrow", Arial, sans-serif`;
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#8A5A33'; g.fillText('HOLY ARUOSA CATHEDRAL', 0, 0, H * shape * 0.93);
-  g.restore();
-  for (let i = 0; i < 700; i++) {
-    const x = random() * W, edge = random() ** 3 * H * 0.5, y = random() < 0.5 ? edge : H - edge;
-    // Rust blooms from the edges and runs down a little; everywhere else the letters have just faded.
-    const rust = random() < 0.7 - edge / H * 1.6;
-    g.fillStyle = rust ? `rgba(104,58,26,${0.06 + random() * 0.2})` : random() < 0.5 ? 'rgba(222,216,200,.22)' : 'rgba(80,66,50,.06)';
-    g.beginPath(); g.ellipse(x, y, 1 + random() * 6, 1 + random() * (rust ? 9 : 4), 0, 0, Math.PI * 2); g.fill();
-  }
-  return canvas;
 }
 
 /** Colour and relief for its walls. `church` is its kind: 1 ribbed, 2 blocks, 3 painted, 0 not it. */

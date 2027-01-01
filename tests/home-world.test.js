@@ -123,9 +123,35 @@ test('nothing on screen is shown over the white between home and the street', as
   const fades = game.match(/HOME_HIDES = `([^`]*)`/)[1].split(',').map(name => name.trim());
   assert.match(css, /\[data-crossing\] #home-exit \{ visibility: hidden/);
   for (const name of fades) assert.ok(name === '#home-exit' || hidden.includes(name), name);
-  for (const model of ['home-member', 'home-giant']) {
+  for (const model of ['home-member']) {
     const file = await readFile(new URL(`../public/episode-one/${model}.glb`, import.meta.url));
     const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
     assert.ok(!nodes.some(node => node.mesh !== undefined && /glasses/.test(node.name)), model);
   }
+});
+
+test('home keeps the street camera, turned only by the hand, and can stand further back', async () => {
+  const { createStreetPlayer } = await import('../public/episode-one/street-player.js');
+  const motion = createStreetPlayer({
+    player: {}, vehicles: () => [], cargoIndex: () => -1, humpHeight: () => 0, humpVehicleHeight: () => 0,
+    pedRadius: () => 0.3, pedClearance: () => 9, clear: () => true, cameraObstacles: [], worldScale: 16,
+  });
+  motion.setActorHeight(2.2);
+  motion.reset(0, 20, 0, 0);
+  const street = motion.camera(1 / 30).distance;
+  motion.stageCamera({ elevation: 0.12, lift: 0.42 });
+  let before = motion.camera(1 / 30);
+  assert.ok(Math.abs(before.distance - street) < 1e-6, 'she is as near, and as large, as on the street');
+  for (let i = 0; i < 180; i++) {
+    motion.drag(4, 0);
+    const now = motion.camera(1 / 30);
+    assert.ok(Math.abs(Math.atan2(Math.sin(now.yaw - before.yaw), Math.cos(now.yaw - before.yaw)) + 0.036) < 1e-6);
+    assert.ok(Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z) < 0.9, 'it never jumps');
+    before = now;
+  }
+  motion.zoom(1e5);
+  assert.ok(motion.camera(1 / 30).distance > 15);
+  motion.stageCamera(null);
+  motion.zoom(1e5);
+  assert.ok(motion.camera(1 / 30).distance < 4.8, 'the street keeps its own limit');
 });

@@ -34,7 +34,7 @@ export function signGlow(totals, from, count, border = BORDER) {
 }
 
 // Eight patches of colour along each sign, a row to a sign, as a picture small enough to send every frame.
-export const SIGNS = 5, PATCHES = 8, ROWS = 8;
+export const SIGNS = 6, PATCHES = 8, ROWS = 8;
 export function createSignLight(signs, offsetOf) {
   const lit = signs.slice(0, SIGNS), ends = new Float32Array(SIGNS * 4);
   const levels = new Float32Array(PATCHES * ROWS * 4), map = new Uint8Array(levels.length);
@@ -89,6 +89,8 @@ export const signLight = `if(street>.001&&mode!=8&&mode!=6)for(int i=0;i<${SIGNS
  vec4 sent=signSent(float(i),along,sqrt(dd));
  float inv=inversesqrt(max(dd,.001)),ahead=-sign(e.x)*d.x*inv,fade=1.-dd/49.;
  float k=min(street,1.)*sent.a*clamp(abs(e.w-e.z)*.28,.3,1.)*13./(dd+1.2)*fade*fade*(.42+.58*smoothstep(-.55,.45,ahead));
+ // The cathedral's hangs right against its red porch, which must stay red.
+ if(church>0)k*=.45;
  vec3 L=-d*inv,B=normalize(L+V),tc=sent.rgb;
  float nd=max(dot(nn,L),0.),nh=max(dot(nn,B),0.);
  light+=tc*k*.40;

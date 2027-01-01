@@ -2,20 +2,20 @@ import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } fro
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
 import { placeRearParking } from './rear-parking.js';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=cathedral-v1';
+import { createStreetPlayer } from './street-player.js?v=welcome-home-v1';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
-import { createHeightProfile } from './surface-contact.js?v=cathedral-v1';
+import { createHeightProfile } from './surface-contact.js?v=welcome-home-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
 import { selectRandomizedBronzeDisplays, toPickupTuple } from './bronze-display-randomizer.js?v=cardinal-bronzes-v1';
-import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=street-power-v1';
-import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=blue-signs-v1';
+import { LED_ATLAS_ROWS, LED_ROWS, layoutLedText, ledPanelShader } from './led-signs.js?v=welcome-home-v1';
+import { createSignLight, letterTotals, PATCHES, ROWS as SIGN_ROWS, signLight, signUniforms } from './sign-light.js?v=welcome-home-v1';
 import { CURTAIN_SPANS, CURTAIN_STYLES, curtainQuads, curtainWear, swingCurtain } from './keke-curtains.js?v=straight-curtains-v1';
 import { createLivingLamps, lampRuns, shadeColor } from './living-lamps.js?v=street-power-v1';
 import { arcLight, createPowerGrid, createSparks, gridUniforms, pickTransformer } from './power-grid.js?v=street-power-v1';
-import { buildCathedral, churchRelief, churchWeather, homeLight, paintSign } from './cathedral.js?v=cathedral-v1';
-import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=cathedral-v1';
+import { buildCathedral, churchRelief, churchWeather, homeLight } from './cathedral.js?v=welcome-home-v1';
+import { BULB_BINS, bulbLight, bulbShader, bulbSwing, bulbTable, hangBulb, roomShader, swing, wallGlobe, wallLampLight } from './room-light.js?v=welcome-home-v1';
 import { createGlare, GLARE_SIZE, paintGlare, roadStreaks } from './glare.js?v=okada-v1';
-import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=cathedral-v1';
+import { HEADLAMP, TAIL_LAMP, TAILPIPE } from './okada.js?v=welcome-home-v1';
 import { ARCH_END, ARCH_START, CANOPY_BACK, CANOPY_FRONT, canopyArc, canopyHem, canopySection, canopySide } from './keke-canopy.js?v=keke-canopy-v1';
 import {
   HEEL_IMPRINT_ATLAS_SIZE,
@@ -1132,7 +1132,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     return vehicleMotion.lift(v, dx * c - dz * s, dx * s + dz * c);
   }
   function humpVehicleHeight(v) {
-    if (v.type === 'giant') return 0; // The giant at home walks on level ground.
     // Extraction bikes use the separate Three.js motorcycle, not a bus/keke
     // street model. Camera collision and traffic height queries still reach here.
     if (v.extractionBike) {
@@ -1852,9 +1851,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       return lamp;
     },
   });
-  const cathedralSign = [];
-  face(cathedral.signCorners, '#ffffff', 0, [[0, 0], [1, 0], [1, 1], [0, 1]], cathedralSign);
-  const cathedralSignMesh = mesh(cathedralSign), cathedralSignTexture = texture(paintSign(canvas(1024, 128), cathedral.signShape));
   // With no canopy the clinic has no bulb of its own, so a small lamp hangs on the wall by its door.
   let clinicLamp = null;
   if (clinic?.cinematicEntrance) {
@@ -3459,6 +3455,16 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       mesh: mesh(vertices), texture: image.tex, cols,
       period: image.period, atlasWidth: image.atlasWidth, totals: image.totals, faces, collisionBoxes,
       ends: [z + side * width / 2, z - side * width / 2],
+    });
+  }
+  {
+    const spec = { message: 'Welcome Home, Please Enter', color: '#3A93FF', palette: ['#1F7DFF'], speed: 18, phase: 3, light: 6 };
+    const { side, z } = cathedral, { front, ends, top, height } = cathedral.sign, vertices = [];
+    const { cols, faces, collisionBoxes } = ledCase(ends.map(end => [front, end]), [top, top], height, .07, vertices);
+    const image = makeNeonFace(spec);
+    neonSigns.push({
+      spec, side, front, z, bottom: top - height, top, mesh: mesh(vertices), texture: image.tex, cols,
+      period: image.period, atlasWidth: image.atlasWidth, totals: image.totals, faces, collisionBoxes, ends,
     });
   }
   if (restitutionFm?.onAirMesh && restitutionFm.onAirSignBounds) {
@@ -8925,7 +8931,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     draw(neighborhood);
     draw(world);
     draw(rearParkingLines);
-    draw(cathedralSignMesh, 12, cathedralSignTexture);
     if (restitutionFm) {
       const stationPowered = powerGrid.at(restitutionFm.x, restitutionFm.z) > .5;
       const signIlluminated = stationPowered && settings.street > 0.05;
@@ -9769,7 +9774,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     damageCargoHeight = roofCargoHeight;
     motion = createStreetPlayer({
       player,
-      vehicles: () => away ? away.vehicles ?? [] : [...traffic, ...rearParking],
+      vehicles: () => away ? [] : [...traffic, ...rearParking],
       cargoIndex: () => -1,
       roofCargoHeight,
       vehicleVisualScale: VEHICLE_SCALE,
@@ -11321,8 +11326,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle, setCinematicSightline,
     ...navigation,
     homeDoor, setAway,
-    // Only at home, where the camera must stay out of the giant. On the street there are none.
-    giantBlocks: () => away?.boxes?.() ?? [],
     collisionDebugGeometry: { buildingColliders, obstacles, entranceZ, playerRadius: playerNavigation.defaultRadius },
     mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({

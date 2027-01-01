@@ -162,7 +162,6 @@ export function createStreetPlayer({
   function resetCameraBoom() {
     wallTurn = null;
     wallTilt = 0;
-    stageRise = null;
     glideTurn = glideTilt = 0;
     sinceDrag = Infinity;
     cameraBoom = 1;
@@ -209,14 +208,13 @@ export function createStreetPlayer({
   // Another place may frame her its own way: `view` is { elevation, distance, lift } in street metres.
   // Whatever it leaves out stays as it was, so she is as large on screen there as she was before.
   // There the view always keeps to the player's hand: it rises over whatever is in the way, or draws in.
-  let unstaged = null, stageLift = 0, stageRise = null, stageBoom = 1;
+  let unstaged = null, stageLift = 0;
   function stageCamera(view) {
     if (view) {
       unstaged ??= { ...presets.third };
       presets.third.elevation = view.elevation ?? presets.third.elevation;
       presets.third.distance = view.distance ?? presets.third.distance;
       stageLift = view.lift ?? 0;
-      stageRise = null;
     } else if (unstaged) { Object.assign(presets.third, unstaged); unstaged = null; stageLift = 0; }
   }
   // A slow turn of the view once the player's hands have been off it for `pause` seconds.
@@ -2418,31 +2416,14 @@ export function createStreetPlayer({
     };
   }
 
-  function stagedCamera(boxes, dt) {
+  // Nothing at home stands in the way, so there the view simply keeps to the player's hand.
+  function stagedCamera() {
     const { distance, elevation } = presets.third;
     const pitch = C(elevation, LOOK.third[0], 1.34), low = C((.05 - pitch) / .4, 0, 1);
     const zoomFocus = .59 + .22 * C((thirdBaseDistance - distance) / (5 * cameraScale), 0, 1);
     const focus = [player.x, player.y + humpHeight(player.x, player.z) + stepSmoothOffset + stageLift +
       height * (zoomFocus + Math.max(0, 1.9 - zoomFocus) * low * low * (3 - 2 * low)), player.z];
-    const view = (yaw, e) => buildCameraView(focus, yaw, e, distance, 0, [], 1.4 * cameraScale);
-    const room = v => cameraCast(v.focus, v.end, boxes);
-    const needed = yaw => {
-      let best = 0, most = room(view(yaw, pitch));
-      if (most > .98) return 0;
-      for (let rise = .1; pitch + rise <= 1.3; rise += .1) {
-        const open = room(view(yaw, pitch + rise));
-        if (open > most + .05) { best = rise; most = open; }
-        if (open > .98) break;
-      }
-      return best;
-    };
-    // Looking a little to either side lets it rise before it has to.
-    const rise = Math.max(...[[0, 1], [.2, .85], [-.2, .85], [.4, .55], [-.4, .55], [.65, .2], [-.65, .2]].map(([aside, share]) => needed(orbitYaw + aside) * share));
-    const fresh = stageRise === null;
-    stageRise = fresh ? rise : stageRise + (rise - stageRise) * (1 - Math.exp(-(rise > stageRise ? 7 : 3) * dt));
-    const now = view(orbitYaw, C(pitch + stageRise, LOOK.third[0], 1.34)), open = Math.max(room(now), Math.min(1, 1.1 / distance));
-    stageBoom = fresh ? open : stageBoom + Math.max(-12 * dt / distance, (open - stageBoom) * (1 - Math.exp(-(open < stageBoom ? 9 : 2.5) * dt)));
-    return cameraFrame(now, stageBoom);
+    return cameraFrame(buildCameraView(focus, orbitYaw, pitch, distance, 0, [], 1.4 * cameraScale), 1);
   }
 
   // dt is null to read the settled view without moving the camera along.
@@ -2507,7 +2488,7 @@ export function createStreetPlayer({
       glideTilt *= left;
       if (Math.hypot(glideTurn, glideTilt) < 0.02) glideTurn = glideTilt = 0;
     }
-    if (unstaged && perspective === 'third') return stagedCamera(castBoxes, stepDt);
+    if (unstaged && perspective === 'third') return stagedCamera();
     const baseView = resolveCamera(castBoxes, height, stepDt);
     cameraOrbit = 0;
     const baseEnd = baseView.focus.map((value, i) => value + (baseView.end[i] - value) * baseView.boom);
@@ -2619,7 +2600,7 @@ export function createStreetPlayer({
     if (Number.isFinite(actorHeight) && actorHeight > 0) height = actorHeight;
   }
   function cameraPose(castBoxes = [], actorHeight = height) {
-    if (unstaged && perspective === 'third') return stagedCamera(castBoxes, 0);
+    if (unstaged && perspective === 'third') return stagedCamera();
     const view = resolveCamera(castBoxes, Number.isFinite(actorHeight) && actorHeight > 0 ? actorHeight : height);
     return cameraFrame(view, view.boom);
   }

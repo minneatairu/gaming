@@ -1,7 +1,7 @@
 import {
   buildOkada, motorcycles, prepareOkadas, DRIVER_SEAT, DRIVER_PEG, PILLION_SEAT,
   PILLION_PEG, THIRD_SEAT, THIRD_PEG, WHEEL_RADIUS,
-} from './okada.js?v=cathedral-v1';
+} from './okada.js?v=welcome-home-v1';
 
 export { motorcycles };
 export const MOTORCYCLE_CAPACITY = 3;
