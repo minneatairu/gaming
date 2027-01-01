@@ -9,6 +9,7 @@ import { createHomeSounds, nearestFew } from './home-sounds.js?v=soft-paws-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createManners } from './home-manners.js?v=manners-v4';
 import { TEMPO, createDancer, createDrum, danceAt } from './home-dance.js?v=legwork-v2';
+import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v1';
 import { createCompany, createOperator, shotAt } from './home-circle.js?v=operator-v2';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
@@ -347,7 +348,7 @@ export function createHomeWorld({
   const place = new THREE.Group();
   place.visible = false;
   world.add(place);
-  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, beat = 0, dancing = false, joined = 0, framing = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
+  let ready = null, leopard = null, herself = null, walkers = [], mixers = [], members = [], dancers = [], company = null, shapes = null, beat = 0, dancing = false, joined = 0, framing = 0, danced = 0, taken = 0, shotTime = 0, groundShade = null, exit = null;
   const contacts = [];
   const audio = createHomeAudio(getAudio);
   const sounds = createHomeSounds(getAudio);
@@ -560,6 +561,24 @@ export function createHomeWorld({
       return { model, head: face.head, rig: createDancer(THREE, model, K) };
     });
     company = createCompany({ stage: STAGE, stance: dancers[0].rig.stance });
+    shapes = createCrowdShapes({ THREE, K, make: () => {
+      const sitter = createLeopard(stand, { shape: guardSource, hoops: [] }), red = new THREE.MeshBasicMaterial({ color: 0xff0000, toneMapped: false });
+      // How much of a drawing is her, how much her glasses, and how high on them.
+      const glass = new THREE.MeshBasicMaterial({ toneMapped: false });
+      glass.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = (position.y - 0.06) / 0.3;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <opaque_fragment>', 'gl_FragColor = vec4(1.0, 1.0, clamp(vHigh, 0.0, 1.0), 1.0);');
+      };
+      sitter.model.removeFromParent();
+      sitter.model.traverse(node => { if (node.isMesh) { if (!node.isSkinnedMesh) node.visible = false; else node.material = /shades/i.test(node.name) ? glass : red; } });
+      sitter.model.position.set(0, 0, 0); sitter.model.rotation.set(0, 0, 0);
+      return { model: sitter.model, done: () => { red.dispose(); glass.dispose(); }, pose: step => {
+        sitter.walk.setEffectiveWeight(step === null ? 0 : 1); sitter.idle.setEffectiveWeight(step === null ? 1 : 0);
+        sitter.walk.time = (step ?? 0) * sitter.walk.getClip().duration;
+        sitter.mixer.update(0);
+      } };
+    } });
+    place.add(shapes.group);
     // Each member wears one earring, smaller and of fewer pieces, and glasses.
     members = MEMBERS.map((spec, index) => {
       const made = createLeopard(stand, { shape: guardSource, color: spec.color, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
@@ -616,7 +635,7 @@ export function createHomeWorld({
   }
   // The dancers' floor, wherever they have taken it.
   const floor = { x: STAGE.x, z: STAGE.z, room: STAGE.room };
-  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio), operator = createOperator();
+  const manners = createManners({ patrol, stage: floor }), drum = createDrum(getAudio), operator = createOperator(), crowd = createCrowd();
   // Where a sound comes from, left to right, as the camera faces.
   const right = new THREE.Vector3(), toward = new THREE.Vector3();
   function sideOf(position) {
@@ -650,7 +669,9 @@ export function createHomeWorld({
   // Everyone is back where she began each time Venus comes home.
   function gather() {
     for (const member of members) member.gaze.reset();
-    beat = joined = framing = taken = shotTime = 0;
+    beat = joined = framing = taken = shotTime = danced = 0;
+    crowd.reset();
+    for (const member of members) member.watching = null;
     dancing = false;
     company?.reset();
     Object.assign(floor, { x: STAGE.x, z: STAGE.z, room: STAGE.room });
@@ -698,13 +719,50 @@ export function createHomeWorld({
     player.stageShot?.(taken ? shot : null, ease(taken));
     return held ? shot.turn : 0;
   }
+  // Once she has danced a little, word gets round: the members take the front row and the rest come out of the mist.
+  const facing = new THREE.Vector3();
+  function moveCrowd(delta, venus) {
+    danced = dancing ? danced + delta : 0;
+    if (danced > 1.2 && !crowd.open) {
+      crowd.start(company.centre);
+      const free = members.filter(member => !manners.act?.who.includes(member)), turn = Math.random() * Math.PI;
+      // Everyone to the place nearest her, going round in the order they already stand.
+      const round = member => Math.atan2(member.x - crowd.centre.x, member.z - crowd.centre.z);
+      free.sort((a, b) => round(a) - round(b)).forEach((member, n) => {
+        const angle = (free.length ? round(free[0]) : turn) + n * Math.PI * 2 / free.length;
+        member.watching = { x: crowd.centre.x + Math.sin(angle) * CROWD.front, z: crowd.centre.z + Math.cos(angle) * CROWD.front };
+      });
+    } else if (!dancing && crowd.open) {
+      crowd.stop();
+      for (const member of members) member.watching = null;
+    }
+    eye?.getWorldDirection(facing);
+    crowd.update(delta, venus, eye && local(eye.position), eye && Math.atan2(facing.x, -facing.z), [...walkers, ...members]);
+  }
+  // A member in the front row walks to her place, turns to the dance and stays.
+  function watch(member, delta) {
+    const { watching } = member, left = Math.hypot(watching.x - member.x, watching.z - member.z), want = left > (member.go < 0.05 ? 0.3 : 0.06) ? clamp(left / 0.8, 0.3, 1) : 0;
+    member.bid = null;
+    member.go += (want - member.go) * (1 - Math.exp(-delta * 5));
+    if (want) {
+      const step = { ...member, route: [[watching.x, watching.z], [watching.x, watching.z]], next: 0 };
+      patrol(step, delta * member.go, [floor]);
+      Object.assign(member, { x: step.x, z: step.z, heading: step.heading });
+    } else {
+      const off = Math.atan2(crowd.centre.x - member.x, crowd.centre.z - member.z) - member.heading;
+      member.heading += clamp(Math.atan2(Math.sin(off), Math.cos(off)) * 4, -2, 2) * delta;
+      if (member.go < 0.01) member.go = 0;
+    }
+  }
   function moveWalkers(delta, venus) {
     const near = new Set();
     moveDancers(delta, venus);
     gatherSights();
     moveHerself(delta, venus);
     const heard = nearestFew([...walkers, ...members].map(walker => Math.hypot(walker.x - venus.x, walker.z - venus.z)));
-    manners.update(members, delta, venus, eye && local(eye.position));
+    moveCrowd(delta, venus);
+    for (const member of members) if (member.watching) watch(member, delta);
+    manners.update(members.filter(member => !member.watching), delta, venus, eye && local(eye.position));
     // Calabar's leopards yield to nobody who walks, but go round a member who has stopped.
     const stopped = [floor, ...members.filter(member => member.go < 0.3)];
     walkers.forEach((walker, index) => {
@@ -747,6 +805,7 @@ export function createHomeWorld({
     get members() { return members; },
     get dancers() { return dancers; },
     get company() { return company; },
+    get crowd() { return crowd; },
     get canDance() { return canDance(); },
     get dancing() { return dancing; },
     /** Venus joins the dance, or leaves it. */
@@ -819,6 +878,10 @@ export function createHomeWorld({
     /** Draws home in place of the street. Everything left on the street is skipped. */
     render(renderer, camera) {
       eye = camera;
+      if (shapes) {
+        shapes.draw(renderer);
+        shapes.show(crowd.watchers, { place: (x, z) => at(x, 0, z), camera, beat, shine: shine.value, still: still() });
+      }
       const fog = scene.fog, background = scene.background;
       for (const child of world.children) {
         if (child === place || !child.visible || child.position.x > HOME.x * K / 2 ||
