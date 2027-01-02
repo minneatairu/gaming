@@ -53,10 +53,15 @@ export function createHeightProfile(vertexLists, { cell = .03, stride = STRIDE }
 // How far the back of her thigh sits from the bone, as a fraction of thigh length.
 // Measured from the loaded model once, so the seat fits her actual body and outfit.
 export const DEFAULT_SEAT_PADDING = .2;
-export function measureSeatPadding(THREE, visual, chain) {
+export const measureSeatPadding = (THREE, visual, chain) =>
+  measureThigh(THREE, visual, chain, { side: 1, from: .1, to: .65, fallback: DEFAULT_SEAT_PADDING });
+// The same for the top of her thigh near the knee, where her hands rest.
+export const measureLapHeight = (THREE, visual, chain) =>
+  measureThigh(THREE, visual, chain, { side: -1, from: .55, to: .95, fallback: .17 });
+function measureThigh(THREE, visual, chain, { side, from, to, fallback }) {
   const { thigh, shin, foot } = chain ?? {};
   const toes = foot?.children?.find(node => node.isBone);
-  if (!thigh || !shin || !toes) return DEFAULT_SEAT_PADDING;
+  if (!thigh || !shin || !toes) return fallback;
   const distances = [];
   visual.traverse(mesh => {
     if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
@@ -82,16 +87,16 @@ export function measureSeatPadding(THREE, visual, chain) {
       if (weight < .6) continue;
       point.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).sub(hip);
       const along = point.dot(axis) / length;
-      if (along < .1 || along > .65) continue;
+      if (along < from || along > to) continue;
       point.addScaledVector(axis, -point.dot(axis));
-      const depth = point.dot(back);
-      // Only the strip directly underneath her carries weight.
+      const depth = point.dot(back) * side;
+      // Only the strip directly underneath her (or on top) carries weight.
       if (depth > 0 && depth > point.length() * .85) distances.push(depth / length);
     }
   });
-  if (distances.length < 12) return DEFAULT_SEAT_PADDING;
+  if (distances.length < 12) return fallback;
   distances.sort((a, b) => a - b);
-  return Math.min(.32, Math.max(.12, distances[Math.floor(distances.length * .6)]));
+  return Math.min(.5, Math.max(.12, distances[Math.floor(distances.length * .9)]));
 }
 
 // How far her hips and upper thighs reach out from her centre line, as a fraction of thigh
@@ -151,6 +156,28 @@ export function reachableContact({ shoulder, palm, arm, lift, floorAt, level, to
       if (better) { near = middle; found = better; } else far = middle;
     }
     return found;
+  }
+  return null;
+}
+
+// How far back she has to lean, turning about her lower spine, before both palms can press on
+// the surface beside her, and where they land. Null when no comfortable lean gets them there.
+// Shoulders and pivot are in one Y-up frame; forward is the way she faces, flat and unit length.
+export function leanToReach({ pivot, shoulders, forward, arm, out, lift, floorAt, level, tolerance, most = .8 }) {
+  const landing = (shoulder, lean) => {
+    const dx = shoulder.x - pivot.x, dy = shoulder.y - pivot.y, dz = shoulder.z - pivot.z;
+    const ahead = dx * forward.x + dz * forward.z;
+    const back = ahead * Math.cos(lean) - dy * Math.sin(lean) - ahead;
+    const beside = dx * forward.z - dz * forward.x; // Along her own left-right line.
+    const wider = Math.sign(beside) * Math.max(0, out - Math.abs(beside));
+    const x = shoulder.x + forward.x * back + forward.z * wider, z = shoulder.z + forward.z * back - forward.x * wider;
+    const y = floorAt(x, z);
+    return Number.isFinite(y) && Math.abs(y - level) <= tolerance &&
+      Math.hypot(wider, pivot.y + dy * Math.cos(lean) + ahead * Math.sin(lean) - y - lift) <= arm ? { x, y, z } : null;
+  };
+  for (let lean = 0; lean <= most; lean += .02) {
+    const palms = shoulders.map(shoulder => landing(shoulder, lean));
+    if (palms.every(Boolean)) return { lean, palms };
   }
   return null;
 }

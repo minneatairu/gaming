@@ -1,5 +1,5 @@
-import { jewelryOptions, options } from './style-options.js?v=sling-v2';
-import { PRINT_SAMPLED } from './seamless-print.js?v=sling-v2';
+import { jewelryOptions, options } from './style-options.js?v=venus-v1';
+import { PRINT_SAMPLED } from './seamless-print.js?v=venus-v1';
 
 const storageKey = 'bbl.venus.style.v1';
 const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));

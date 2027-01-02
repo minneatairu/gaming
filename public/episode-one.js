@@ -25,10 +25,9 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createDancePanel } from '/episode-one/dance-panel.js?v=dance-panel-v6';
-import { createHomeWorld } from '/episode-one/home-world.js?v=dance-panel-v6';
+import { createHomeWorld } from '/episode-one/home-world.js?v=push-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-biolab-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=breeze-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-biolab-v1';
@@ -53,9 +52,9 @@ import { createPerchShadow } from '/episode-one/perch-shadow.js?v=vehicle-motion
 import { createVanityMirror } from '/episode-one/vanity-mirror.js?v=mirror-reflection-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=sling-v2';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=venus-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=sling-v2';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=venus-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -426,7 +425,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let homeWorld = null;
         // What home keeps off the screen, as in the styles for [data-at-home].
         const HOME_HIDES = `#episode-stats, #episode-timecode, #powerups-hud, #mission-guidance, .venus-fund, .auction-item,
-            #restitution-radio-hud, #venus-goals, #roster-list, .game-disclaimer, #controls-container, #home-exit, #home-dance, #home-moves`;
+            #restitution-radio-hud, #venus-goals, #roster-list, .game-disclaimer, #controls-container, #home-exit, #home-dance`;
         let sb2DevPreview = null;
         let exploring = false;
         let wrongItemTimer;
@@ -3415,27 +3414,18 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             return true;
         };
         homeDance.addEventListener('click', () => { danceAtHome(); homeDance.blur(); });
-        const pickDanceStyle = style => Boolean(atHomeFreely() && homeWorld.danceStyle(style));
-        let homeMoves = null;
         function updateHomeDance() {
             const shown = Boolean(homeWorld?.inside && homeWorld.canDance), says = homeWorld?.dancing ? 'Stop dancing' : 'Dance with them';
             if (homeDance.hidden === shown) homeDance.hidden = !shown;
             if (homeDance.lastElementChild.textContent !== says) homeDance.lastElementChild.textContent = says;
-            if (!homeMoves && shown) {
-                homeMoves = createDancePanel({
-                    styles: homeWorld.styles, onPick: move => atHomeFreely() && homeWorld.pressMove(move),
-                });
-                sceneRoot.append(homeMoves.element);
-            }
-            homeMoves?.update({ shown, dancing: homeWorld?.dancing, move: homeWorld?.move });
+            sceneRoot.toggleAttribute('data-dancing', Boolean(homeWorld?.dancing));
         }
         const leaveHome = () => !isPaused && !isInfoModalOpen() && !document.querySelector('dialog[open]') && homeWorld?.leave();
         homeExit.addEventListener('click', () => { leaveHome(); homeExit.blur(); });
         window.addEventListener('keydown', event => {
-            const style = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
-            if ((event.code !== 'KeyH' && event.code !== 'KeyE' && !style) || event.shiftKey && style || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+            if ((event.code !== 'KeyH' && event.code !== 'KeyE') || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-            if (style ? atHomeFreely() && homeWorld.pressMove(style === '0' ? null : style - 1) : event.code === 'KeyE' ? danceAtHome() : leaveHome()) event.preventDefault();
+            if (event.code === 'KeyE' ? danceAtHome() : leaveHome()) event.preventDefault();
         });
         homeWorld = createHomeWorld({
             THREE, loader, cloneModel: SkeletonUtils.clone, scene, world: rotatingWorld, street, groundLevel: GROUND_LEVEL,
@@ -3905,6 +3895,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             canActivate: () => (
                 !introCinematic?.active &&
                 !tutorial.suspended &&
+                !homeWorld?.inside && // Its display is hidden there, and each works only once.
                 !bblCinematic?.active &&
                 !gameOver &&
                 episodeStartedAt !== null &&
@@ -4281,14 +4272,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         }
 
         let prevDancePadPressed = false;
-        let prevStylePadPressed = 0;
         function pollTacticalMapGamepadTrigger() {
             if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
             let mapPressed = false;
             let pausePressed = false;
             let markPressed = false;
             let dancePressed = false;
-            let stylePressed = 0;
             let anyPadActivity = false;
             for (const pad of navigator.getGamepads()) {
                 if (!pad?.connected) continue;
@@ -4297,8 +4286,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 }
                 if (pad.buttons?.[2]?.pressed) markPressed = true;
                 if (pad.buttons?.[0]?.pressed) dancePressed = true;
-                if (pad.buttons?.[4]?.pressed) stylePressed = -1;
-                if (pad.buttons?.[5]?.pressed) stylePressed = 1;
                 if (pad.buttons?.[8]?.pressed) mapPressed = true;
                 if (pad.buttons?.[9]?.pressed) pausePressed = true;
             }
@@ -4311,8 +4298,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             prevMarkPadPressed = markPressed;
             const danceJustPressed = dancePressed && !prevDancePadPressed;
             prevDancePadPressed = dancePressed;
-            const styleJustPressed = stylePressed && !prevStylePadPressed ? stylePressed : 0;
-            prevStylePadPressed = stylePressed;
             if (pauseJustPressed && canOpenPauseMenu() && performance.now() - lastPauseClosedAt > 320) {
                 settingsController.openPause();
                 return;
@@ -4327,7 +4312,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 homeDance.firstElementChild.textContent = gameplayInputMode === 'gamepad' ? 'A' : 'E';
                 if (markJustPressed) leaveHome();
                 if (danceJustPressed) danceAtHome();
-                if (styleJustPressed) pickDanceStyle(((homeWorld.move ?? homeWorld.style) + styleJustPressed + homeWorld.styles.length) % homeWorld.styles.length);
                 return;
             }
             if (markJustPressed && tutorial.suspended && tutorial.snapshot.stage === 2 && tutorial.snapshot.announcementError) { tutorialScenario?.retry(); return; }

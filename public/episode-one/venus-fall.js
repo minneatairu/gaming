@@ -29,6 +29,11 @@ export const FALLS = {
     { at: .62, hip: [-.05, .29, .0], turn: [.84, .24, -.44], spine: [.14, .04], head: [.68, .12], hands: [[.19, .07, .66], [-.35, .07, .52]], feet: [[.42, .14, -.42], [.3, .13, -.62]], sole: [2.6, 2.6], knees: [[.4, -.2, 1], [-.3, -.5, 1]] },
   ],
 };
+// Pushed from behind she is already headlong as she meets the ground, and goes on down as in any fall forward.
+FALLS.pushed = [
+  { at: 0, hip: [0, .78, .02], turn: [.98, 0, -.06], spine: [.04, 0], head: [-.2, 0], hands: [[.28, .36, .95], [-.3, .28, .98]], feet: [[.14, .34, -.62], [-.12, .3, -.44]], sole: [1.5, 1.2], knees: [[.1, -.2, 1], [-.1, -.2, 1]] },
+  ...FALLS.forward.slice(1),
+];
 // However she fell, she gets up the same way: head up, onto a knee, a push, and standing.
 export const GET_UP = [
   { at: .95, hip: [-.02, .345, .02], turn: [.8, .2, -.34], spine: [.1, .02], head: [.2, .06], hands: [[.2, .07, .66], [-.32, .07, .54]], feet: [[.36, .14, -.3], [.12, .15, -.6]], sole: [2.4, 1.8], knees: [[.4, 0, 1], [-.2, -.5, 1]] },
@@ -205,7 +210,9 @@ export function createVenusFall(THREE, root, visual) {
   };
   // Arms wheel and legs kick, wilder at first; then both give way to bracing for the ground.
   function flail() {
-    const wild = Math.exp(-air * 1.6), swing = air * 13;
+    const pushed = kind === 'pushed', wild = Math.exp(-air * (pushed ? 5 : 1.6)), swing = air * 13;
+    // Her chest goes before her head and hips do.
+    if (pushed) { const jolt = Math.exp(-air * 9); pose[3] -= .45 * jolt; pose[6] -= .2 * jolt; pose[8] -= .4 * jolt; }
     [10, 13].forEach((i, n) => {
       const turn = swing + n * 2.4;
       pose[i + 1] += Math.sin(turn) * .34 * wild + .22 * wild;

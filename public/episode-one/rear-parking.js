@@ -16,11 +16,11 @@ export function placeRearParking(houses, obstacles) {
         const [left, near, right, far] = bay;
         if (obstacles.some(([a, b, c, d]) => left < c && right > a && near < d && far > b)) continue;
         const bus = index % 3 === 0;
-        const halfX = bus ? 0.93 : 0.69;
-        const halfZ = bus ? 2.075 : 1.225;
+        // The same footprint as the vehicles on the street.
+        const width = bus ? 2.19 : 1.63, length = bus ? 4.90 : 2.89;
         placements.push({
           type: bus ? 'bus' : 'keke', x, z, a: side < 0 ? Math.PI : 0,
-          bounds: [x - halfX, z - halfZ, x + halfX, z + halfZ],
+          width, length, bounds: [x - width / 2, z - length / 2, x + width / 2, z + length / 2],
           bay, height: bus ? 2.2 : 1.98, index,
         });
       }

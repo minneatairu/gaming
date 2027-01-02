@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CYCLE, PHRASE, STYLES, TEMPO, createSet, danceAt, styleAt } from '../public/episode-one/home-dance.js';
+import { CYCLE, TEMPO, danceAt, styleAt, styleNow } from '../public/episode-one/home-dance.js';
 import { LEGWORK } from '../public/episode-one/home-legwork.js';
 import { HOME, ROAM, STAGE, WALKERS, corner, patrol } from '../public/episode-one/home-world.js';
 
@@ -12,7 +12,7 @@ const smooth = (pose, was, where) => {
 };
 
 test('every style is legwork: feet are lifted, set down again, and never slide where they stand', () => {
-  assert.equal(new Set(STYLES.map(({ key }) => key)).size, 6);
+  assert.equal(new Set(LEGWORK.map(({ key }) => key)).size, 6);
   LEGWORK.forEach(({ key, beats, rows }, style) => {
     assert.equal(rows.length, beats * 12);
     assert.ok(rows.every(row => row.length === 22));
@@ -34,33 +34,15 @@ test('every style is legwork: feet are lifted, set down again, and never slide w
 });
 
 test('left alone they dance each style in turn, without a jolt', () => {
-  const seen = new Set(), set = createSet();
+  const seen = new Set();
   let was = null;
   for (let beat = 0; beat < CYCLE * 2; beat += STEP) {
-    seen.add(set.at(beat).style);
-    const pose = danceAt(beat, { set });
+    seen.add(styleNow(beat));
+    const pose = danceAt(beat);
     if (was) smooth(pose, was, `at ${beat}`);
     was = pose;
   }
-  assert.equal(seen.size, STYLES.length);
-});
-
-test('a style that is picked is kept, however fast they are picked, until she lets them go', () => {
-  const set = createSet();
-  const picks = new Map([[100, 2], [110, 4], [118, 0], [300, 0], [420, 5], [7.9 / STEP | 0, 3], [900, null]]);
-  let was = null;
-  for (let n = 0; n < 1500; n++) {
-    const beat = n * STEP;
-    if (picks.has(n)) set.pick(picks.get(n), beat);
-    const pose = danceAt(beat, { set });
-    if (was) smooth(pose, was, `at ${beat}`);
-    was = pose;
-    if (n === 250 || n === 340) assert.equal(set.at(beat).style, 0);
-    if (n === 880) assert.equal(set.at(beat).style, 5);
-  }
-  assert.equal(set.at(1500 * STEP).style, Math.floor(1500 * STEP / PHRASE) % STYLES.length);
-  set.pick(99, 50);
-  assert.equal(set.picked, null);
+  assert.equal(seen.size, LEGWORK.length);
 });
 
 test('asked to keep still, they only shuffle a little', () => {

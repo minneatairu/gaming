@@ -1,7 +1,7 @@
 // Slingback pumps for Venus: a pointed shell and a strap behind her ankle in green leopard print, black piping and sole,
 // and a heel in whichever metal she is wearing. Fitted to her own feet like her other shoes; see venus-heels.js.
-import { seamlessPrint } from './seamless-print.js?v=sling-v2';
-import { SOLE, along, build, circle, stretch } from './venus-heels.js?v=sling-v2';
+import { seamlessPrint } from './seamless-print.js?v=venus-v1';
+import { SOLE, along, build, circle, stretch } from './venus-heels.js?v=venus-v1';
 
 // The sole runs on past her toes to a narrow squared point. Rows are as in SOLE.
 const POINTED = [

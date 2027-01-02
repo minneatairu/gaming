@@ -8,8 +8,7 @@ const ease = t => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
 const mix = (a, b, t) => a + (b - a) * t;
 
 export const TEMPO = 83; // Beats a minute. One beat is a step of each foot.
-export const PHRASE = 8, CYCLE = LEGWORK.length * PHRASE; // Left to themselves they dance each style for a phrase.
-export const STYLES = LEGWORK.map(({ key, name }) => ({ key, name }));
+export const PHRASE = 8, CYCLE = LEGWORK.length * PHRASE; // They dance each style for a phrase.
 const GRID = 12, CHANGE = 0.75; // Rows to a beat, and how many beats it takes to go from one style into the next.
 
 // Through every row with a smooth speed, never past one: a foot that stays where it is stays exactly there.
@@ -49,43 +48,17 @@ function between(a, b, t) {
   };
 }
 
-/** Which style is danced at `beat`: whichever was picked, or else each in its turn. */
-export function createSet() {
-  let picked = null, was = null, since = -Infinity, waiting; // `waiting` is a pick made in the middle of a change.
-  const own = beat => Math.floor(beat / PHRASE) % LEGWORK.length;
-  const styleNow = beat => picked ?? own(beat);
-  return {
-    get picked() { return picked; },
-    reset() { picked = was = null; since = -Infinity; waiting = undefined; },
-    /** `style` is a number, or null to go back to dancing each in its turn. */
-    pick(style, beat) {
-      const old = styleNow(beat), next = Number.isInteger(style) && LEGWORK[style] ? style : null;
-      waiting = undefined;
-      if (next === picked) return;
-      if (beat >= since && this.at(beat).t < 1) { waiting = next; return; }
-      picked = next;
-      if (styleNow(beat) !== old) { was = old; since = beat; }
-    },
-    at(beat) {
-      const style = styleNow(beat);
-      if (beat >= since && beat - since < CHANGE) return { style, was, t: (beat - since) / CHANGE };
-      const t = beat % PHRASE / CHANGE;
-      if (picked === null && t < 1 && beat >= PHRASE) return { style, was: own(beat - PHRASE), t };
-      if (waiting !== undefined) { this.pick(waiting, beat); return this.at(beat); }
-      return { style, was: null, t: 1 };
-    },
-  };
-}
-const ALONE = createSet();
+/** Which style is danced at `beat`: each in its turn, for a phrase. */
+export const styleNow = beat => Math.floor(beat / PHRASE) % LEGWORK.length;
 
-/** How a dancer stands at `beat` of a `set`. `calm` keeps her to a small, easy shuffle. */
-export function danceAt(beat, { calm = false, set = ALONE } = {}) {
+/** How a dancer stands at `beat`. `calm` keeps her to a small, easy shuffle. */
+export function danceAt(beat, { calm = false } = {}) {
   if (calm) {
     const { feet, ...body } = styleAt(1, beat / 2), part = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value * 0.5]));
     return { feet: feet.map(part), hips: part(body.hips), chest: part(body.chest), head: part(body.head) };
   }
-  const { style, was, t } = set.at(beat), now = styleAt(style, beat);
-  return was === null || was === style ? now : between(styleAt(was, beat), now, t);
+  const now = styleAt(styleNow(beat), beat), t = beat % PHRASE / CHANGE;
+  return t >= 1 || beat < PHRASE ? now : between(styleAt(styleNow(beat - PHRASE), beat), now, t);
 }
 
 /** Lays a pose on a leopard, whose bones must be at rest when this is made. `unit` is a metre in the scene. */

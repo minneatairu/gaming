@@ -7288,7 +7288,9 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
     transform: translateX(-50%);
     touch-action: manipulation;
 }
-#home-dance { top: auto; bottom: max(26px, env(safe-area-inset-bottom)); }
+/* In the corner, clear of her feet and below the touch buttons. */
+#home-dance { top: auto; right: max(26px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); left: auto; transform: none; }
+.episode-one[data-dancing] :is(#home-exit, #home-dance) { filter: drop-shadow(0 0 2px rgb(0 0 0 / 90%)) drop-shadow(0 0 7px rgb(0 0 0 / 75%)); }
 .episode-one[data-at-home] :is(#home-exit, #home-dance:not([hidden])) { display: inline-flex; }
 .episode-one[data-crossing] :is(#home-exit, #home-dance) { visibility: hidden; }
 :is(#home-exit, #home-dance) kbd {
@@ -7305,64 +7307,26 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
 :is(#home-exit, #home-dance):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 @media (hover: none) and (pointer: coarse) { :is(#home-exit, #home-dance) kbd { display: none; } }
 
-/* The dance menu: only the names, in one narrow column. The move she is doing is lit and the others dim. */
-#home-moves {
-    position: absolute;
-    top: max(22px, env(safe-area-inset-top));
-    left: max(26px, env(safe-area-inset-left));
-    z-index: 10;
-    display: none;
-    flex-direction: column;
-    align-items: flex-start;
-}
-.episode-one[data-at-home] #home-moves:not([hidden]) { display: flex; }
-.episode-one[data-crossing] #home-moves { visibility: hidden; }
-#home-moves button {
-    display: flex;
-    align-items: center;
-    min-height: 32px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: #d3d7de;
-    font: 500 0.88rem/1 var(--app-font);
-    letter-spacing: 0.02em;
-    text-shadow: 0 0 3px rgb(0 0 0 / 80%), 0 0 10px rgb(0 0 0 / 65%);
-    white-space: nowrap;
-    cursor: pointer;
-    touch-action: manipulation;
-    transition: color 0.2s, opacity 0.3s;
-}
-#home-moves button:is(:hover, [aria-pressed='true']) { color: #fff; }
-#home-moves button[aria-pressed='true'] { font-weight: 700; }
-#home-moves:has([aria-pressed='true']) button:not([aria-pressed='true'], :hover, :focus-visible) { opacity: 0.64; }
-#home-moves button:focus-visible { outline: 1.5px solid #fff; outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { #home-moves button { transition: none; } }
-[data-reduced-motion] #home-moves button { transition: none; }
-@media (max-width: 640px) {
-    #home-moves { top: calc(max(22px, env(safe-area-inset-top)) + 50px); left: max(18px, env(safe-area-inset-left)); }
-    /* The mist is brighter behind it here. */
-    #home-moves button { color: #fff; text-shadow: 0 0 2px rgb(0 0 0 / 90%), 0 0 4px rgb(0 0 0 / 85%), 0 0 9px rgb(0 0 0 / 80%), 0 0 16px rgb(0 0 0 / 60%); }
-    #home-moves:has([aria-pressed='true']) button:not([aria-pressed='true'], :hover, :focus-visible) { opacity: 0.78; }
-}
-@media (hover: none) and (pointer: coarse) { #home-moves button { min-height: 44px; min-width: 96px; } }
-@media (max-height: 460px) { #home-moves button { min-height: 36px; } }
-
-/* Calabar's own heavy vignette, lighter on small screens as it was there. */
+/* Calabar's own heavy vignette, lighter on small screens as it was there. `--edge` is how much of it there is: less while
+   she dances, so her feet are not lost in it. */
+@property --edge { syntax: '<number>'; inherits: false; initial-value: 1; }
+.episode-one[data-at-home][data-dancing] #vignette { --edge: 0.45; }
+[data-reduced-motion] #vignette { transition: none !important; }
 .episode-one[data-at-home] #vignette {
+    transition: --edge 0.9s ease;
     background:
-        radial-gradient(circle at center, rgba(0, 0, 0, 0) 18%, rgba(0, 0, 0, 0.45) 68%, rgba(0, 0, 0, 0.96) 100%),
-        linear-gradient(to bottom, rgba(191, 171, 141, 0) 38%, rgba(191, 171, 141, 0.24) 62%, rgba(31, 31, 31, 0.42) 100%),
-        linear-gradient(to bottom, rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0.72));
-    box-shadow: inset 0 0 180px rgba(0, 0, 0, 0.96), inset 0 0 420px rgba(0, 0, 0, 0.72), inset 0 40px 120px rgba(0, 0, 0, 0.9), inset 0 -52px 150px rgba(0, 0, 0, 0.92);
+        radial-gradient(circle at center, rgba(0, 0, 0, 0) 18%, rgb(0 0 0 / calc(0.45 * var(--edge))) 68%, rgb(0 0 0 / calc(0.96 * var(--edge))) 100%),
+        linear-gradient(to bottom, rgba(191, 171, 141, 0) 38%, rgb(191 171 141 / calc(0.24 * var(--edge))) 62%, rgb(31 31 31 / calc(0.42 * var(--edge))) 100%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0) 28%, rgb(0 0 0 / calc(0.72 * var(--edge))));
+    box-shadow: inset 0 0 180px rgb(0 0 0 / calc(0.96 * var(--edge))), inset 0 0 420px rgb(0 0 0 / calc(0.72 * var(--edge))), inset 0 40px 120px rgb(0 0 0 / calc(0.9 * var(--edge))), inset 0 -52px 150px rgb(0 0 0 / calc(0.92 * var(--edge)));
 }
 @media (max-width: 640px) {
     .episode-one[data-at-home] #vignette {
         background:
-            radial-gradient(circle at center, rgba(0, 0, 0, 0) 36%, rgba(0, 0, 0, 0.32) 76%, rgba(0, 0, 0, 0.8) 100%),
-            linear-gradient(to bottom, rgba(191, 171, 141, 0) 48%, rgba(191, 171, 141, 0.16) 72%, rgba(31, 31, 31, 0.3) 100%),
-            linear-gradient(to bottom, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0.46));
-        box-shadow: inset 0 0 84px rgba(0, 0, 0, 0.82), inset 0 0 180px rgba(0, 0, 0, 0.46), inset 0 28px 76px rgba(0, 0, 0, 0.62), inset 0 -34px 92px rgba(0, 0, 0, 0.68);
+            radial-gradient(circle at center, rgba(0, 0, 0, 0) 36%, rgb(0 0 0 / calc(0.32 * var(--edge))) 76%, rgb(0 0 0 / calc(0.8 * var(--edge))) 100%),
+            linear-gradient(to bottom, rgba(191, 171, 141, 0) 48%, rgb(191 171 141 / calc(0.16 * var(--edge))) 72%, rgb(31 31 31 / calc(0.3 * var(--edge))) 100%),
+            linear-gradient(to bottom, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0) 34%, rgb(0 0 0 / calc(0.46 * var(--edge))));
+        box-shadow: inset 0 0 84px rgb(0 0 0 / calc(0.82 * var(--edge))), inset 0 0 180px rgb(0 0 0 / calc(0.46 * var(--edge))), inset 0 28px 76px rgb(0 0 0 / calc(0.62 * var(--edge))), inset 0 -34px 92px rgb(0 0 0 / calc(0.68 * var(--edge)));
     }
 }
 

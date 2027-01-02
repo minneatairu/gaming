@@ -38,6 +38,7 @@ export function createStreetPlayer({
   solidBoxes = [],
   worldBounds = null,
   actorRadius = null,
+  bodyWidth = 0,
   stallRoofs = [],
   climbablePoles = [],
   platforms = [],
@@ -61,6 +62,9 @@ export function createStreetPlayer({
   const bodyRadius = Number.isFinite(actorRadius) && actorRadius > 0
     ? actorRadius
     : Math.max(0.19, 0.47 * cameraScale);
+  // Her hips and arms reach this far from her centre. Climbing and sitting use their own smaller checks.
+  const walkRadius = Math.max(bodyRadius, bodyWidth);
+  const vehicleMargin = bodyWidth ? Math.max(.08, bodyWidth - pedRadius()) : .08;
   const bounds = worldBounds ?? { west: -26, east: 26, south: -30, north: 151 };
   const normalizedSolids = [];
   const solidRows = new Map();
@@ -114,10 +118,10 @@ export function createStreetPlayer({
     shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
   };
   const vehicleMotion = new WeakMap();
-  let launched = false, launchLeap = null;
   let climb = null, poleClimb = null, poleJumpCarry = null, vault = null, roofJump = null;
   let gapJump = null, landingCarry = null, recentRoofSpeed = 0, nextLeapLead = 0;
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
+  let wallSlide = null;
   let pace = { x: 0, z: 0, braking: false, reversing: false };
   const rest = () => { pace = { x: 0, z: 0, braking: false, reversing: false }; };
   const MAX_STEP_UP = 0.44;
@@ -278,20 +282,14 @@ export function createStreetPlayer({
     climbPress = 0;
     slip = fallen = stumble = null;
     fallRest = 0;
-    launchLeap = null; launched = false;
     climb = null; poleClimb = null; poleJumpCarry = null; vault = null; roofJump = null; gapJump = null; landingCarry = null; recentRoofSpeed = 0; upgrade = null; flip = null;
     orbitYaw = yaw;
     resetCameraBoom();
   }
-  /** Sends her up and forward the way she faces, as if she had jumped. */
-  function launch(rise, speed, time) {
+  /** Pushes her off her feet the way she faces. She goes down however low the drop, if there is room. */
+  function push(rise, speed) {
     player.vy = rise;
-    jumpsLeft = 1;
-    poleJumpCarry = { vx: Math.sin(player.a) * speed, vz: Math.cos(player.a) * speed, timer: time };
-    launched = true;
-    // It is drawn as the long split leap she makes between roofs.
-    nextLeapLead = 1 - nextLeapLead;
-    launchLeap = { style: 'running', landingMode: 'one-foot', elapsed: 0, duration: time, leadFoot: nextLeapLead, distance: speed * time, deltaY: 0, target: null };
+    slip = { from: footHeight(), vx: Math.sin(player.a) * speed, vz: Math.cos(player.a) * speed, time: 0, kind: 'pushed', side: 'right', heading: player.a };
   }
   function localRide(v) {
     const c = Math.cos(v.a),
@@ -798,7 +796,7 @@ export function createStreetPlayer({
   function clearVehicleSides(v, foot) {
     let p = player,
       [u, w] = roofLocal(v, p.x, p.z),
-      r = pedRadius() + 0.12,
+      r = pedRadius() + vehicleMargin + 0.04,
       c = Math.cos(v.a),
       s = Math.sin(v.a),
       hw = v.width / 2 + r,
@@ -843,8 +841,8 @@ export function createStreetPlayer({
     // A jump, landing or relocation can leave an actor partly inside a collider.
     // Let movement reduce that overlap while keeping entry into solid objects blocked.
     if (use3dSolids) {
-      const solidDepth = solidOverlapDepth(x, z, foot, allowStepUp);
-      if (solidDepth > 0 && solidDepth >= solidOverlapDepth(player.x, player.z, foot, allowStepUp)) return true;
+      const solidDepth = solidOverlapDepth(x, z, foot, allowStepUp, walkRadius);
+      if (solidDepth > 0 && solidDepth >= solidOverlapDepth(player.x, player.z, foot, allowStepUp, walkRadius)) return true;
     } else {
       if (worldBounds) {
         const out = Math.max(
@@ -883,7 +881,7 @@ export function createStreetPlayer({
         continue;
       }
       const gap = pedClearance(v, v.x, v.z, v.a, x, z);
-      if (gap < 0.08 && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
+      if (gap < vehicleMargin && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
     }
     const depth = roofOverlap(x, z, foot);
     return depth > 0 && depth >= roofOverlap(player.x, player.z, foot);
@@ -1281,10 +1279,14 @@ export function createStreetPlayer({
         if (next === null || next < top + humpVehicleHeight(v) - .16) break;
         u += nu * .02; w += nw * .02; h = next - humpVehicleHeight(v);
       }
-      return { kind: 'edge', vehicle: v, u, w, h, nu, nw, inside: .44, landH: top, material: v.type === 'keke' ? 'keke' : 'bus' };
+      // Below the roof the body can stick out further, such as a bus's nose.
+      let wall = 0;
+      while (wall < 1 && Number.isFinite(drawnHeight(v, u + nu * (wall + .02), w + nw * (wall + .02)) ?? NaN)) wall += .02;
+      return { kind: 'edge', vehicle: v, u, w, h, nu, nw, wall, inside: .44, landH: top, material: v.type === 'keke' ? 'keke' : 'bus' };
     });
   }
   function rimClear(rim, foot) {
+    if (rim.wall > .4) return false; // Too far out to hang from without going through it.
     const r = rimWorld(rim), v = rim.vehicle;
     const out = { x: r.x + r.nx * .3, z: r.z + r.nz * .3 }, stand = { x: r.x - r.nx * r.inside, z: r.z - r.nz * r.inside };
     const other = (point, y) => traffic.some(o => o !== v && !o.remove && surfaceHeight(o, point.x, point.z) > y - .04 &&
@@ -1375,7 +1377,7 @@ export function createStreetPlayer({
     return target;
   }
   // How far out from the rim she is, and how far below it her feet are, through the pull-up.
-  const PULL = [[0, .27, HANG], [.32, .25, 1.45], [.5, .20, 1.16], [.72, .0, .74], [.88, -.24, .24], [1, -.44, 0]];
+  const PULL = [[0, .32, HANG], [.32, .40, 1.45], [.5, .38, 1.16], [.62, .28, .95], [.74, .04, .70], [.88, -.24, .24], [1, -.44, 0]];
   function pullAt(s) {
     let i = 0;
     while (i < PULL.length - 2 && s > PULL[i + 1][0]) i++;
@@ -1393,9 +1395,14 @@ export function createStreetPlayer({
     for (let i = 0; i < 12; i++) { const mid = (low + high) / 2; if (pullAt(mid).under > rise) low = mid; else high = mid; }
     return low;
   }
+  // How far she must still stay out to clear a body that is wider below the rim.
+  function bulgeAt(rim, s) {
+    const t = C((s - .56) / .22, 0, 1);
+    return (rim.wall ?? 0) * (1 - t * t * (3 - 2 * t));
+  }
   function rimPosition(rim, s) {
     const r = rimWorld(rim), at = pullAt(s);
-    const out = at.out >= 0 ? at.out : at.out * r.inside / .44;
+    const out = at.out >= 0 ? at.out + bulgeAt(rim, s) : at.out * r.inside / .44;
     const over = C((s - .72) / .28, 0, 1);
     return { r, x: r.x + r.nx * out, z: r.z + r.nz * out, y: r.y - at.under + (r.landY - r.y) * over * over * (3 - 2 * over) };
   }
@@ -1497,7 +1504,13 @@ export function createStreetPlayer({
         poleJumpCarry = { vx: dx / len * speed, vz: dz / len * speed, timer: .36 };
         return climbResult({ jumped: true, takeoffSurface: 'step', takeoffSpeed: 5.6 });
       }
-      if (c.dropping) { if (c.hung > .12) { releaseClimb(-.2); return null; } }
+      if (c.dropping) {
+        if (c.hung > .12) {
+          releaseClimb(-.2);
+          poleJumpCarry = { vx: now.r.nx * 2.4, vz: now.r.nz * 2.4, timer: .2 }; // Push off, so her arms come down clear of the wall.
+          return null;
+        }
+      }
       else if (c.auto ? c.hung > .1 : mantleRequested || (held.has('forward') && c.hung > .28)) { c.phase = 'pull'; c.time = 0; }
     } else {
       const down = c.phase === 'lower';
@@ -1537,6 +1550,7 @@ export function createStreetPlayer({
     c.progress = c.descending ? 1 - c.s : c.s;
     c.handTarget = { x: r.x, y: r.y, z: r.z };
     c.normal = { x: r.nx, z: r.nz };
+    c.bulge = bulgeAt(c.rim, c.s);
     return climbResult({ climbStep, surface: c.rim.material || 'step', climbDescending: c.descending });
   }
   function elevatedSurfaceInReach(dx, dz, speed, foot, gravity) {
@@ -1876,7 +1890,7 @@ export function createStreetPlayer({
     let prevFoot = footHeight(),
       grounded = !!p.ride || !!p.stallRoof || !!p.platform || (p.vy <= 0 && (p.y <= 0.001 || (houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.06))),
       jumped = false;
-    if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; poleJumpCarry = null; slip = null; }
+    if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; poleJumpCarry = null; }
     const supported = grounded;
     if (!grounded && keyboardTap && jumpRequested && upgrade) {
       const rise = Math.max(0, prevFoot - upgrade.origin);
@@ -2088,17 +2102,32 @@ export function createStreetPlayer({
       }
       if (stumble && (stumble.time += dt) >= STUMBLE_TIME) stumble = null;
     }
+    let slid = false;
     if (airX || airZ) {
       let nx = p.x + airX * dt,
         nz = p.z + airZ * dt,
         collisionFoot = Math.max(prevFoot, nextFoot);
       if (!blocked(nx, p.z, collisionFoot, quadruped, grounded)) p.x = nx;
-      else if (!quadruped) onVehicleCollision(nx, p.z, collisionFoot, Math.hypot(airX, airZ));
+      else if (!quadruped) slid = true, onVehicleCollision(nx, p.z, collisionFoot, Math.hypot(airX, airZ));
       if (!blocked(p.x, nz, collisionFoot, quadruped, grounded)) p.z = nz;
-      else if (!quadruped) onVehicleCollision(p.x, nz, collisionFoot, Math.hypot(airX, airZ));
+      else if (!quadruped) slid = true, onVehicleCollision(p.x, nz, collisionFoot, Math.hypot(airX, airZ));
     }
     constrainStep?.(p, ox, oz, oldAngle, Math.min(prevFoot, nextFoot),
       (x, z, foot) => blocked(x, z, foot, quadruped, grounded));
+    // Sliding along something, she turns to walk beside it instead of striding into it.
+    if (perspective !== 'third' || !(dx || dz) || !grounded || jumped || quadruped) wallSlide = null;
+    else {
+      if (slid) wallSlide = { x: dx, z: dz, ...wallSlide, hold: .2 };
+      else if (wallSlide && (wallSlide.hold -= dt) <= 0) wallSlide = null;
+      if (wallSlide) {
+        const blend = 1 - Math.exp(-14 * dt);
+        wallSlide.x += ((p.x - ox) / (v * dt) - wallSlide.x) * blend;
+        wallSlide.z += ((p.z - oz) / (v * dt) - wallSlide.z) * blend;
+        if (Math.hypot(wallSlide.x, wallSlide.z) > .25) {
+          p.a = angle(oldAngle + C(angle(Math.atan2(wallSlide.x, wallSlide.z) - oldAngle), -12 * dt, 12 * dt));
+        }
+      }
+    }
     // Exclude vehicle transport and collision corrections from walking distance.
     const distance = Math.hypot(p.x - ox, p.z - oz);
     p.vx = (p.x - ox) / dt;
@@ -2294,17 +2323,15 @@ export function createStreetPlayer({
     let fall = null;
     if (slip && !isAirborne()) {
       const drop = slip.from - footHeight();
-      const down = !gentleFalls && drop >= FALL_DROP && roomToFall();
+      const hard = slip.kind === 'pushed' || drop >= FALL_DROP, down = !gentleFalls && hard && roomToFall();
       fall = { full: down, kind: slip.kind, side: slip.side, drop };
       if (down) fallRest = FALL_REST;
       if (down) fallen = { time: 0, vx: slip.vx, vz: slip.vz, kind: slip.kind, side: slip.side };
-      else if (!p.ride && drop >= FALL_DROP) stumble = { time: 0, vx: slip.vx, vz: slip.vz };
+      else if (!p.ride && hard) stumble = { time: 0, vx: slip.vx, vz: slip.vz };
       slip = null;
     }
     const surface = p.ride ? vehicleMotion.get(p.ride) : null;
     const surfaceRelativeSpeed = surface ? Math.hypot(p.vx - surface.vx, p.vz - surface.vz) : 0;
-    if (launched) { launched = false; jumped = true; takeoffSurface = 'ground'; takeoffSpeed = 5; }
-    if (launchLeap) { launchLeap.elapsed += dt; if (!isAirborne()) launchLeap = null; }
     const didLand = !grounded && (!!p.ride || !!p.stallRoof || !!p.platform || p.y === 0);
     return {
       distance,
@@ -2649,7 +2676,7 @@ export function createStreetPlayer({
   return {
     player,
     reset,
-    launch,
+    push,
     setActorHeight,
     clearMomentum() { glideX = glideZ = 0; rest(); },
     // How she is carrying her speed on foot.
@@ -2903,7 +2930,7 @@ export function createStreetPlayer({
       return flip && !player.ride && !player.stallRoof && !player.platform && player.y > 0 ? C(flip.elapsed / flip.duration, 0, 1) : 0;
     },
     get gapLeap() {
-      const leap = gapJump ?? launchLeap;
+      const leap = gapJump;
       if (!leap || player.ride || player.stallRoof || player.platform || player.y <= 0) return null;
       return {
         style: leap.style,
