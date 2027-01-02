@@ -171,7 +171,7 @@ test('in-game toolbar keeps all four buttons in order and routes Help to How to 
   );
 });
 
-test('pause menu orders Resume, Restart Chapter, About, Return to Title and keeps game paused when opening About', () => {
+test('pause menu orders Resume, Restart Game, About, Return to Title and keeps game paused when opening About', () => {
   const settingsMarkup = fs.readFileSync('components/venus-scene/GameSettings.tsx', 'utf8');
   const pauseBlock = settingsMarkup.split('<div id="pause-actions">')[1].split('</div>')[0];
   const pauseIds = [...pauseBlock.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
@@ -286,7 +286,7 @@ test('pause menu orders Resume, Restart Chapter, About, Return to Title and keep
   assert.equal(dialog.open, false);
   assert.equal(pauseLog.at(-1), false);
 
-  // Restart Chapter & Return to Title callbacks fire
+  // Restart Game & Return to Title callbacks fire
   pauseBtn.onclick();
   buttons['#restart-chapter'].onclick();
   assert.equal(restarted, true);

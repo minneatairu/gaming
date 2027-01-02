@@ -78,7 +78,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
         <h2 id="simple-pause-title">PAUSED</h2>
         <div className="simple-pause-actions">
           <GameMenuOption id="resume-game" className="pause-menu-option" selected>Resume</GameMenuOption>
-          <GameMenuOption id="restart-chapter" className="pause-menu-option">Restart Chapter</GameMenuOption>
+          <GameMenuOption id="restart-chapter" className="pause-menu-option">Restart Game</GameMenuOption>
           <GameMenuOption id="return-to-title" className="pause-menu-option">Back to Title</GameMenuOption>
           <GameMenuOption id="pause-about" className="pause-menu-option">About</GameMenuOption>
         </div>

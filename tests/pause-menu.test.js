@@ -282,7 +282,7 @@ test('pause menu selects Resume by default, fades open/closed, hides and restore
   h.stepRaf(16);
   assert.equal(h.dialog.getAttribute('data-open-state'), 'open');
 
-  // ArrowDown moves to Restart Chapter with selection sound
+  // ArrowDown moves to Restart Game with selection sound
   const soundsBeforeNav = h.soundEvents.length;
   h.dialog.dispatch('keydown', { key: 'ArrowDown' });
   assert.equal(h.buttons['#restart-chapter'].getAttribute('data-selected'), 'true');
@@ -331,7 +331,7 @@ test('pause menu supports controller D-pad/stick navigation, A confirmation, and
   assert.equal(h.dialog.open, true);
   assert.equal(h.buttons['#resume-game'].getAttribute('data-selected'), 'true');
 
-  // Release Start and press D-Pad Down -> moves to Restart Chapter
+  // Release Start and press D-Pad Down -> moves to Restart Game
   pad.buttons[9].pressed = false;
   pad.buttons[13].pressed = true;
   h.stepRaf(20);
