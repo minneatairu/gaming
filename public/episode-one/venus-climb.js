@@ -1,6 +1,6 @@
 // Venus's climbing poses. Her hands and feet are placed on the rim or pole itself, so they stay
 // put while her body moves past them. Distances are street metres; `scale` turns them into world units.
-import { poseFingers } from './venus-hands.js?v=hands-v1';
+import { poseFingers } from './venus-hands.js?v=legs-v1';
 
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const smooth = (n, a = 0, b = 1) => { const t = clamp((n - a) / (b - a)); return t * t * (3 - 2 * t); };
