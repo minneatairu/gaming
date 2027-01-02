@@ -48,3 +48,16 @@ test('she only ever settles into her crouch on a roof, never lying back', () => 
   }
   assert.equal('reclining' in idle, false);
 });
+
+test('uneven frames on a smooth road are not felt as jolts, but hard braking is', () => {
+  let n = 7;
+  const random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const balance = createRoofBalance(() => .5), vehicle = { x: 0, z: 0, a: 0 };
+  let speed = 4, felt = 0;
+  const go = (seconds, brake = 0) => { for (let i = 0; i < seconds * 60; i++) { speed = Math.max(0, speed - brake / 60); vehicle.z += speed / 60 * (.9 + random() * .2); const { forward, lateral } = balance.update(1 / 60, vehicle, true); felt = Math.max(felt, Math.hypot(forward, lateral)); } };
+  go(1); felt = 0;
+  go(60);
+  assert.ok(felt < .025, `${felt}`);
+  go(.7, 5.7);
+  assert.ok(felt > .05, `${felt}`);
+});

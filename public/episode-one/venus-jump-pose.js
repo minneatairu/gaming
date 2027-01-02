@@ -1,5 +1,5 @@
 import { roofKnockLift } from './roof-knock.js';
-import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
+import { createRoofBalance } from './venus-roof-balance.js?v=lounge-v2';
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
 import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact, rimAhead } from './surface-contact.js?v=falls-v1';
@@ -47,7 +47,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random,
   const rimHold = [0, 0]; // How far each hand has gone from resting on a roof to holding its edge.
   let lapHeight = null;
   const wantsRest = [0, 0];
-  let clinging = 0, braceHold = 0, caught = null; // Holding on while the vehicle brakes, pulls away or turns.
+  let clinging = 0, braceHold = 0, thrownHold = 0, caught = null; // Holding on while the vehicle brakes, pulls away or turns.
   let feetDown = false; // Something below the seat is close enough to stand her feet on.
   const SIT_DOWN_DURATION = .96;
   const STAND_UP_DURATION = .88;
@@ -445,6 +445,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random,
     // Whether her legs are still and both hands on the edge, and whether she is holding on against a jolt.
     get legsResting() { return seatedLegMode === 'none' && stretch < .01; },
     get bracing() { return braceHold > 0; },
+    // Thrown hard enough to grab hold whatever she is doing, and not just a stop or a turn like any other.
+    get thrown() { return thrownHold > 0; },
     // Something else has her legs, so she won't start to cross or swing them.
     set lounging(value) { lounging = value; },
     get swingingLegs() { return seatedLegMode === 'swing' && swingWeight > .01; },
@@ -518,6 +520,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random,
       const jolt = balance && seatBlend > .96 ? Math.hypot(balance.forward, balance.lateral) : 0;
       if (jolt > .025) braceHold = 1.2;
       else braceHold = Math.max(0, braceHold - delta);
+      thrownHold = jolt > .11 ? 1.2 : Math.max(0, thrownHold - delta);
       clinging += ((braceHold > 0 ? 1 : 0) - clinging) * (1 - Math.exp(-(braceHold > 0 ? 9 : 2.5) * delta));
       if (!roofEdgeSeated) {
         stretchWait = null;

@@ -2781,7 +2781,8 @@ export function createStreetPlayer({
       if (!vehicle || drawnHeight(vehicle, 0, 0) === null) return null;
       return (x, z) => drawnHeight(vehicle, ...roofLocal(vehicle, x, z));
     },
-    findSittingEdge(maxDistance = Infinity) {
+    // `seated` is for the edge she already sits on: something passing close by her legs doesn't take it from her.
+    findSittingEdge(maxDistance = Infinity, seated = false) {
       if (player.stallRoof) {
         const sr = player.stallRoof;
         const width = sr.maxX - sr.minX;
@@ -2917,9 +2918,9 @@ export function createStreetPlayer({
           let distance = Math.hypot(targetU - u, along - w);
           if (distance > maxDistance || (best && distance >= best.distance)) continue;
           const legs = climbPoint(vehicle, side * Math.max(half + height * .48, vehicle.width / 2 + .08), along);
-          if (!roofClear(legs) || roofCargoHeight(vehicle, targetU, along) > .02 ||
+          if (roofCargoHeight(vehicle, targetU, along) > .02 || !seated && (!roofClear(legs) ||
               traffic.some(other => other !== vehicle && !other.remove &&
-                pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0)) continue;
+                pedClearance(other, other.x, other.z, other.a, legs.x, legs.z) < 0))) continue;
           let nextU = targetU, nextW = along;
           if (!clearSegment(u, w, targetU, along)) {
             // Check both ways around cargo: along the roof first, or across first.
@@ -2998,7 +2999,7 @@ export function createStreetPlayer({
       return travel;
     },
     get sittingEdge() {
-      return this.findSittingEdge(.12);
+      return this.findSittingEdge(.12, true);
     },
     get flipDirection() { return flip?.direction; },
     get flipProgress() {

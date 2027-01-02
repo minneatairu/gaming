@@ -1,18 +1,18 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createVenusLounge } from './venus-lounge.js?v=falls-v1';
+import { createVenusLounge } from './venus-lounge.js?v=lounge-v2';
 import { createVenusReact } from './venus-react.js?v=react-v2';
 import { createVenusFuss } from './venus-fuss.js?v=falls-v1';
 import { createBangles } from './bangles.js?v=falls-v1';
 import { addCapri } from './venus-capri.js?v=falls-v1';
 import { VENUS_URL, wakeVenus } from './venus-model.js?v=react-v2';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
-import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
+import { createRoofIdleDelay } from './venus-roof-balance.js?v=lounge-v2';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
 import { createArmDrift } from './venus-arm-drift.js?v=falls-v1';
 import { createVenusClimb } from './venus-climb.js?v=falls-v1';
 import { createVenusFall } from './venus-fall.js?v=falls-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=falls-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=lounge-v2';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -1316,12 +1316,12 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (!roofKnock.active) character.jumpPose?.holdHands?.();
     } else rideResponse?.reset();
     // On an edge, she makes herself comfortable.
-    const perch = sittingEdge?.handSupports && !sittingEdge.feet && !sittingEdge.chair && character.jumpPose?.seated && !reducedMotion() ? sittingEdge : null;
+    const perch = sittingEdge?.handSupports && sittingEdge.surfaceAt && !sittingEdge.feet && !sittingEdge.chair && character.jumpPose?.seated && !reducedMotion() ? sittingEdge : null;
     if (character.lounge) {
       character.lounge.update(step, {
         seat: perch && { target: roofPointToWorld(perch), surface: worldSurface(perch.surfaceAt) },
-        settled: Boolean(character.jumpPose.seatedGazeReady) && !roofKnock.active && !knock && !character.jumpPose.bracing && levitationBlend < .01,
-        free: character.jumpPose.legsResting && !character.fuss?.doing, urgent: character.jumpPose.bracing,
+        settled: Boolean(character.jumpPose.seatedGazeReady) && !roofKnock.active && !knock && !character.jumpPose.thrown && levitationBlend < .01,
+        free: character.jumpPose.legsResting && !character.fuss?.doing, urgent: character.jumpPose.thrown,
       });
       character.jumpPose.lounging = character.lounge.claims;
     }

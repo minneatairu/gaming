@@ -1158,3 +1158,18 @@ test('a blocking vehicle never turns the view while the player is turning it, an
   motion.drag(-10, 0);
   assert.ok(Math.abs(motion.camera(0.025).yaw - view.yaw - 0.09) < 0.01, 'no jump back when the drag begins');
 });
+
+test('a vehicle passing by her legs does not take her seat from her', () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2.19, length: 4, roofHeight: 2.2 };
+  const m = fixture([bus]);
+  m.setActorHeight(.69);
+  m.player.ride = bus;
+  for (let i = 0; i < 40 && !m.sittingEdge; i++) m.walkToSittingEdge(m.findSittingEdge(), .1);
+  assert.ok(m.sittingEdge);
+  const blocked = fixture([bus, { type: 'taxi', x: 2, z: 0, a: 0, width: 1.6, length: 9, roofHeight: 1.2 }, { type: 'taxi', x: -2, z: 0, a: 0, width: 1.6, length: 9, roofHeight: 1.2 }]);
+  blocked.setActorHeight(.69);
+  blocked.step(0, new Set(), false, .69);
+  Object.assign(blocked.player, { ride: bus, x: m.player.x, z: m.player.z, y: m.player.y });
+  assert.equal(blocked.findSittingEdge(), null, 'not somewhere to sit down');
+  assert.ok(blocked.sittingEdge, 'but she stays where she is');
+});

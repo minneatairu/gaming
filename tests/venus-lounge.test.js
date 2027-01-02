@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ankleBend } from '../public/episode-one/venus-limbs.js';
-import { LOUNGES, chooseLounge, roomBehind } from '../public/episode-one/venus-lounge.js';
+import { LOUNGES, chooseLounge, roomBehind, roomBeside } from '../public/episode-one/venus-lounge.js';
 
 const slab = (deep, slope = 0, wide = 9) => (z, x) => z <= 0 && z > -deep && Math.abs(x) < wide ? z * slope : -Infinity;
 
@@ -27,10 +27,11 @@ test('she never takes up the same pose twice running, or one there is no room fo
     const next = chooseLounge(random, last, 1);
     assert.notEqual(next, last);
     seen.add(last = next);
-    assert.equal(chooseLounge(random, null, .1), 'knee');
+    assert.ok(['knee', 'strap'].includes(chooseLounge(random, null, .1)));
+    assert.equal(chooseLounge(random, null, 1, name => name === 'hug'), 'hug');
   }
   assert.equal(seen.size, Object.keys(LOUNGES).length);
-  assert.equal(chooseLounge(random, 'knee', .1), null);
+  assert.equal(chooseLounge(random, 'knee', .1, name => name !== 'strap'), null);
 });
 
 test('an ankle reads 0 in line with the shin, and below it once it points past straight, however she is turned', () => {
@@ -43,4 +44,17 @@ test('an ankle reads 0 in line with the shin, and below it once it points past s
     root.updateMatrixWorld(true);
     assert.ok(Math.abs(ankleBend(THREE, shin, foot, toe, new THREE.Quaternion()).angle - bend) < 1e-6);
   }
+});
+
+test('a foot goes up only where the roof runs on far enough along the edge', () => {
+  const roof = (z, x) => z <= 0 && z > -2 && x > -.5 && x < 3 ? 0 : -Infinity;
+  for (const name of ['hug', 'glance', 'drape', 'recline']) {
+    assert.ok(roomBeside(roof, 0, LOUNGES[name], 1), name);
+    assert.ok(!roomBeside(roof, 0, LOUNGES[name], -1), `${name} at the corner`);
+  }
+  assert.ok(roomBeside(roof, 0, LOUNGES.knee, -1));
+});
+
+test('she holds each one long enough to be seen', () => {
+  for (const { time } of Object.values(LOUNGES)) assert.ok(time[0] >= 7);
 });
