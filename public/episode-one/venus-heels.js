@@ -1,5 +1,5 @@
 // Black patent thong heels for Venus: a square-toed sole on a curved stiletto, and two straps that run from a
-// post beside her big toe to either side of her foot. They are fitted to her own bare feet, which the model has
+// post beside her big toe back along her foot to either side of the arch. They are fitted to her own bare feet, which the model has
 // whole under its sandals, and stand exactly where those do. Made only when they are first chosen.
 
 // One shoe, for her left foot, in the pose she was modelled in; her right is its mirror image about MIDDLE.
@@ -20,7 +20,7 @@ const HEEL = [
   [.42, -.2025, .0100, .0098], [.62, -.2025, .0080, .0084], [.82, -.2010, .0086, .0090], [.95, -.2000, .0104, .0108], [1, -.1998, .0108, .0112],
 ];
 const POST = { across: .1870, along: .0600 }; // Between her big toe and the next.
-const STRAP = { back: -.0340, narrow: .0066, wide: .0112, thick: .0042 }; // Widths are half the strap's.
+const STRAP = { back: -.1250, narrow: .0066, wide: .0112, thick: .0042 }; // Widths are half the strap's.
 
 // A smooth value between rows of a table, each row starting with where it applies.
 const along = (rows, t) => {
@@ -39,21 +39,22 @@ const between = (rows, x) => {
 
 // `shoes` is the pair she was modelled with, and `body` her skin.
 export function createThongHeels(THREE, body, shoes, envMap = null) {
-  const places = [], index = [], skinned = []; // `skinned` marks what is held by her skin rather than the sole.
+  const places = [], index = [], skinned = []; // `skinned`: how far each point is held by her skin rather than the sole.
   const add = (p, strap) => { skinned.push(strap); return places.push(p) - 1; };
   const skin = footSkin(THREE, body);
 
   for (const side of [1, -1]) {
     const flip = side < 0, place = (x, y, z) => new THREE.Vector3(flip ? MIDDLE * 2 - x : x, y, z);
     // Skins a solid through a row of rings and closes both ends.
-    const loft = (rings, strap) => {
-      const count = rings[0].length, ids = rings.map(ring => ring.map(p => add(p, strap))), faces = [];
+    const loft = (rings, held) => {
+      const hold = i => typeof held === 'function' ? held(i / (rings.length - 1)) : +held;
+      const count = rings[0].length, ids = rings.map((ring, i) => ring.map(p => add(p, hold(i)))), faces = [];
       for (let i = 0; i + 1 < ids.length; i++) for (let j = 0; j < count; j++) {
         const k = (j + 1) % count, [a, b, c, d] = [ids[i][j], ids[i][k], ids[i + 1][j], ids[i + 1][k]];
         faces.push([a, b, c], [b, d, c]);
       }
       for (const [ring, last] of [[rings[0], false], [rings.at(-1), true]]) { // Its own points, so the edge stays crisp.
-        const middle = add(ring.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(count), strap), rim = ring.map(p => add(p.clone(), strap));
+        const middle = add(ring.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(count), hold(last ? rings.length - 1 : 0)), rim = ring.map(p => add(p.clone(), hold(last ? rings.length - 1 : 0)));
         rim.forEach((a, j) => { const b = rim[(j + 1) % count]; faces.push(last ? [middle, a, b] : [middle, b, a]); });
       }
       // Turned outward, whichever way round its rings ran.
@@ -94,30 +95,44 @@ export function createThongHeels(THREE, body, shoes, envMap = null) {
     const post = onto(place(POST.across, .2, POST.along), place(POST.across, 0, POST.along));
     if (!post) return null;
     for (const way of [-1, 1]) {
-      const end = edge(STRAP.back), ROWS = 40, foot = place(way < 0 ? end[2] + .004 : end[3] - .004, end[1] - .009, STRAP.back);
-      const line = Array.from({ length: ROWS + 1 }, (_, i) => {
-        // Round the foot from the post, over its top and down its side, drifting back as it goes.
-        const s = i / ROWS, z = POST.along + (STRAP.back - POST.along) * s ** .85, row = edge(z), axis = place((row[2] + row[3]) / 2, .040, z);
-        const head = Math.atan2(post.point.y - .040, (post.point.x - axis.x) * side), last = way < 0 ? Math.PI + .28 : -.28;
-        const turn = head + (last - head) * s ** 1.15, out = new THREE.Vector3(Math.cos(turn) * side, Math.sin(turn), 0);
-        const hit = fit(axis.clone().addScaledVector(out, .16), out.clone().negate());
-        return hit ?? { point: axis.addScaledVector(out, .06), normal: out };
-      });
-      for (let pass = 0; pass < 5; pass++) {
-        const now = line.map(({ point, normal }) => ({ point: point.clone(), normal: normal.clone() }));
-        for (let i = 1; i < ROWS; i++) {
-          line[i].point.copy(now[i - 1].point).add(now[i + 1].point).addScaledVector(now[i].point, 2).multiplyScalar(.25);
-          line[i].normal.copy(now[i - 1].normal).add(now[i + 1].normal).addScaledVector(now[i].normal, 2).normalize();
+      const end = edge(STRAP.back), near = edge(STRAP.back + .004), ROWS = 48, half = way < 0 ? 2 : 3;
+      // Its end goes down into the edge of the sole, which is steep by then.
+      const slope = Math.atan2(end[1] - near[1], .004), foot = place(end[half], end[1] - Math.cos(slope) * .007, STRAP.back - Math.sin(slope) * .007);
+      // Pulled taut like a string, and pushed back out wherever that takes it under her skin.
+      const pull = (line, passes) => {
+        for (let pass = 0; pass < passes; pass++) {
+          const now = line.map(({ point, normal }) => ({ point: point.clone(), normal: normal.clone() }));
+          for (let i = 1; i < line.length - 1; i++) {
+            const { point, normal } = line[i];
+            point.addScaledVector(now[i - 1].point, .5).addScaledVector(now[i + 1].point, .5).multiplyScalar(.5);
+            normal.addScaledVector(now[i - 1].normal, .5).addScaledVector(now[i + 1].normal, .5).normalize();
+            const hit = fit(point.clone().addScaledVector(normal, .03), normal.clone().negate());
+            if (hit && hit.distance < .03) { point.copy(hit.point); normal.lerp(hit.normal, .3).normalize(); }
+          }
         }
-      }
-      // Tucked into the edge of the sole at its end.
-      for (let i = 0; i <= ROWS; i++) { const pull = Math.max(0, (i / ROWS - .82) / .18) ** 2; line[i].point.lerp(foot, pull); }
+        return line;
+      };
+      const COARSE = 12, rough = pull(Array.from({ length: COARSE + 1 }, (_, i) => {
+        // To begin with, over the top of her foot and then back along its side.
+        const s = i / COARSE, z = POST.along + (STRAP.back - POST.along) * s, row = edge(z), rise = post.point.y + (end[1] - post.point.y) * s;
+        const axis = place((row[2] + row[3]) / 2, rise - .035 * (1 - s) ** 2, z);
+        const head = Math.atan2(post.point.y - axis.y, (post.point.x - axis.x) * side), last = way < 0 ? Math.PI : 0;
+        const turn = head + (last - head) * Math.min(1, s / .6), out = new THREE.Vector3(Math.cos(turn) * side, Math.sin(turn), 0);
+        const hit = i < COARSE && fit(axis.clone().addScaledVector(out, .12), out.clone().negate());
+        return hit || { point: place(end[half], end[1], STRAP.back), normal: out };
+      }), 110);
+      const rows = rough.map(({ point, normal }) => [...point.toArray(), ...normal.toArray()]);
+      const line = pull(Array.from({ length: ROWS + 1 }, (_, i) => {
+        const at = along(rows, i / ROWS);
+        return { point: new THREE.Vector3(...at.slice(0, 3)), normal: new THREE.Vector3(...at.slice(3)).normalize() };
+      }), 8);
+      for (let i = 0; i <= ROWS; i++) line[i].point.lerp(foot, Math.max(0, (i / ROWS - .86) / .14) ** 2);
       const rings = line.map(({ point, normal }, i) => {
         const s = i / ROWS, ahead = line[Math.min(ROWS, i + 1)].point.clone().sub(line[Math.max(0, i - 1)].point).normalize();
         const across = new THREE.Vector3().crossVectors(ahead, normal).normalize(), wide = (STRAP.narrow + (STRAP.wide - STRAP.narrow) * s) * Math.min(1, .5 + s * 5);
         const lifts = [-1, -.5, 0, .5, 1].map(u => { // How high her skin stands under each part of its width.
           const q = point.clone().addScaledVector(across, u * wide), hit = fit(q.clone().addScaledVector(normal, .03), normal.clone().negate());
-          return hit && s < .9 ? Math.max(-.004, Math.min(.005, .03 - hit.distance)) : 0;
+          return hit && s < .88 ? Math.max(-.004, Math.min(.005, .03 - hit.distance)) : 0;
         });
         const lift = u => { const v = (u + 1) * 2, k = Math.min(3, Math.floor(v)); return lifts[k] + (lifts[k + 1] - lifts[k]) * (v - k); };
         return Array.from({ length: 20 }, (_, j) => {
@@ -125,7 +140,7 @@ export function createThongHeels(THREE, body, shoes, envMap = null) {
           return point.clone().addScaledVector(across, u * wide).addScaledVector(normal, lift(u) + .0008 + Math.sign(v) * Math.abs(v) ** .7 * STRAP.thick * (v > 0 ? 1 : .6));
         });
       });
-      loft(rings, true);
+      loft(rings, s => 1 - Math.max(0, Math.min(1, (s - .45) / .5)));
     }
     // The post goes down between her toes to the sole.
     loft(Array.from({ length: 13 }, (_, i) => {
@@ -157,14 +172,17 @@ function footSkin(THREE, body) {
   const { position } = body.geometry.attributes, { index } = body.geometry, sides = { left: [], right: [] };
   for (let t = 0; t < index.count; t += 3) {
     const at = [0, 1, 2].map(k => index.getX(t + k));
-    if (at.some(i => position.getY(i) > .2)) continue;
-    sides[position.getX(at[0]) > MIDDLE ? 'left' : 'right'].push(at.map(i => new THREE.Vector3().fromBufferAttribute(position, i)));
+    if (at.some(i => position.getY(i) > .24)) continue;
+    const [a, b, c] = at.map(i => new THREE.Vector3().fromBufferAttribute(position, i)), middle = a.clone().add(b).add(c).divideScalar(3);
+    const reach = Math.max(middle.distanceToSquared(a), middle.distanceToSquared(b), middle.distanceToSquared(c));
+    sides[a.x > MIDDLE ? 'left' : 'right'].push([a, b, c, middle, reach]);
   }
   const ray = new THREE.Ray(), hit = new THREE.Vector3();
   return Object.fromEntries(Object.entries(sides).map(([side, triangles]) => [side, (from, way) => {
     ray.set(from, way);
     let best = null;
-    for (const [a, b, c] of triangles) {
+    for (const [a, b, c, middle, reach] of triangles) {
+      if (ray.distanceSqToPoint(middle) > reach) continue;
       if (!ray.intersectTriangle(a, b, c, false, hit)) continue;
       const distance = hit.distanceTo(from);
       if (!best || distance < best.distance) best = { point: hit.clone(), distance, triangle: [a, b, c] };
@@ -187,13 +205,22 @@ function hold(THREE, geometry, skinned, shoes, body) {
     return { at, skinIndex, skinWeight, near, bones: mesh.skeleton.bones.map(bone => shoes.skeleton.bones.indexOf(bone)) };
   });
   for (let i = 0; i < position.count; i++) {
-    const { at, skinIndex, skinWeight, near, bones } = sources[skinned[i] ? 1 : 0], x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    let best = 0, least = Infinity;
-    for (const j of near) {
-      const far = (at.getX(j) - x) ** 2 + (at.getY(j) - y) ** 2 + (at.getZ(j) - z) ** 2;
-      if (far < least) { least = far; best = j; }
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i), pull = new Map();
+    for (const [source, share] of [[sources[0], 1 - skinned[i]], [sources[1], skinned[i]]]) {
+      if (!share) continue;
+      const { at, skinIndex, skinWeight, near, bones } = source;
+      let best = 0, least = Infinity;
+      for (const j of near) {
+        const far = (at.getX(j) - x) ** 2 + (at.getY(j) - y) ** 2 + (at.getZ(j) - z) ** 2;
+        if (far < least) { least = far; best = j; }
+      }
+      for (let k = 0; k < 4; k++) {
+        const bone = bones[skinIndex.getComponent(best, k)], weight = skinWeight.getComponent(best, k) * share;
+        if (bone >= 0 && weight) pull.set(bone, (pull.get(bone) ?? 0) + weight);
+      }
     }
-    for (let k = 0; k < 4; k++) { joints[i * 4 + k] = Math.max(0, bones[skinIndex.getComponent(best, k)]); weights[i * 4 + k] = skinWeight.getComponent(best, k); }
+    const most = [...pull].sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, [, weight]) => sum + weight, 0) || 1;
+    most.forEach(([bone, weight], k) => { joints[i * 4 + k] = bone; weights[i * 4 + k] = weight / total; });
   }
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
