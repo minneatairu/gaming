@@ -117,8 +117,8 @@ test('she stays down, keeps still, then gets up sooner if the player presses som
     return frames / 60;
   };
   const patient = time([]), eager = time(['forward']);
-  assert.ok(patient > 1.5 && patient < 2.6, `${patient}`);
-  assert.ok(eager < 1.3, `${eager}`);
+  assert.ok(patient > 1.5 && patient < 3.5, `${patient}`);
+  assert.ok(eager < 1.45, `${eager}`);
   const { m } = walkOff(2.4, { speed: 6 });
   for (let i = 0; i < 40; i++) step(m);
   const { x, z } = m.player;
@@ -156,4 +156,25 @@ test('every fall moves smoothly, ends standing when she can walk, and never puts
   }
   assert.ok(lying.size >= 7, 'she does not always end up the same way');
   assert.ok(ankleClearance(0) > ankleClearance(2.5));
+});
+
+test('getting up, a planted shoe stays put, every step is lifted, and she rises without stopping', async () => {
+  const { FALLS, GET_UPS, fallPoseAt, ankleClearance } = await load;
+  for (const kind of Object.keys(FALLS)) {
+    const keys = GET_UPS[kind];
+    if (!keys.length) continue;
+    const end = keys.at(-1).at;
+    let last = fallPoseAt(kind, keys[0].at), slid = [0, 0], up = false;
+    for (let t = keys[0].at + 1 / 120; t <= end; t += 1 / 120) {
+      const pose = fallPoseAt(kind, t);
+      [16, 19].forEach((n, i) => {
+        if (pose[n + 1] < ankleClearance(pose[22 + i]) + .012) slid[i] += Math.hypot(pose[n] - last[n], pose[n + 2] - last[n + 2]);
+      });
+      up ||= pose[1] > .56;
+      if (up && pose[1] < 1.1) assert.ok(pose[1] >= last[1] - 1e-4, `${kind} sinks back at ${t}`);
+      last = pose;
+    }
+    assert.ok(Math.max(...slid) < .3, `${kind} slides ${slid.map(n => n.toFixed(2))}`);
+    assert.ok(Math.abs(last[18]) < .12 && Math.abs(last[21]) < .12 && Math.abs(last[2]) < .05, `${kind} ends where she stood`);
+  }
 });

@@ -1,5 +1,5 @@
 import { roofKnockLift } from './roof-knock.js';
-import { createRoofBalance } from './venus-roof-balance.js?v=lounge-v2';
+import { createRoofBalance } from './venus-roof-balance.js?v=getup-v1';
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
 import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact, rimAhead } from './surface-contact.js?v=falls-v1';

@@ -134,7 +134,7 @@ export function createStreetPlayer({
   const FALL_DROP = 1.7, FALL_RIDE_SPEED = 5, FALL_REST = 22, CATCH_REST = 7, STUMBLE_TIME = 0.5;
   const LOW_DROP = .55, KERB = .06; // The least that turns an ankle, and the least that catches a toe.
   // Seconds until she can walk again, by how she fell: the ends of the get-ups in venus-fall.js.
-  const DOWN_TIME = { forward: 1.9, sideways: 1.9, pushed: 2.26, trip: 2.26, backward: 2.28, slip: 2.28, misstep: 1.54, thrown: 2.45, stumble: .62 };
+  const DOWN_TIME = { forward: 2.72, sideways: 2.72, pushed: 3.1, trip: 3.1, backward: 2.66, slip: 2.66, misstep: 2, thrown: 3.32, stumble: .62 };
   // How long before her body meets the ground when she goes down from standing.
   const PASS_GAP = .3; // How close a moving vehicle has to come to make her jump.
   const HITS = { trip: .36, slip: .36, backward: .1, misstep: .24 };
@@ -1852,7 +1852,9 @@ export function createStreetPlayer({
     if (fallen) {
       // Any press gets her up faster, so she never feels stuck.
       const hurry = held.size > 0 || jumpRequested || mantleRequested;
-      fallen.time += dt * (hurry ? 2 : 1);
+      const pace = fallen.pace ?? 1;
+      fallen.pace = pace + ((hurry ? 2.6 : 1) - pace) * (1 - Math.exp(-dt * 12));
+      fallen.time += dt * fallen.pace;
       if (fallen.time >= DOWN_TIME[fallen.kind] || player.ride || isAirborne()) fallen = null;
       else { held = new Set(); jumpRequested = false; mantleRequested = false; }
     }
