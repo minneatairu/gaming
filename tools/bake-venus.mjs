@@ -90,7 +90,7 @@ async function bake(source) {
   const label = new Map(fs.readdirSync(home).filter(name => name.endsWith('.js')).flatMap(name => [...fs.readFileSync(path.join(home, name), 'utf8').matchAll(/'\.\/([\w-]+\.js)(\?v=[\w-]+)'/g)].map(m => [m[1], m[2]])));
   const load = name => import(pathToFileURL(path.join(home, name)).href + (label.get(name) ?? ''));
   const [arms, hand, forearms, mend, armpits, glasses, legs, feet, heels, mules, slingbacks, toenails, face] = await Promise.all(SOURCES.map(load));
-  const { MODEL_URL } = await load('venus-source.js'), { smoothLoopingWalkClip } = await load('sb2-characters.js'), { findGumBone } = await load('bubble-gum.js');
+  const { MODEL_URL } = await load('venus-source.js'), { smoothLoopingWalkClip } = await load('society-characters.js'), { findGumBone } = await load('bubble-gum.js');
 
   const raw = source ? fs.readFileSync(source) : Buffer.from(await (await fetch(MODEL_URL)).arrayBuffer());
   const { scene: model, animations: clips } = await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), '');

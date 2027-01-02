@@ -8,7 +8,7 @@ export type IntroCinematicPhase =
   | 'opening'
   | 'restitution'
   | 'venus'
-  | 'sisterhood'
+  | 'society'
   | 'ambition'
   | 'bronze'
   | 'decision';
@@ -569,11 +569,11 @@ export default function IntroCinematicOverlay({
     venusLocal >= 0.95 &&
     venusLocal <= INTRO_TIMING.venusDuration - 0.4;
 
-  const sisterhoodLocal = Math.max(0, state.time - INTRO_TIMING.sisterhoodStart);
-  const showSisterhoodSubtitle =
-    state.phase === 'sisterhood' &&
-    sisterhoodLocal >= 0.4 &&
-    sisterhoodLocal <= INTRO_TIMING.sisterhoodDuration - 0.4;
+  const societyLocal = Math.max(0, state.time - INTRO_TIMING.societyStart);
+  const showSocietySubtitle =
+    state.phase === 'society' &&
+    societyLocal >= 0.4 &&
+    societyLocal <= INTRO_TIMING.societyDuration - 0.4;
 
   const ambitionLocal = Math.max(0, state.time - INTRO_TIMING.ambitionStart);
   const showAmbitionSubtitle =
@@ -589,7 +589,7 @@ export default function IntroCinematicOverlay({
 
   const textCue = state.phase === 'opening' ? 'opening'
     : showRestitution ? 'restitution' : showVenusSubtitle ? 'venus'
-    : showSisterhoodSubtitle ? 'sisterhood' : showAmbitionSubtitle ? 'ambition'
+    : showSocietySubtitle ? 'society' : showAmbitionSubtitle ? 'ambition'
     : showBronzeSubtitle ? 'bronze' : showDecisionQuestion ? 'decision' : '';
   const playedTextCues = useRef(new Set<string>());
   const cueTime = useRef(-1);
@@ -621,9 +621,9 @@ export default function IntroCinematicOverlay({
             visible: showVenusSubtitle,
             text: 'Meet Venus.',
           }
-        : state.phase === 'sisterhood'
+        : state.phase === 'society'
           ? {
-              visible: showSisterhoodSubtitle,
+              visible: showSocietySubtitle,
               text: 'Founder of the Society of the Home Leopards.',
             }
           : state.phase === 'ambition'
@@ -682,7 +682,7 @@ export default function IntroCinematicOverlay({
             className="intro-decision-options"
             data-visible={showDecisionOptions ? 'true' : 'false'}
             aria-hidden={!showDecisionOptions || undefined}
-            aria-label="Choose whether to fund the Sisterhood of Benin Babes’ BBLs or hold the Benin Bronzes"
+            aria-label="Choose whether to fund the Society of the Home Leopards’ BBLs or hold the Benin Bronzes"
             aria-busy={pending}
           >
             {DECISION_OPTIONS.map((option, index) => {

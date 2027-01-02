@@ -1,25 +1,25 @@
-export type SisterhoodMemberId =
-  | 'sb2-venus'
-  | 'sb2-2'
-  | 'sb2-3'
-  | 'sb2-4'
-  | 'sb2-5'
-  | 'sb2-6'
-  | 'sb2-7';
+export type SocietyMemberId =
+  | 'society-venus'
+  | 'society-spenda'
+  | 'society-cash'
+  | 'society-xcessive'
+  | 'society-bliss'
+  | 'society-desire'
+  | 'society-envy';
 
-export type SisterhoodMemberRole = 'Leader' | 'Member';
+export type SocietyMemberRole = 'Leader' | 'Member';
 
-export type SisterhoodMember = Readonly<{
-  id: SisterhoodMemberId;
+export type SocietyMember = Readonly<{
+  id: SocietyMemberId;
   displayName: string;
-  role: SisterhoodMemberRole;
+  role: SocietyMemberRole;
   portrait: string | null;
   isPlayableLeader: boolean;
 }>;
 
-export type SisterhoodContributionSource = 'local' | 'async-remote';
+export type SocietyContributionSource = 'local' | 'async-remote';
 
-export type SisterhoodContribution = {
+export type SocietyContribution = {
   contributionId: string;
   contributorId: string;
   contributorName: string | null;
@@ -27,69 +27,69 @@ export type SisterhoodContribution = {
   lotName: string;
   amountUSD: number;
   contributedAt: string;
-  source: SisterhoodContributionSource;
+  source: SocietyContributionSource;
 };
 
 export type BeneficiaryFundingSlot = {
-  memberId: SisterhoodMemberId;
+  memberId: SocietyMemberId;
   displayName: string;
-  role: SisterhoodMemberRole;
+  role: SocietyMemberRole;
   portrait: string | null;
   targetUSD: number;
   allocatedUSD: number;
   funded: boolean;
 };
 
-export type SisterhoodMissionMode = 'single-player' | 'async-multiplayer';
+export type SocietyMissionMode = 'single-player' | 'async-multiplayer';
 
-export type SisterhoodMission = {
+export type SocietyMission = {
   missionId: string;
   createdAt: string;
-  mode: SisterhoodMissionMode;
-  playableLeaderId: 'sb2-venus';
+  mode: SocietyMissionMode;
+  playableLeaderId: 'society-venus';
   unitCostUSD: number;
   beneficiaryCount: number;
-  beneficiaryIds: SisterhoodMemberId[];
-  beneficiaries: SisterhoodMember[];
+  beneficiaryIds: SocietyMemberId[];
+  beneficiaries: SocietyMember[];
   fundingTargetUSD: number;
   allocations: BeneficiaryFundingSlot[];
-  contributions: SisterhoodContribution[];
+  contributions: SocietyContribution[];
 };
 
 export const DEFAULT_BBL_COST_USD = 17_145;
-export const ACTIVE_MISSION_STORAGE_KEY = 'sb2-active-mission-v1';
+export const ACTIVE_MISSION_STORAGE_KEY = 'society-active-mission-v1';
 
-export const SISTERHOOD_MEMBERS: readonly SisterhoodMember[] = Object.freeze([
+export const SOCIETY_MEMBERS: readonly SocietyMember[] = Object.freeze([
   Object.freeze({
-    id: 'sb2-venus' as const,
+    id: 'society-venus' as const,
     displayName: 'VENU$',
     role: 'Leader' as const,
     portrait: null,
     isPlayableLeader: true,
   }),
   Object.freeze({
-    id: 'sb2-2' as const,
+    id: 'society-spenda' as const,
     displayName: '$PENDA',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,
   }),
   Object.freeze({
-    id: 'sb2-3' as const,
+    id: 'society-cash' as const,
     displayName: 'CA$H',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,
   }),
   Object.freeze({
-    id: 'sb2-4' as const,
+    id: 'society-xcessive' as const,
     displayName: 'XCE$$IVE',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,
   }),
   Object.freeze({
-    id: 'sb2-7' as const,
+    id: 'society-envy' as const,
     displayName: 'ENV££',
     role: 'Member' as const,
     portrait: null,
@@ -98,18 +98,18 @@ export const SISTERHOOD_MEMBERS: readonly SisterhoodMember[] = Object.freeze([
 ]);
 
 export const MIN_BENEFICIARIES = 1;
-export const MAX_BENEFICIARIES = SISTERHOOD_MEMBERS.length;
+export const MAX_BENEFICIARIES = SOCIETY_MEMBERS.length;
 
-export const SISTERHOOD_MEMBER_BY_ID: ReadonlyMap<SisterhoodMemberId, SisterhoodMember> = new Map(
-  SISTERHOOD_MEMBERS.map(member => [member.id, member]),
+export const SOCIETY_MEMBER_BY_ID: ReadonlyMap<SocietyMemberId, SocietyMember> = new Map(
+  SOCIETY_MEMBERS.map(member => [member.id, member]),
 );
 
-export function isSisterhoodMemberId(value: unknown): value is SisterhoodMemberId {
-  return typeof value === 'string' && SISTERHOOD_MEMBER_BY_ID.has(value as SisterhoodMemberId);
+export function isSocietyMemberId(value: unknown): value is SocietyMemberId {
+  return typeof value === 'string' && SOCIETY_MEMBER_BY_ID.has(value as SocietyMemberId);
 }
 
-export function getSisterhoodMember(id: string): SisterhoodMember | undefined {
-  return isSisterhoodMemberId(id) ? SISTERHOOD_MEMBER_BY_ID.get(id) : undefined;
+export function getSocietyMember(id: string): SocietyMember | undefined {
+  return isSocietyMemberId(id) ? SOCIETY_MEMBER_BY_ID.get(id) : undefined;
 }
 
 export function calculateFundingTarget(
@@ -175,18 +175,18 @@ export function selectRandomBeneficiaryCount(random: () => number = Math.random)
   return BENEFICIARY_COUNT_WEIGHTS[BENEFICIARY_COUNT_WEIGHTS.length - 1].count;
 }
 
-export function selectRandomBeneficiaries(random: () => number = Math.random): SisterhoodMember[] {
+export function selectRandomBeneficiaries(random: () => number = Math.random): SocietyMember[] {
   const count = selectRandomBeneficiaryCount(random);
-  const pool = SISTERHOOD_MEMBERS.filter(member => member.id !== 'sb2-venus');
+  const pool = SOCIETY_MEMBERS.filter(member => member.id !== 'society-venus');
   for (let i = pool.length - 1; i > 0; i--) {
     const swapIndex = Math.floor(normalizedRandom(random) * (i + 1));
     [pool[i], pool[swapIndex]] = [pool[swapIndex], pool[i]];
   }
-  return [SISTERHOOD_MEMBER_BY_ID.get('sb2-venus')!, ...pool.slice(0, count - 1)];
+  return [SOCIETY_MEMBER_BY_ID.get('society-venus')!, ...pool.slice(0, count - 1)];
 }
 
 export function allocateFundingToBeneficiaries(
-  beneficiaries: readonly SisterhoodMember[],
+  beneficiaries: readonly SocietyMember[],
   totalProceedsUSD: number,
   unitCostUSD: number = DEFAULT_BBL_COST_USD,
 ): BeneficiaryFundingSlot[] {
@@ -211,43 +211,43 @@ function createMissionId(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();
   }
-  return `sb2-mission-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `society-mission-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export type CreateSisterhoodMissionOptions = {
+export type CreateSocietyMissionOptions = {
   random?: () => number;
   unitCostUSD?: number;
   beneficiaryIds?: readonly string[];
   missionId?: string;
   createdAt?: string;
-  mode?: SisterhoodMissionMode;
-  contributions?: readonly SisterhoodContribution[];
+  mode?: SocietyMissionMode;
+  contributions?: readonly SocietyContribution[];
 };
 
-export function resolveBeneficiariesFromIds(ids: readonly string[]): SisterhoodMember[] | null {
+export function resolveBeneficiariesFromIds(ids: readonly string[]): SocietyMember[] | null {
   if (!Array.isArray(ids) || ids.length < MIN_BENEFICIARIES || ids.length > MAX_BENEFICIARIES) {
     return null;
   }
-  const seen = new Set<SisterhoodMemberId>();
-  const resolved: SisterhoodMember[] = [];
+  const seen = new Set<SocietyMemberId>();
+  const resolved: SocietyMember[] = [];
   for (const rawId of ids) {
-    if (!isSisterhoodMemberId(rawId) || seen.has(rawId)) return null;
+    if (!isSocietyMemberId(rawId) || seen.has(rawId)) return null;
     seen.add(rawId);
-    const member = SISTERHOOD_MEMBER_BY_ID.get(rawId);
+    const member = SOCIETY_MEMBER_BY_ID.get(rawId);
     if (!member) return null;
     resolved.push(member);
   }
-  return seen.has('sb2-venus') ? resolved : null;
+  return seen.has('society-venus') ? resolved : null;
 }
 
-export function createSisterhoodMission(options: CreateSisterhoodMissionOptions = {}): SisterhoodMission {
+export function createSocietyMission(options: CreateSocietyMissionOptions = {}): SocietyMission {
   const unitCostUSD = options.unitCostUSD ?? DEFAULT_BBL_COST_USD;
-  let beneficiaries: SisterhoodMember[];
+  let beneficiaries: SocietyMember[];
 
   if (options.beneficiaryIds !== undefined) {
     const resolved = resolveBeneficiariesFromIds(options.beneficiaryIds);
     if (!resolved) {
-      throw new Error(`Invalid SB² beneficiary IDs: ${JSON.stringify(options.beneficiaryIds)}`);
+      throw new Error(`Invalid Society beneficiary IDs: ${JSON.stringify(options.beneficiaryIds)}`);
     }
     beneficiaries = resolved;
   } else {
@@ -263,7 +263,7 @@ export function createSisterhoodMission(options: CreateSisterhoodMissionOptions 
     missionId: options.missionId ?? createMissionId(),
     createdAt: options.createdAt ?? new Date().toISOString(),
     mode: options.mode ?? 'single-player',
-    playableLeaderId: 'sb2-venus',
+    playableLeaderId: 'society-venus',
     unitCostUSD,
     beneficiaryCount,
     beneficiaryIds: beneficiaries.map(member => member.id),
@@ -274,11 +274,11 @@ export function createSisterhoodMission(options: CreateSisterhoodMissionOptions 
   };
 }
 
-export function serializeBeneficiaryIdsParam(beneficiaryIds: readonly SisterhoodMemberId[]): string {
+export function serializeBeneficiaryIdsParam(beneficiaryIds: readonly SocietyMemberId[]): string {
   return beneficiaryIds.join(',');
 }
 
-export function parseBeneficiaryIdsParam(raw: string | null | undefined): SisterhoodMemberId[] | null {
+export function parseBeneficiaryIdsParam(raw: string | null | undefined): SocietyMemberId[] | null {
   if (!raw) return null;
   const parts = raw
     .split(',')
@@ -305,7 +305,7 @@ function defaultStorage(): Storage | null {
   }
 }
 
-export function saveMissionToStorage(mission: SisterhoodMission, storage: Storage | null = defaultStorage()): void {
+export function saveMissionToStorage(mission: SocietyMission, storage: Storage | null = defaultStorage()): void {
   if (!storage) return;
   try {
     const payload: StoredMissionPayload = {
@@ -321,7 +321,7 @@ export function saveMissionToStorage(mission: SisterhoodMission, storage: Storag
   }
 }
 
-export function restoreMissionFromStorage(storage: Storage | null = defaultStorage()): SisterhoodMission | null {
+export function restoreMissionFromStorage(storage: Storage | null = defaultStorage()): SocietyMission | null {
   if (!storage) return null;
   try {
     const raw = storage.getItem(ACTIVE_MISSION_STORAGE_KEY);
@@ -331,18 +331,18 @@ export function restoreMissionFromStorage(storage: Storage | null = defaultStora
     // Older saved missions may include the two archived members. Keep the active
     // selections and the leader when restoring under the five-member roster.
     const activeIds = [...new Set(parsed.beneficiaryIds.map(String))]
-      .filter(isSisterhoodMemberId);
-    const beneficiaryIds = (activeIds.includes('sb2-venus')
+      .filter(isSocietyMemberId);
+    const beneficiaryIds = (activeIds.includes('society-venus')
       ? activeIds
-      : ['sb2-venus', ...activeIds]) as SisterhoodMemberId[];
+      : ['society-venus', ...activeIds]) as SocietyMemberId[];
     if (!resolveBeneficiariesFromIds(beneficiaryIds)) return null;
     const unitCostUSD =
       typeof parsed.unitCostUSD === 'number' && Number.isFinite(parsed.unitCostUSD) && parsed.unitCostUSD > 0
         ? parsed.unitCostUSD
         : DEFAULT_BBL_COST_USD;
-    const mode: SisterhoodMissionMode =
+    const mode: SocietyMissionMode =
       parsed.mode === 'async-multiplayer' ? 'async-multiplayer' : 'single-player';
-    return createSisterhoodMission({
+    return createSocietyMission({
       missionId: typeof parsed.missionId === 'string' && parsed.missionId ? parsed.missionId : undefined,
       createdAt: typeof parsed.createdAt === 'string' && parsed.createdAt ? parsed.createdAt : undefined,
       mode,
@@ -366,7 +366,7 @@ export function clearMissionFromStorage(storage: Storage | null = defaultStorage
 export function restoreMissionForRetry(
   beneficiariesHashParam: string | null | undefined,
   storage: Storage | null = defaultStorage(),
-): SisterhoodMission | null {
+): SocietyMission | null {
   const hashIds = parseBeneficiaryIdsParam(beneficiariesHashParam);
   const stored = restoreMissionFromStorage(storage);
 
@@ -378,7 +378,7 @@ export function restoreMissionForRetry(
     ) {
       return stored;
     }
-    return createSisterhoodMission({ beneficiaryIds: hashIds });
+    return createSocietyMission({ beneficiaryIds: hashIds });
   }
 
   return stored;
@@ -540,46 +540,46 @@ export function isDevelopmentTestingEnabled(): boolean {
 
 /**
  * Temporary development-only override parser for testing any of the 5 beneficiary counts
- * (`?sb2Count=1..5`, or `?sb2Beneficiaries=sb2-venus,sb2-2`)
+ * (`?societyCount=1..5`, or `?societyBeneficiaries=society-venus,society-spenda`)
  * without altering production randomization behavior.
  */
 export function resolveDevMissionOverride(
   search: string | null | undefined,
   random: () => number = Math.random,
-): SisterhoodMission | null {
+): SocietyMission | null {
   if (!isDevelopmentTestingEnabled() || !search) return null;
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-  const explicitIds = parseBeneficiaryIdsParam(params.get('sb2Beneficiaries'));
+  const explicitIds = parseBeneficiaryIdsParam(params.get('societyBeneficiaries'));
   if (explicitIds) {
-    return createSisterhoodMission({ beneficiaryIds: explicitIds });
+    return createSocietyMission({ beneficiaryIds: explicitIds });
   }
-  const rawCount = params.get('sb2Count');
+  const rawCount = params.get('societyCount');
   if (!rawCount) return null;
   const count = Number.parseInt(rawCount, 10);
   if (!Number.isInteger(count) || count < MIN_BENEFICIARIES || count > MAX_BENEFICIARIES) {
     return null;
   }
-  const pool = SISTERHOOD_MEMBERS.filter(member => member.id !== 'sb2-venus');
+  const pool = SOCIETY_MEMBERS.filter(member => member.id !== 'society-venus');
   for (let i = pool.length - 1; i > 0; i--) {
     const swapIndex = Math.floor(normalizedRandom(random) * (i + 1));
     [pool[i], pool[swapIndex]] = [pool[swapIndex], pool[i]];
   }
-  return createSisterhoodMission({
-    beneficiaryIds: ['sb2-venus', ...pool.slice(0, count - 1).map(member => member.id)],
+  return createSocietyMission({
+    beneficiaryIds: ['society-venus', ...pool.slice(0, count - 1).map(member => member.id)],
   });
 }
 
-export function logSisterhoodMission(
-  mission: SisterhoodMission,
+export function logSocietyMission(
+  mission: SocietyMission,
   context: 'new-playthrough' | 'chapter-restart' | 'dev-override' = 'new-playthrough',
 ): void {
   if (!isDevelopmentLoggingEnabled()) return;
   const formattedTarget = `$${mission.fundingTargetUSD.toLocaleString('en-US')}`;
-  console.info(`[SB² Mission] (${context})`, {
+  console.info(`[Society Mission] (${context})`, {
     missionId: mission.missionId,
     beneficiaryCount: mission.beneficiaryCount,
     beneficiaries: mission.beneficiaries.map(member => `${member.displayName} (${member.id}, ${member.role})`),
-    includesVenus: mission.beneficiaryIds.includes('sb2-venus'),
+    includesVenus: mission.beneficiaryIds.includes('society-venus'),
     unitCostUSD: mission.unitCostUSD,
     fundingTargetUSD: mission.fundingTargetUSD,
     formattedTarget,

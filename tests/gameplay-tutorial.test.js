@@ -140,7 +140,7 @@ test('the actual scene loop keeps traffic and ambient animation running while tu
   const context = vm.createContext({
     tutorial, chapterTimer: { advance: () => false }, gameOver: false, restitutionPaActive: false, denialCinematic: null, storyEnded: false, homeWorld: null, playClockTick: noop, bronzesRanOut: () => false, updateExtractionMotorcycleTarget: noop, updateCupidEarringGlints: noop, updateExtractionRecognition: noop, syncExtractionMotorcyclePose: noop, movingHandover: null, departingExtractions: [], nearbyBronzeId: null, rb2Proximity: { update: noop }, announcedBronzeTarget: noop, latestAnnouncedBronzeId: null, highValueExtraction: { isCarrying: () => true, snapshot: () => ({}) }, pollWaitingGamepad: noop, requestAnimationFrame: noop, streetAudio: null,
     sceneEntry: { isConnected: true, getAttribute: () => 'false', dataset: {} },
-    sb2DevPreview: null, bblCinematic: null, introCinematic: null, introReplay: { open: false },
+    societyDevPreview: null, bblCinematic: null, introCinematic: null, introReplay: { open: false },
     fundDialog: { dataset: { phase: 'bbl' }, open: false },
     clock: { getDelta: () => 0.1 }, document: { hidden: false },
     isPaused: false, isInfoModalOpen: () => false, settings: { reduced: false, visuals: true },
@@ -157,7 +157,7 @@ test('the actual scene loop keeps traffic and ambient animation running while tu
     encirclement: { update: options => observed.aggression.push(options.active), isTrapped: () => false, isActive: () => false, isHarassing: () => false, isSoloBlocking: () => false },
     createFundPickups: noop, auctionPanel: { dataset: { announcing: '' } }, auctionChances: {},
     updateFundPickups: () => observed.pickups++,
-    cupidRingAudio: { update: noop, updateSolo: noop }, navigationCrowd: null, sb2Ensemble: { hasActiveMembers: false },
+    cupidRingAudio: { update: noop, updateSolo: noop }, navigationCrowd: null, societyEnsemble: { hasActiveMembers: false },
     updateOrangeGroupFormation: noop, syncRestitutionPaAudio: noop, separateCupids: noop,
     contacts: { moveCupid: noop, recover: noop }, updateCupidRoster: noop, updatePopulation: noop,
     hudShown: false, updateCameraFocus: () => false, cameraFocusTransition: null,

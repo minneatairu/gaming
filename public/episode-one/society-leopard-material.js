@@ -1,4 +1,4 @@
-// Shared two-tone leopard-print PBR material system for SB²-2 through SB²-7.
+// Shared two-tone leopard-print PBR material system for the other members.
 //
 // Recolors background fur and leopard spots independently in the fragment shader
 // using the existing /leopard-fur.png texture (loaded once and shared by all members),
@@ -10,7 +10,7 @@ const sharedLeopardTextures = new WeakMap();
 /**
  * Loads /leopard-fur.png once per THREE instance and caches repeat variants cleanly
  * (repeat=1 for Biped, repeat=3 for Quadruped), reusing the underlying source image
- * so zero redundant texture files are downloaded or duplicated per SB² member.
+ * so zero redundant texture files are downloaded or duplicated per Society member.
  */
 export function getSharedLeopardTexture(THREE, repeat = 1, textureUrl = '/leopard-fur.png') {
   if (!sharedLeopardTextures.has(THREE)) {
@@ -46,29 +46,29 @@ export function getSharedLeopardTexture(THREE, repeat = 1, textureUrl = '/leopar
  * dark-on-light (e.g. Cobalt on Bubblegum) and light-on-dark (e.g. Marigold on
  * Midnight blue) pairings stay vibrant, crisp, and true to the leopard pattern.
  */
-export const SB2_TWO_TONE_LEOPARD_GLSL = `
+export const SOCIETY_TWO_TONE_LEOPARD_GLSL = `
   // Decode linear albedo luminance to perceptual sRGB luminance to match
   // the bimodal leopard-fur.png distribution (spots ~0.04..0.22, fur ~0.50..0.78).
-  float sb2LinLum = clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-  float sb2Luma = pow(sb2LinLum, 0.45454545);
+  float societyLinLum = clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+  float societyLuma = pow(societyLinLum, 0.45454545);
 
   // Soft feathery spot mask: 1.0 inside leopard spots, 0.0 on background fur.
-  float sb2SpotMask = 1.0 - smoothstep(0.18, 0.46, sb2Luma);
+  float societySpotMask = 1.0 - smoothstep(0.18, 0.46, societyLuma);
 
   // Preserve organic fur hair-strand micro-variation independently for base and spots
   // so light spot colors (e.g., Marigold, Hot pink) render accurately without turning muddy.
-  float sb2BaseGrain = clamp(0.76 + (sb2Luma - 0.56) * 1.18, 0.68, 1.18);
-  float sb2SpotGrain = clamp(0.78 + sb2Luma * 1.65, 0.72, 1.12);
+  float societyBaseGrain = clamp(0.76 + (societyLuma - 0.56) * 1.18, 0.68, 1.18);
+  float societySpotGrain = clamp(0.78 + societyLuma * 1.65, 0.72, 1.12);
 
-  vec3 sb2RecoloredBase = uSb2BaseColor * sb2BaseGrain;
-  vec3 sb2RecoloredSpot = uSb2SpotColor * sb2SpotGrain;
-  diffuseColor.rgb = mix(sb2RecoloredBase, sb2RecoloredSpot, sb2SpotMask);
+  vec3 societyRecoloredBase = uSocietyBaseColor * societyBaseGrain;
+  vec3 societyRecoloredSpot = uSocietySpotColor * societySpotGrain;
+  diffuseColor.rgb = mix(societyRecoloredBase, societyRecoloredSpot, societySpotMask);
 `;
 
 /**
  * Applies two-tone leopard recoloring (and optional skin-weighted bronze head blend)
  * to a cloned MeshStandardMaterial via onBeforeCompile.
- * All SB² members share the exact same compiled WebGL shader program cache key;
+ * All Society members share the exact same compiled WebGL shader program cache key;
  * only the two Color uniforms differ per member.
  */
 export function applyTwoToneLeopardShader(
@@ -82,8 +82,8 @@ export function applyTwoToneLeopardShader(
   } = {},
 ) {
   const uniforms = {
-    uSb2BaseColor: { value: new THREE.Color(baseColor || '#F65AB0') },
-    uSb2SpotColor: { value: new THREE.Color(spotColor || '#3154A5') },
+    uSocietyBaseColor: { value: new THREE.Color(baseColor || '#F65AB0') },
+    uSocietySpotColor: { value: new THREE.Color(spotColor || '#3154A5') },
     idiaHeadBronze: { value: new THREE.Color('#52311B') },
   };
 
@@ -93,11 +93,11 @@ export function applyTwoToneLeopardShader(
   }
 
   material.customProgramCacheKey = () =>
-    hasHeadMask ? 'sb2-leopard-two-tone-head-v1' : 'sb2-leopard-two-tone-v1';
+    hasHeadMask ? 'society-leopard-two-tone-head-v1' : 'society-leopard-two-tone-v1';
 
   material.onBeforeCompile = shader => {
-    shader.uniforms.uSb2BaseColor = uniforms.uSb2BaseColor;
-    shader.uniforms.uSb2SpotColor = uniforms.uSb2SpotColor;
+    shader.uniforms.uSocietyBaseColor = uniforms.uSocietyBaseColor;
+    shader.uniforms.uSocietySpotColor = uniforms.uSocietySpotColor;
     if (hasHeadMask) {
       shader.uniforms.idiaHeadBronze = uniforms.idiaHeadBronze;
       shader.vertexShader =
@@ -107,11 +107,11 @@ export function applyTwoToneLeopardShader(
         '#include <begin_vertex>\nvIdiaHeadMask = idiaHeadMask;',
       );
       shader.fragmentShader =
-        'varying float vIdiaHeadMask;\nuniform vec3 idiaHeadBronze;\nuniform vec3 uSb2BaseColor;\nuniform vec3 uSb2SpotColor;\n' +
+        'varying float vIdiaHeadMask;\nuniform vec3 idiaHeadBronze;\nuniform vec3 uSocietyBaseColor;\nuniform vec3 uSocietySpotColor;\n' +
         shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
-        `#include <map_fragment>\n${SB2_TWO_TONE_LEOPARD_GLSL}\n` +
+        `#include <map_fragment>\n${SOCIETY_TWO_TONE_LEOPARD_GLSL}\n` +
         `float bronzeHead = smoothstep(0.15, 0.85, vIdiaHeadMask);\n` +
         `diffuseColor.rgb = mix(diffuseColor.rgb, idiaHeadBronze, bronzeHead);\n`,
       );
@@ -129,24 +129,24 @@ export function applyTwoToneLeopardShader(
       );
     } else {
       shader.fragmentShader =
-        'uniform vec3 uSb2BaseColor;\nuniform vec3 uSb2SpotColor;\n' + shader.fragmentShader;
+        'uniform vec3 uSocietyBaseColor;\nuniform vec3 uSocietySpotColor;\n' + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
-        `#include <map_fragment>\n${SB2_TWO_TONE_LEOPARD_GLSL}\n`,
+        `#include <map_fragment>\n${SOCIETY_TWO_TONE_LEOPARD_GLSL}\n`,
       );
     }
   };
 
-  material.userData.sb2TwoTone = {
+  material.userData.societyTwoTone = {
     uniforms,
     setColors({ baseColor: nextBase, spotColor: nextSpot } = {}) {
-      if (nextBase) uniforms.uSb2BaseColor.value.set(nextBase);
-      if (nextSpot) uniforms.uSb2SpotColor.value.set(nextSpot);
+      if (nextBase) uniforms.uSocietyBaseColor.value.set(nextBase);
+      if (nextSpot) uniforms.uSocietySpotColor.value.set(nextSpot);
     },
     getColors() {
       return {
-        baseColor: '#' + uniforms.uSb2BaseColor.value.getHexString().toUpperCase(),
-        spotColor: '#' + uniforms.uSb2SpotColor.value.getHexString().toUpperCase(),
+        baseColor: '#' + uniforms.uSocietyBaseColor.value.getHexString().toUpperCase(),
+        spotColor: '#' + uniforms.uSocietySpotColor.value.getHexString().toUpperCase(),
       };
     },
   };
@@ -155,10 +155,10 @@ export function applyTwoToneLeopardShader(
 }
 
 /**
- * Creates a cloned PBR MeshStandardMaterial for a single SB² member's bodysuit
+ * Creates a cloned PBR MeshStandardMaterial for a single Society member's bodysuit
  * matching Venus's exact roughness, metalness, and UV repeat for Biped ('B') or Quadruped ('Q').
  */
-export function createSb2LeopardMaterial(
+export function createSocietyLeopardMaterial(
   THREE,
   {
     variant = 'B',

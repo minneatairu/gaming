@@ -7,7 +7,7 @@ import { createHandShape, poseHand, THUMB, sculptHand } from '../public/episode-
 
 test('Venus alone gets longer arms and a manicure, after she has been measured', () => {
   const tool = fs.readFileSync('tools/bake-venus.mjs', 'utf8');
-  const sisters = fs.readFileSync('public/episode-one/sb2-characters.js', 'utf8');
+  const sisters = fs.readFileSync('public/episode-one/society-characters.js', 'utf8');
   assert.ok(Math.abs(UPPER_ARM / FOREARM - 1.27) < .02, 'her upper arm is longer than her forearm, as on a real person');
   assert.ok(Math.abs((UPPER_ARM + FOREARM) / BODY_HEIGHT - .332) < .005);
   const measured = tool.indexOf('const bounds = new THREE.Box3()');

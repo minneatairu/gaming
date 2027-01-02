@@ -1,20 +1,20 @@
-// Cached Studio Portrait Capture for the Sisterhood of Benin Babes (SB²).
+// Cached Studio Portrait Capture for the Society of the Home Leopards.
 //
 // Generates and caches 3:4 bust portraits directly from the live Three.js character
-// instances (VENUS + SB²-2..SB²-7) without continuous portrait rendering, extra GLB
-// loads, or keeping the four additional SB² instances active outside Shots 4 and 5.
+// instances (VENUS + the other members) without continuous portrait rendering, extra GLB
+// loads, or keeping the four additional Society instances active outside Shots 4 and 5.
 
 import {
-  SB2_MEMBER_IDS,
-  SB2_NPC_MEMBER_IDS,
-} from './sb2-presets.js?v=necklace-model002-v1';
+  SOCIETY_MEMBER_IDS,
+  SOCIETY_NPC_MEMBER_IDS,
+} from './society-presets.js?v=society-v1';
 
-export const SB2_PORTRAIT_WIDTH = 240;
-export const SB2_PORTRAIT_HEIGHT = 320;
-export const SB2_PORTRAIT_ASPECT = SB2_PORTRAIT_WIDTH / SB2_PORTRAIT_HEIGHT;
-export const SB2_PORTRAIT_LAYER = 28;
-export const SB2_PORTRAIT_FOV = 30;
-export const SB2_PORTRAITS_EVENT = 'sb2-portraits-updated';
+export const SOCIETY_PORTRAIT_WIDTH = 240;
+export const SOCIETY_PORTRAIT_HEIGHT = 320;
+export const SOCIETY_PORTRAIT_ASPECT = SOCIETY_PORTRAIT_WIDTH / SOCIETY_PORTRAIT_HEIGHT;
+export const SOCIETY_PORTRAIT_LAYER = 28;
+export const SOCIETY_PORTRAIT_FOV = 30;
+export const SOCIETY_PORTRAITS_EVENT = 'society-portraits-updated';
 
 /**
  * Pure camera framing helper for 3:4 head-and-shoulders editorial portraits.
@@ -27,7 +27,7 @@ export function computePortraitCameraFrame({
   topY,
   height,
   facingYaw = 0,
-  fov = SB2_PORTRAIT_FOV,
+  fov = SOCIETY_PORTRAIT_FOV,
   yawOffset = 0.14,
 }) {
   const safeHeight = Math.max(1, Number.isFinite(height) ? height : 10.6);
@@ -66,7 +66,7 @@ export function computeVenusPortraitSignature(venusStyle, variant = 'B') {
 }
 
 /**
- * Builds a deterministic cache key for an SB² NPC member's current colorway and form.
+ * Builds a deterministic cache key for a Society NPC member's current colorway and form.
  */
 export function computeNpcPortraitSignature(memberId, colorRegistry, form = 'B') {
   const preset = colorRegistry?.get?.(memberId);
@@ -113,7 +113,7 @@ function isMeshEligibleForPortrait(node) {
   return true;
 }
 
-export function createSb2PortraitCache({
+export function createSocietyPortraitCache({
   THREE,
   scene,
   renderer,
@@ -123,27 +123,27 @@ export function createSb2PortraitCache({
   colorRegistry = null,
   renderMainFrame = null,
   onUpdate = null,
-  width = SB2_PORTRAIT_WIDTH,
-  height = SB2_PORTRAIT_HEIGHT,
+  width = SOCIETY_PORTRAIT_WIDTH,
+  height = SOCIETY_PORTRAIT_HEIGHT,
   createCanvas = null,
 }) {
   const cache = new Map(); // memberId -> { signature, dataUrl }
   const listeners = new Set();
   const aspect = width / height;
-  const portraitCamera = new THREE.PerspectiveCamera(SB2_PORTRAIT_FOV, aspect, 0.1, 200);
-  portraitCamera.layers.set(SB2_PORTRAIT_LAYER);
+  const portraitCamera = new THREE.PerspectiveCamera(SOCIETY_PORTRAIT_FOV, aspect, 0.1, 200);
+  portraitCamera.layers.set(SOCIETY_PORTRAIT_LAYER);
 
-  // Dedicated studio lights active exclusively on SB2_PORTRAIT_LAYER during snapshot capture.
+  // Dedicated studio lights active exclusively on SOCIETY_PORTRAIT_LAYER during snapshot capture.
   const lightRig = new THREE.Group();
-  lightRig.name = 'sb2-portrait-studio-lights';
+  lightRig.name = 'society-portrait-studio-lights';
   const hemiLight = new THREE.HemisphereLight(0xfff5ec, 0x261724, 1.35);
   const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.25);
   const rimLight = new THREE.DirectionalLight(0xf2bed6, 1.35);
   const fillLight = new THREE.DirectionalLight(0xdce8ff, 0.72);
-  hemiLight.layers.set(SB2_PORTRAIT_LAYER);
-  keyLight.layers.set(SB2_PORTRAIT_LAYER);
-  rimLight.layers.set(SB2_PORTRAIT_LAYER);
-  fillLight.layers.set(SB2_PORTRAIT_LAYER);
+  hemiLight.layers.set(SOCIETY_PORTRAIT_LAYER);
+  keyLight.layers.set(SOCIETY_PORTRAIT_LAYER);
+  rimLight.layers.set(SOCIETY_PORTRAIT_LAYER);
+  fillLight.layers.set(SOCIETY_PORTRAIT_LAYER);
   lightRig.add(hemiLight, keyLight, keyLight.target, rimLight, rimLight.target, fillLight, fillLight.target);
 
   const prevViewport = new THREE.Vector4();
@@ -193,12 +193,12 @@ export function createSb2PortraitCache({
       }
     }
     if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-      window.dispatchEvent(new CustomEvent(SB2_PORTRAITS_EVENT, { detail: snapshot }));
+      window.dispatchEvent(new CustomEvent(SOCIETY_PORTRAITS_EVENT, { detail: snapshot }));
     }
   }
 
   function getMemberSignature(memberId) {
-    if (memberId === 'sb2-venus') {
+    if (memberId === 'society-venus') {
       return computeVenusPortraitSignature(venusStyle, idiaPlayer?.variant || 'B');
     }
     return computeNpcPortraitSignature(memberId, colorRegistry, 'B');
@@ -321,7 +321,7 @@ export function createSb2PortraitCache({
     const prevAutoClear = renderer.autoClear;
 
     try {
-      for (const mesh of meshNodes) mesh.layers.enable(SB2_PORTRAIT_LAYER);
+      for (const mesh of meshNodes) mesh.layers.enable(SOCIETY_PORTRAIT_LAYER);
       scene.add(lightRig);
       scene.background = null;
       scene.fog = null;
@@ -349,7 +349,7 @@ export function createSb2PortraitCache({
       renderCount += 1;
       return encodeCanvasDataUrl(canvas);
     } finally {
-      for (const mesh of meshNodes) mesh.layers.disable(SB2_PORTRAIT_LAYER);
+      for (const mesh of meshNodes) mesh.layers.disable(SOCIETY_PORTRAIT_LAYER);
       scene.remove(lightRig);
       scene.background = prevBackground;
       scene.fog = prevFog;
@@ -383,8 +383,8 @@ export function createSb2PortraitCache({
         headWorldPos: head,
       });
       if (dataUrl) {
-        cache.set('sb2-venus', {
-          signature: getMemberSignature('sb2-venus'),
+        cache.set('society-venus', {
+          signature: getMemberSignature('society-venus'),
           dataUrl,
         });
       }
@@ -442,9 +442,9 @@ export function createSb2PortraitCache({
     }
   }
 
-  function ensurePortraits(memberIds = SB2_MEMBER_IDS, { force = false } = {}) {
+  function ensurePortraits(memberIds = SOCIETY_MEMBER_IDS, { force = false } = {}) {
     if (disposed) return Promise.resolve(getSnapshot());
-    const requested = [...new Set(memberIds)].filter(id => SB2_MEMBER_IDS.includes(id));
+    const requested = [...new Set(memberIds)].filter(id => SOCIETY_MEMBER_IDS.includes(id));
     const needed = force
       ? requested
       : requested.filter(id => !isCachedAndFresh(id));
@@ -457,7 +457,7 @@ export function createSb2PortraitCache({
         : requested.filter(id => !isCachedAndFresh(id));
       if (!stillNeeded.length) return getSnapshot();
 
-      const npcNeeded = stillNeeded.filter(id => SB2_NPC_MEMBER_IDS.includes(id));
+      const npcNeeded = stillNeeded.filter(id => SOCIETY_NPC_MEMBER_IDS.includes(id));
       if (npcNeeded.length && ensemble?.ensureMembers) {
         await ensemble.ensureMembers(npcNeeded, 'B');
       }
@@ -465,7 +465,7 @@ export function createSb2PortraitCache({
       let updatedAny = false;
       for (const id of stillNeeded) {
         if (disposed) break;
-        const result = id === 'sb2-venus'
+        const result = id === 'society-venus'
           ? await captureVenusPortrait()
           : await captureNpcPortrait(id);
         if (result) updatedAny = true;
@@ -478,7 +478,7 @@ export function createSb2PortraitCache({
       }
       return getSnapshot();
     }).catch(error => {
-      console.warn('Could not capture SB² character portraits:', error);
+      console.warn('Could not capture Society character portraits:', error);
       return getSnapshot();
     });
 
@@ -501,16 +501,16 @@ export function createSb2PortraitCache({
 
   // Invalidate and lazily refresh Venus's portrait whenever player customization changes.
   const unsubscribeVenusStyle = venusStyle?.subscribe?.(() => {
-    cache.delete('sb2-venus');
+    cache.delete('society-venus');
     if (idiaPlayer?.visibleModel) {
-      void ensurePortraits(['sb2-venus'], { force: true });
+      void ensurePortraits(['society-venus'], { force: true });
     }
   });
 
   // Invalidate affected NPC portraits if dev color presets are edited.
   const unsubscribeColors = colorRegistry?.subscribe?.(event => {
     if (event?.action === 'reset-all') {
-      for (const id of SB2_NPC_MEMBER_IDS) cache.delete(id);
+      for (const id of SOCIETY_NPC_MEMBER_IDS) cache.delete(id);
       return;
     }
     if (event?.memberId) {
@@ -528,7 +528,7 @@ export function createSb2PortraitCache({
 
   return {
     ensurePortraits,
-    ensureAll: options => ensurePortraits(SB2_MEMBER_IDS, options),
+    ensureAll: options => ensurePortraits(SOCIETY_MEMBER_IDS, options),
     invalidate,
     getPortrait: memberId => cache.get(memberId)?.dataUrl ?? null,
     getSnapshot,

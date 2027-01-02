@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useFundingTarget, useSisterhoodMission } from "./SisterhoodMissionContext";
-import { SISTERHOOD_MEMBERS } from "@/lib/sisterhood";
+import { useFundingTarget, useSocietyMission } from "./SocietyMissionContext";
+import { SOCIETY_MEMBERS } from "@/lib/society";
 import { playMoneyCounterTick } from "./counterAudio";
 import {
   bblUnitCost,
@@ -17,11 +17,10 @@ import {
   usd,
   type BronzeSale,
 } from "./funding";
-import { SisterhoodMemberLabel } from "./SisterhoodPortrait";
 import { readPreferences } from "../../public/episode-one/preferences";
 
 export default function VenusFund() {
-  const mission = useSisterhoodMission();
+  const mission = useSocietyMission();
   const [practiceSale, setPracticeSale] = useState<BronzeSale | null>(null);
   useEffect(() => {
     const preview = (event: Event) => setPracticeSale((event as CustomEvent<BronzeSale | null>).detail);
@@ -35,7 +34,7 @@ export default function VenusFund() {
   }, [missionTarget]);
 
   const selectedBeneficiaries = useMemo(
-    () => (mission && mission.beneficiaries.length > 0 ? mission.beneficiaries : [SISTERHOOD_MEMBERS[0]]),
+    () => (mission && mission.beneficiaries.length > 0 ? mission.beneficiaries : [SOCIETY_MEMBERS[0]]),
     [mission],
   );
   const unitCostUSD = mission?.unitCostUSD ?? bblUnitCost;
@@ -65,7 +64,7 @@ export default function VenusFund() {
     const beneficiaryCount = breakdown.totalCount;
     const progressMessage = beneficiaryCount === 1
       ? `You've funded ${percent}% of ${formatBeneficiaryPossessive(selectedBeneficiaries[0].displayName)} BBL!`
-      : `You've funded ${percent}% of SB²'s BBLs!`;
+      : `You've funded ${percent}% of the Society's BBLs!`;
 
     for (const sale of fund.sales.slice(previous.lots)) {
       const finalSale = sale === fund.sales[lots - 1];
@@ -216,7 +215,7 @@ export default function VenusFund() {
           <strong className="fund-balance">{usd(practiceSale ? Math.min(practiceSale.amount, target) : displayedBalance)}</strong>
           <span className="fund-target">OF {usd(target)}</span>
         </span>
-        {practiceSale && <span className="fund-practice-note">Practice · {Math.min(100, Math.round(practiceSale.amount / target * 100))}% toward SB²’s BBL fund · not saved</span>}
+        {practiceSale && <span className="fund-practice-note">Practice · {Math.min(100, Math.round(practiceSale.amount / target * 100))}% toward the Society’s BBL fund · not saved</span>}
         <span className="fund-chevron" aria-hidden="true">
           <svg viewBox="0 0 10 12">
             <path d="M2 1.5L8.5 6L2 10.5V1.5Z" fill="currentColor" />
@@ -230,7 +229,7 @@ export default function VenusFund() {
       >
         {displayedBeneficiarySummaryLabel}
       </span>
-      <ol className="fund-stages fund-beneficiaries" aria-label="Selected SB² beneficiaries">
+      <ol className="fund-stages fund-beneficiaries" aria-label="Selected Society beneficiaries">
         {breakdown.beneficiaries.map((entry, index) => {
           const reached = entry.status === "fully-funded";
           const isCurrent = breakdown.activeBeneficiaryIndex === index;
@@ -245,7 +244,7 @@ export default function VenusFund() {
             >
               <div className="fund-beneficiary-line">
                 <span className="fund-stage-name">
-                  <SisterhoodMemberLabel displayName={entry.displayName} />
+                  {entry.displayName}
                 </span>
                 <span className="fund-stage-cost">
                   {usd(entry.allocatedUSD)} / {dollars.format(entry.unitCostUSD)}

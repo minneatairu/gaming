@@ -48,7 +48,7 @@ const steps = [
   },
   {
     title: 'Liquidate',
-    text: 'Each Bronze sells automatically on pickup to fund the selected SB² beneficiaries in sequence. Open the BBL Fund to inspect each beneficiary’s funding milestones.',
+    text: 'Each Bronze sells automatically on pickup to fund the selected Society beneficiaries in sequence. Open the BBL Fund to inspect each beneficiary’s funding milestones.',
   },
 ];
 

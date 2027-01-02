@@ -87,8 +87,8 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
 
   const continuing = resolveMissionObjective({ active: true, announcing: false, collectedCount: 1, fundPercent: 35 });
   assert.equal(continuing.id, 'continue-funding');
-  assert.equal(formatObjectiveText(continuing), 'Continue funding SB²’s BBLs.');
-  assert.ok(continuing.segments.some(s => s.highlight && s.text === 'SB²’s BBLs'));
+  assert.equal(formatObjectiveText(continuing), 'Continue funding the Society’s BBLs.');
+  assert.ok(continuing.segments.some(s => s.highlight && s.text === 'the Society’s BBLs'));
 
   const continuingSingleVenus = resolveMissionObjective({
     active: true,
@@ -106,9 +106,9 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
     collectedCount: 1,
     fundPercent: 35,
     beneficiaryCount: 1,
-    soleBeneficiaryName: 'SB²-4',
+    soleBeneficiaryName: 'XCE$$IVE',
   });
-  assert.equal(formatObjectiveText(continuingSingleMember), 'Continue funding SB²-4’s BBL.');
+  assert.equal(formatObjectiveText(continuingSingleMember), 'Continue funding XCE$$IVE’s BBL.');
 
   assert.equal(resolveMissionObjective({ active: true, radioPlaying: true, blackout: true }), null);
 

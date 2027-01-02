@@ -13,7 +13,7 @@ import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v
 import { createMusic } from './home-music.js?v=drums-v1';
 import { createChant } from './home-chant.js?v=chant-v1';
 import { createCompany, createOperator, shotAt } from './home-circle.js?v=one-dance-v1';
-import { EARRING_NAMES } from './home-names.js?v=names-v2';
+import { EARRING_NAMES } from './home-names.js?v=society-v1';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 

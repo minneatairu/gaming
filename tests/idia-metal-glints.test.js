@@ -240,7 +240,7 @@ test('legFootFocusFactor activates on leg/foot focus shots and stays off on uppe
   assert.match(playerSrc, /shoeGlints/);
 });
 
-test('partitionJewelryMeshes separates earrings and necklaces across visuals and SB² accessory rigs', () => {
+test('partitionJewelryMeshes separates earrings and necklaces across visuals and Society accessory rigs', () => {
   const { partitionJewelryMeshes } = vm.runInNewContext(
     source.replaceAll('export function', 'function') + '\n({ partitionJewelryMeshes })',
   );
@@ -269,11 +269,11 @@ test('partitionJewelryMeshes separates earrings and necklaces across visuals and
 });
 
 test('Society members receive distinct, non-monotonous earring and necklace star flare profiles', () => {
-  const { getSb2MemberGlintProfile } = vm.runInNewContext(
-    source.replaceAll('export function', 'function') + '\n({ getSb2MemberGlintProfile })',
+  const { getSocietyMemberGlintProfile } = vm.runInNewContext(
+    source.replaceAll('export function', 'function') + '\n({ getSocietyMemberGlintProfile })',
   );
-  const memberIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
-  const profiles = memberIds.map(id => getSb2MemberGlintProfile(id));
+  const memberIds = ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'];
+  const profiles = memberIds.map(id => getSocietyMemberGlintProfile(id));
 
   // Every Society member must sparkle on both earrings and necklaces.
   for (const profile of profiles) {
@@ -287,7 +287,7 @@ test('Society members receive distinct, non-monotonous earring and necklace star
   const counts = new Set(profiles.map(p => p.slots.length));
   assert.equal(counts.size, memberIds.length, 'Expected unique star flare counts per Society member');
 
-  // Extraction motorcycle pair ($PENDA sb2-2 and CA$H sb2-3) must visibly contrast in count, zones, and cadence.
+  // Extraction motorcycle pair ($PENDA society-spenda and CA$H society-cash) must visibly contrast in count, zones, and cadence.
   const penda = profiles[0];
   const cash = profiles[1];
   assert.notEqual(penda.slots.length, cash.slots.length);
@@ -296,7 +296,7 @@ test('Society members receive distinct, non-monotonous earring and necklace star
   assert.notEqual(Math.sign(penda.spinRate), Math.sign(cash.spinRate));
 
   // Venus also includes dedicated necklace and earring slots.
-  const venus = getSb2MemberGlintProfile('sb2-venus');
+  const venus = getSocietyMemberGlintProfile('society-venus');
   assert.ok(venus.slots.some(s => s.kind === 'earrings'));
   assert.ok(venus.slots.some(s => s.kind === 'necklace'));
 });
@@ -352,8 +352,8 @@ test('spatial jewelry zones target distinct regions and multiple members share o
     SpriteMaterial,
     Sprite,
   };
-  const { createIdiaMetalGlints, buildJewelryGlintSlots, getSb2MemberGlintProfile } = vm.runInNewContext(
-    source.replaceAll('export function', 'function') + '\n({ createIdiaMetalGlints, buildJewelryGlintSlots, getSb2MemberGlintProfile })',
+  const { createIdiaMetalGlints, buildJewelryGlintSlots, getSocietyMemberGlintProfile } = vm.runInNewContext(
+    source.replaceAll('export function', 'function') + '\n({ createIdiaMetalGlints, buildJewelryGlintSlots, getSocietyMemberGlintProfile })',
     { document: fakeDocument },
   );
 
@@ -390,8 +390,8 @@ test('spatial jewelry zones target distinct regions and multiple members share o
   const jewelry = { earrings: [earMesh], necklace: [neckMesh], all: [earMesh, neckMesh] };
   const rootA = new Group();
   const rootB = new Group();
-  const pendaProfile = getSb2MemberGlintProfile('sb2-2');
-  const cashProfile = getSb2MemberGlintProfile('sb2-3');
+  const pendaProfile = getSocietyMemberGlintProfile('society-spenda');
+  const cashProfile = getSocietyMemberGlintProfile('society-cash');
 
   const glintsA = createIdiaMetalGlints({
     THREE, root: rootA, meshes: jewelry.all, slots: buildJewelryGlintSlots(jewelry, pendaProfile),
@@ -426,12 +426,12 @@ test('spatial jewelry zones target distinct regions and multiple members share o
   glintsB.dispose();
 });
 
-test('SB² characters and episode-one wire motorcycle rider glints even while ride pose is active', () => {
-  const sb2Src = fs.readFileSync('public/episode-one/sb2-characters.js', 'utf8');
+test('Society characters and episode-one wire motorcycle rider glints even while ride pose is active', () => {
+  const societySrc = fs.readFileSync('public/episode-one/society-characters.js', 'utf8');
   const episodeSrc = fs.readFileSync('public/episode-one.js', 'utf8');
-  assert.match(sb2Src, /updateJewelryGlints\(dt,\s*prepared\)/);
-  assert.match(sb2Src, /getSb2MemberGlintProfile\(memberId\)/);
-  assert.doesNotMatch(sb2Src, /if \(!active \|\| !root\.visible \|\| restoreRidePose\) return;/);
+  assert.match(societySrc, /updateJewelryGlints\(dt,\s*prepared\)/);
+  assert.match(societySrc, /getSocietyMemberGlintProfile\(memberId\)/);
+  assert.doesNotMatch(societySrc, /if \(!active \|\| !root\.visible \|\| restoreRidePose\) return;/);
   assert.match(episodeSrc, /if \(extractionRidersReady\) extractionRiderEnsemble\?\.update\?\.\(delta\);/);
   assert.match(episodeSrc, /departure\.ensemble\?\.update\?\.\(delta\);/);
 });
@@ -440,7 +440,7 @@ test('runway paces the title/loading walker and applies constant-width varying-l
   const runwaySrc = fs.readFileSync('public/episode-one/runway.js', 'utf8');
   assert.match(runwaySrc, /WALK_SPEED_SCALE\s*=\s*1\b/);
   assert.match(runwaySrc, /player\.mixer\.update\(dt \* \(exit \? EXIT_SPEED_SCALE : WALK_SPEED_SCALE\)\)/);
-  assert.match(runwaySrc, /getSb2MemberGlintProfile\('sb2-venus'\)/);
+  assert.match(runwaySrc, /getSocietyMemberGlintProfile\('society-venus'\)/);
   assert.match(runwaySrc, /getSharedStarGlintLengthTextures\(THREE\)/);
   assert.match(runwaySrc, /preserveRayWidth:\s*true/);
   assert.match(runwaySrc, /transparentCanvas:\s*true/);
@@ -527,8 +527,8 @@ test('dark-adaptation and NEPA contrast multiply active jewelry star flares beyo
   class Sprite { constructor(material) { this.material = material; this.layers = { enable() {} }; this.position = new Vector3(); this.scale = new Vector3(1, 1, 1); this.visible = false; } }
   class CanvasTexture {}
   const THREE = { SRGBColorSpace: 'srgb', AdditiveBlending: 'additive', CanvasTexture, Group, Vector3, SpriteMaterial, Sprite };
-  const { createIdiaMetalGlints, buildJewelryGlintSlots, getSb2MemberGlintProfile, getSharedStarGlintLengthTextures } = vm.runInNewContext(
-    source.replaceAll('export function', 'function') + '\n({ createIdiaMetalGlints, buildJewelryGlintSlots, getSb2MemberGlintProfile, getSharedStarGlintLengthTextures })',
+  const { createIdiaMetalGlints, buildJewelryGlintSlots, getSocietyMemberGlintProfile, getSharedStarGlintLengthTextures } = vm.runInNewContext(
+    source.replaceAll('export function', 'function') + '\n({ createIdiaMetalGlints, buildJewelryGlintSlots, getSocietyMemberGlintProfile, getSharedStarGlintLengthTextures })',
     { document: fakeDocument },
   );
 
@@ -540,7 +540,7 @@ test('dark-adaptation and NEPA contrast multiply active jewelry star flares beyo
   });
   const ear = makeMesh('ear');
   const neck = makeMesh('model.002');
-  const profile = getSb2MemberGlintProfile('sb2-venus');
+  const profile = getSocietyMemberGlintProfile('society-venus');
   const slots = buildJewelryGlintSlots({ earrings: [ear], necklace: [neck], all: [ear, neck] }, profile, { includeMultipliers: true });
   assert.equal(slots.length, profile.slots.length + 6, 'Expected 6 secondary multiplier facet slots');
 
@@ -661,18 +661,18 @@ test('street star flares respect depth testing, wall/vehicle line-of-sight, and 
   const {
     createIdiaMetalGlints,
     computeCharacterSelfVisibility,
-    getSb2MemberGlintProfile,
+    getSocietyMemberGlintProfile,
     buildJewelryGlintSlots,
   } = vm.runInNewContext(
-    source.replaceAll('export function', 'function') + '\n({ createIdiaMetalGlints, computeCharacterSelfVisibility, getSb2MemberGlintProfile, buildJewelryGlintSlots })',
+    source.replaceAll('export function', 'function') + '\n({ createIdiaMetalGlints, computeCharacterSelfVisibility, getSocietyMemberGlintProfile, buildJewelryGlintSlots })',
     { document: fakeDocument },
   );
 
-  // Every street jewelry hero & multiplier slot across Venus and SB² must enable depthTest.
+  // Every street jewelry hero & multiplier slot across Venus and Society must enable depthTest.
   const ear = { name: 'ear', isMesh: true, geometry: { attributes: { position: { count: 2, getX: i => i ? 1 : -1, getY: () => 0 } } } };
   const neck = { name: 'neck', isMesh: true, geometry: { attributes: { position: { count: 1, getX: () => 0, getY: () => 0 } } } };
-  for (const id of ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7']) {
-    const slots = buildJewelryGlintSlots({ earrings: [ear], necklace: [neck], all: [ear, neck] }, getSb2MemberGlintProfile(id), { includeMultipliers: true });
+  for (const id of ['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-bliss', 'society-desire', 'society-envy']) {
+    const slots = buildJewelryGlintSlots({ earrings: [ear], necklace: [neck], all: [ear, neck] }, getSocietyMemberGlintProfile(id), { includeMultipliers: true });
     assert.ok(slots.every(s => s.depthTest === true), `${id} slots must all use depthTest: true`);
   }
 

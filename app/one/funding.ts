@@ -202,14 +202,14 @@ export const individualBblMilestones: readonly FundingTier[] = tiersForTarget(bb
 
 export function formatBeneficiaryPossessive(displayName: string): string {
   const trimmed = displayName.trim();
-  if (!trimmed) return "SB²'s";
+  if (!trimmed) return "the Society's";
   const label = ["VENUS", "VENU$"].includes(trimmed.toUpperCase()) ? "Venus" : trimmed;
   return `${label}'s`;
 }
 
 /**
  * Allocates actual Bronze liquidation proceeds sequentially across the randomly selected
- * SB² beneficiaries (preserving their exact selection order) and across each beneficiary's
+ * Society beneficiaries (preserving their exact selection order) and across each beneficiary's
  * four individual BBL funding categories (Consultation, Deposit, Surgeon's Fee, Post-operative Care).
  */
 export function computeBeneficiaryProgress(

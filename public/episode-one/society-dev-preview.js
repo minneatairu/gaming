@@ -1,15 +1,15 @@
-// Temporary Development Preview & Performance Benchmark for SB² (Phase 4B.1).
+// Temporary Development Preview & Performance Benchmark for Society (Phase 4B.1).
 //
-// Displays all five SB² members together on Igùn Street under the live game lighting
+// Displays all five Society members together on Igùn Street under the live game lighting
 // environment, with VENUS centrally positioned, floating permanent identifiers, live
 // central color preset editing, independent animation & BBL transformation toggles,
 // and an automated 1-character vs 5-character performance benchmark.
 
 import {
-  SB2_MEMBER_BY_ID,
-  SB2_NPC_MEMBER_IDS,
-  SB2_PREVIEW_LINEUP_ORDER,
-} from './sb2-presets.js?v=necklace-model002-v1';
+  SOCIETY_MEMBER_BY_ID,
+  SOCIETY_NPC_MEMBER_IDS,
+  SOCIETY_PREVIEW_LINEUP_ORDER,
+} from './society-presets.js?v=society-v1';
 
 /**
  * Computes summary frame metrics from an array of frame duration samples (ms)
@@ -105,7 +105,7 @@ export function buildBenchmarkComparison(baseline, scenarios) {
   };
 }
 
-export function createSb2DevPreview({
+export function createSocietyDevPreview({
   THREE,
   root,
   renderer,
@@ -123,7 +123,7 @@ export function createSb2DevPreview({
   let active = false;
   let collapsed = false;
   let animationMode = 'idle'; // 'idle' | 'walk'
-  let selectedMemberId = 'sb2-2';
+  let selectedMemberId = 'society-spenda';
   let benchmarkRunning = false;
   let lastBenchmarkReport = null;
   let savedCamera = null;
@@ -185,23 +185,23 @@ export function createSb2DevPreview({
   function ensureDom() {
     if (overlayEl) return;
     overlayEl = document.createElement('div');
-    overlayEl.id = 'sb2-dev-preview';
-    overlayEl.className = 'sb2-dev-preview';
+    overlayEl.id = 'society-dev-preview';
+    overlayEl.className = 'society-dev-preview';
     overlayEl.hidden = true;
 
     // Minimal top-left spec badge
     const badge = document.createElement('div');
-    badge.className = 'sb2-preview-badge';
-    badge.innerHTML = '<strong>SB² CHARACTER PREVIEW</strong><span>Igùn Street Lighting · 5 Members</span>';
+    badge.className = 'society-preview-badge';
+    badge.innerHTML = '<strong>Society CHARACTER PREVIEW</strong><span>Igùn Street Lighting · 5 Members</span>';
 
     // Screen-space member identifier labels layer
     labelsLayer = document.createElement('div');
-    labelsLayer.className = 'sb2-preview-labels';
+    labelsLayer.className = 'society-preview-labels';
     labelsLayer.setAttribute('aria-hidden', 'true');
-    for (const id of SB2_PREVIEW_LINEUP_ORDER) {
-      const meta = SB2_MEMBER_BY_ID.get(id);
+    for (const id of SOCIETY_PREVIEW_LINEUP_ORDER) {
+      const meta = SOCIETY_MEMBER_BY_ID.get(id);
       const tag = document.createElement('div');
-      tag.className = id === 'sb2-venus' ? 'sb2-preview-label is-venus' : 'sb2-preview-label';
+      tag.className = id === 'society-venus' ? 'society-preview-label is-venus' : 'society-preview-label';
       tag.dataset.memberId = id;
       tag.textContent = meta.displayName;
       labelsLayer.append(tag);
@@ -210,11 +210,11 @@ export function createSb2DevPreview({
 
     // Collapsible bottom dock (zero viewport occlusion over the 3D characters)
     const dockWrap = document.createElement('div');
-    dockWrap.className = 'sb2-preview-dock-wrap';
+    dockWrap.className = 'society-preview-dock-wrap';
 
     toggleCollapseBtn = document.createElement('button');
     toggleCollapseBtn.type = 'button';
-    toggleCollapseBtn.className = 'sb2-preview-collapse-btn';
+    toggleCollapseBtn.className = 'society-preview-collapse-btn';
     toggleCollapseBtn.textContent = '▾ Hide Dev Dock';
     toggleCollapseBtn.addEventListener('click', () => {
       collapsed = !collapsed;
@@ -223,41 +223,41 @@ export function createSb2DevPreview({
     });
 
     dockEl = document.createElement('div');
-    dockEl.className = 'sb2-preview-dock';
+    dockEl.className = 'society-preview-dock';
 
     // Row 1: Animation + BBL per-member toggles + Exit
     const row1 = document.createElement('div');
-    row1.className = 'sb2-preview-row';
+    row1.className = 'society-preview-row';
 
     const animGroup = document.createElement('div');
-    animGroup.className = 'sb2-preview-group';
+    animGroup.className = 'society-preview-group';
     const animLabel = document.createElement('span');
-    animLabel.className = 'sb2-preview-group-label';
+    animLabel.className = 'society-preview-group-label';
     animLabel.textContent = 'Anim';
     animIdleBtn = document.createElement('button');
     animIdleBtn.type = 'button';
-    animIdleBtn.className = 'sb2-preview-btn is-active';
+    animIdleBtn.className = 'society-preview-btn is-active';
     animIdleBtn.textContent = 'Idle';
     animIdleBtn.addEventListener('click', () => setLineupAnimation('idle'));
     animWalkBtn = document.createElement('button');
     animWalkBtn.type = 'button';
-    animWalkBtn.className = 'sb2-preview-btn';
+    animWalkBtn.className = 'society-preview-btn';
     animWalkBtn.textContent = 'Walk All 5';
     animWalkBtn.addEventListener('click', () => setLineupAnimation('walk'));
     animGroup.append(animLabel, animIdleBtn, animWalkBtn);
 
     const bblGroup = document.createElement('div');
-    bblGroup.className = 'sb2-preview-group';
+    bblGroup.className = 'society-preview-group';
     const bblLabel = document.createElement('span');
-    bblLabel.className = 'sb2-preview-group-label';
+    bblLabel.className = 'society-preview-group-label';
     bblLabel.textContent = 'BBL (Q)';
     bblGroup.append(bblLabel);
 
-    for (const id of SB2_PREVIEW_LINEUP_ORDER) {
-      const meta = SB2_MEMBER_BY_ID.get(id);
+    for (const id of SOCIETY_PREVIEW_LINEUP_ORDER) {
+      const meta = SOCIETY_MEMBER_BY_ID.get(id);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'sb2-preview-btn sb2-preview-btn--compact';
+      btn.className = 'society-preview-btn society-preview-btn--compact';
       btn.dataset.bblMember = id;
       btn.textContent = meta.displayName;
       btn.setAttribute('aria-pressed', 'false');
@@ -268,7 +268,7 @@ export function createSb2DevPreview({
 
     const exitBtn = document.createElement('button');
     exitBtn.type = 'button';
-    exitBtn.className = 'sb2-preview-btn sb2-preview-btn--exit';
+    exitBtn.className = 'society-preview-btn society-preview-btn--exit';
     exitBtn.textContent = 'Exit Preview';
     exitBtn.addEventListener('click', () => close());
 
@@ -276,21 +276,21 @@ export function createSb2DevPreview({
 
     // Row 2: Central two-tone color preset editor + Benchmark trigger
     const row2 = document.createElement('div');
-    row2.className = 'sb2-preview-row';
+    row2.className = 'society-preview-row';
 
     const colorGroup = document.createElement('div');
-    colorGroup.className = 'sb2-preview-group';
+    colorGroup.className = 'society-preview-group';
     const colorLabel = document.createElement('span');
-    colorLabel.className = 'sb2-preview-group-label';
+    colorLabel.className = 'society-preview-group-label';
     colorLabel.textContent = 'Preset';
 
     memberSelectEl = document.createElement('select');
-    memberSelectEl.className = 'sb2-preview-select';
-    memberSelectEl.setAttribute('aria-label', 'Select SB² member preset');
-    for (const id of SB2_NPC_MEMBER_IDS) {
+    memberSelectEl.className = 'society-preview-select';
+    memberSelectEl.setAttribute('aria-label', 'Select Society member preset');
+    for (const id of SOCIETY_NPC_MEMBER_IDS) {
       const opt = document.createElement('option');
       opt.value = id;
-      opt.textContent = SB2_MEMBER_BY_ID.get(id).displayName;
+      opt.textContent = SOCIETY_MEMBER_BY_ID.get(id).displayName;
       memberSelectEl.append(opt);
     }
     memberSelectEl.value = selectedMemberId;
@@ -300,7 +300,7 @@ export function createSb2DevPreview({
     });
 
     const baseWrap = document.createElement('label');
-    baseWrap.className = 'sb2-preview-swatch';
+    baseWrap.className = 'society-preview-swatch';
     baseWrap.textContent = 'Base ';
     baseInputEl = document.createElement('input');
     baseInputEl.type = 'color';
@@ -312,7 +312,7 @@ export function createSb2DevPreview({
     baseWrap.append(baseInputEl, baseHexEl);
 
     const spotWrap = document.createElement('label');
-    spotWrap.className = 'sb2-preview-swatch';
+    spotWrap.className = 'society-preview-swatch';
     spotWrap.textContent = 'Spots ';
     spotInputEl = document.createElement('input');
     spotInputEl.type = 'color';
@@ -325,7 +325,7 @@ export function createSb2DevPreview({
 
     const resetColorsBtn = document.createElement('button');
     resetColorsBtn.type = 'button';
-    resetColorsBtn.className = 'sb2-preview-btn';
+    resetColorsBtn.className = 'society-preview-btn';
     resetColorsBtn.textContent = 'Reset Colors';
     resetColorsBtn.addEventListener('click', () => {
       ensemble.resetColors();
@@ -335,21 +335,21 @@ export function createSb2DevPreview({
     colorGroup.append(colorLabel, memberSelectEl, baseWrap, spotWrap, resetColorsBtn);
 
     const benchGroup = document.createElement('div');
-    benchGroup.className = 'sb2-preview-group';
+    benchGroup.className = 'society-preview-group';
     runBenchBtn = document.createElement('button');
     runBenchBtn.type = 'button';
-    runBenchBtn.className = 'sb2-preview-btn sb2-preview-btn--accent';
+    runBenchBtn.className = 'society-preview-btn society-preview-btn--accent';
     runBenchBtn.textContent = 'Run 1 vs 5 Benchmark';
     runBenchBtn.addEventListener('click', () => { void runBenchmark(); });
     telemetryEl = document.createElement('span');
-    telemetryEl.className = 'sb2-preview-telemetry';
+    telemetryEl.className = 'society-preview-telemetry';
     telemetryEl.textContent = 'FPS — · Calls — · Tris —';
     benchGroup.append(runBenchBtn, telemetryEl);
 
     row2.append(colorGroup, benchGroup);
 
     benchmarkOutEl = document.createElement('div');
-    benchmarkOutEl.className = 'sb2-preview-bench-out';
+    benchmarkOutEl.className = 'society-preview-bench-out';
     benchmarkOutEl.hidden = true;
 
     dockEl.append(row1, row2, benchmarkOutEl);
@@ -373,7 +373,7 @@ export function createSb2DevPreview({
 
   function syncBblButtons() {
     for (const [id, btn] of bblButtons) {
-      const transformed = id === 'sb2-venus'
+      const transformed = id === 'society-venus'
         ? idiaPlayer.variant === 'Q'
         : Boolean(ensemble.getMember(id)?.transformed);
       btn.setAttribute('aria-pressed', String(transformed));
@@ -386,8 +386,8 @@ export function createSb2DevPreview({
     animIdleBtn?.classList.toggle('is-active', animationMode === 'idle');
     animWalkBtn?.classList.toggle('is-active', animationMode === 'walk');
     const walking = animationMode === 'walk';
-    for (let i = 0; i < SB2_NPC_MEMBER_IDS.length; i++) {
-      const id = SB2_NPC_MEMBER_IDS[i];
+    for (let i = 0; i < SOCIETY_NPC_MEMBER_IDS.length; i++) {
+      const id = SOCIETY_NPC_MEMBER_IDS[i];
       ensemble.getMember(id)?.setAnimation(animationMode, {
         timeScale: 1,
         phaseOffset: walking ? i * 0.19 : 0,
@@ -399,7 +399,7 @@ export function createSb2DevPreview({
   }
 
   async function toggleMemberBbl(memberId) {
-    if (memberId === 'sb2-venus') {
+    if (memberId === 'society-venus') {
       const nextForm = idiaPlayer.variant === 'Q' ? 'B' : 'Q';
       await idiaPlayer.switchPlayer(nextForm);
       idiaPlayer.poseForCinematic(venusPreviewPos, venusPreviewYaw, 0, true, animationMode === 'walk');
@@ -417,11 +417,11 @@ export function createSb2DevPreview({
     const { width, height } = viewport();
     camera.updateMatrixWorld();
 
-    for (const id of SB2_PREVIEW_LINEUP_ORDER) {
+    for (const id of SOCIETY_PREVIEW_LINEUP_ORDER) {
       const node = labelNodes.get(id);
       if (!node) continue;
 
-      if (id === 'sb2-venus') {
+      if (id === 'society-venus') {
         if (!idiaPlayer.visibleModel) {
           node.hidden = true;
           continue;
@@ -503,7 +503,7 @@ export function createSb2DevPreview({
       staggerWalkPhases: true,
     });
 
-    const venusPlacement = placements.find(p => p.id === 'sb2-venus');
+    const venusPlacement = placements.find(p => p.id === 'society-venus');
     if (venusPlacement) {
       venusPreviewPos.set(venusPlacement.x, venusPlacement.y, venusPlacement.z);
       venusPreviewYaw = venusPlacement.yaw;
@@ -632,16 +632,16 @@ export function createSb2DevPreview({
 
       // Scenario 3: Independent BBL transformations (2 members in Quadrup 'Q', 3 in Biped 'B')
       await Promise.all([
-        ensemble.getMember('sb2-2').setBblForm('Q'),
-        ensemble.getMember('sb2-4').setBblForm('Q'),
+        ensemble.getMember('society-spenda').setBblForm('Q'),
+        ensemble.getMember('society-xcessive').setBblForm('Q'),
       ]);
       syncBblButtons();
       const mixedBbl = await sampleFrames('all-five-mixed-bbl', 5, sampleCount);
 
       // Restore all NPCs to Biped 'B' idle cleanly after benchmark
       await Promise.all([
-        ensemble.getMember('sb2-2').setBblForm('B'),
-        ensemble.getMember('sb2-4').setBblForm('B'),
+        ensemble.getMember('society-spenda').setBblForm('B'),
+        ensemble.getMember('society-xcessive').setBblForm('B'),
       ]);
       setLineupAnimation('idle');
       syncBblButtons();
@@ -663,7 +663,7 @@ export function createSb2DevPreview({
         benchmarkOutEl.hidden = false;
       }
 
-      console.info('[SB² Performance Benchmark]', report);
+      console.info('[Society Performance Benchmark]', report);
       return report;
     } finally {
       benchmarkRunning = false;

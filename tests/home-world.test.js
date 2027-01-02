@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { EARRING_NAMES } from '../public/episode-one/home-names.js';
-import { SB2_PERMANENT_MEMBERS } from '../public/episode-one/sb2-presets.js';
+import { SOCIETY_PERMANENT_MEMBERS } from '../public/episode-one/society-presets.js';
 import { doorLine } from '../public/episode-one/exit-door.js';
 import { HOME, HOME_VIEW, MEMBERS, ROAM, STAGE, circleSpeed, edgeNear, holdNear, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
 
@@ -233,7 +233,7 @@ test('the leopards wear the CUPIDs\' own earring: whole on Venus, and lighter, w
   assert.equal(pieces('whole'), 25000);
   assert.equal(EARRING_NAMES.length, MEMBERS.length);
   assert.equal(new Set(EARRING_NAMES).size, MEMBERS.length);
-  const sisters = SB2_PERMANENT_MEMBERS.filter(one => !one.isPlayableLeader).map(one => one.displayName);
+  const sisters = SOCIETY_PERMANENT_MEMBERS.filter(one => !one.isPlayableLeader).map(one => one.displayName);
   for (const name of sisters) assert.ok(EARRING_NAMES.some(one => one.toUpperCase() === name), name);
   assert.equal(EARRING_NAMES[MEMBERS.findIndex(({ color }) => color === 0x00ff66)], 'Env££', 'the green one is envy');
   assert.equal(EARRING_NAMES.filter(name => !name).length, 1, 'one wears a plain hoop');
