@@ -22,7 +22,7 @@ const HEEL = [
 ];
 const POST = { across: .1870, along: .0600 }; // Between her big toe and the next.
 // Each sandal strap crosses in one flat plane: where it meets the sole, and where it crosses the top of her foot.
-const SANDAL = [{ end: -.0060, over: [.0280, .0900] }, { end: -.1020, over: [-.0250, .1720] }];
+const SANDAL = [{ end: .0240, over: [.0530, .0760] }, { end: -.1020, over: [-.0250, .1720] }];
 const BAND = { wide: .0072, thick: .0040 };
 const STRAP = { back: -.1250, narrow: .0066, wide: .0112, thick: .0042 }; // Widths are half the strap's.
 

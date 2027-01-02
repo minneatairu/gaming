@@ -1,4 +1,4 @@
-import { jewelryOptions, options } from './style-options.js?v=sandals-v1';
+import { jewelryOptions, options } from './style-options.js?v=sandals-v2';
 import { PRINT_SAMPLED } from './seamless-print.js?v=seamless-v1';
 
 const storageKey = 'bbl.venus.style.v1';

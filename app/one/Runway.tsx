@@ -49,7 +49,7 @@ export default function Runway({ visible, exiting = false, onExit }: {
   }, []);
   const loading = useRef<Promise<RunwayScene | null> | undefined>(undefined);
   useEffect(() => {
-    const url = '/episode-one/runway.js?v=sandals-v1';
+    const url = '/episode-one/runway.js?v=sandals-v2';
     let disposed = false;
     loading.current = import(/* webpackIgnore: true */ url)
       .then(module => disposed ? null : module.loadRunway())
