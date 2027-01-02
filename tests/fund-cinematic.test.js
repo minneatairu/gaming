@@ -29,10 +29,6 @@ const sisterhoodContext = loadTs('app/one/SisterhoodMissionContext.tsx', {
 const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
   '@/lib/sisterhood': sisterhood,
 });
-const usernameMod = loadTs('app/one/username.ts');
-const playerUsernameMod = loadTs('app/one/PlayerUsername.tsx', {
-  './username': usernameMod,
-});
 const gameButton = loadTs('components/GameButton.tsx', {});
 const missionBriefingMod = loadTs('app/one/MissionBriefing.tsx', {
   '@/components/GameButton': gameButton,
@@ -40,8 +36,6 @@ const missionBriefingMod = loadTs('app/one/MissionBriefing.tsx', {
   './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
   './funding': funding,
   './SisterhoodMissionContext': sisterhoodContext,
-  './PlayerUsername': playerUsernameMod,
-  './username': usernameMod,
   './SisterhoodPortrait': sisterhoodPortrait,
   './missionHints': loadTs('app/one/missionHints.ts'),
 });
@@ -166,7 +160,6 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
   let beginEpisodeCalls = 0;
   let startMissionBriefingCalls = 0;
   let visitor;
-  let assignedUsername = null;
 
   const state = [];
   let cursor = 0;
@@ -240,22 +233,10 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
         useSisterhoodMission: () => null,
         useFundingTarget: () => funding.goal,
       },
-      './PlayerUsername': {
-        PlayerUsernameContext: React.createContext(null),
-        usePlayerUsername: () => assignedUsername,
-      },
-      './username': usernameMod,
       './SisterhoodPortrait': sisterhoodPortrait,
       './missionHints': loadTs('app/one/missionHints.ts'),
     }),
     './AuctionItem': { AuctionContext: React.createContext([]) },
-    './PlayerUsername': { PlayerUsernameContext: React.createContext(null) },
-    './username': {
-      pickUsernamePrompt: () => 'Your alias is Unconditional + the last thing you ate.',
-      readStoredUsername: () => assignedUsername,
-      saveUsername: value => (assignedUsername = value),
-    },
-    './UsernameCreation': { default: ({ onConfirm }) => React.createElement('button', { type: 'button', onClick: () => onConfirm('Unconditional_Guava') }, 'CONTINUE') },
     './restitutionFmBronzeSelection': { createRestitutionFmBronzeSelection: () => ({ eligible: [], ineligible: [] }) },
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': loadTs('app/auctioneer/proceeds.ts', {}),
@@ -341,8 +322,6 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
   const [, cinematicSection] = render();
   findButton('Skip', cinematicSection)();
   await findButton('FUND', render()[1])();
-  assert.equal(assignedUsername, null, 'FUND does not create a player name');
-  assert.equal(assignedUsername, null);
 
   const [shot8Scene, shot8Section] = render();
   const initialBeneficiaries = shot8Scene.props['data-mission-beneficiaries'];
@@ -374,7 +353,6 @@ test('Skipping the unified mission preserves beneficiaries and target and procee
   const [afterSkipScene, afterSkipSection] = render();
   assert.equal(afterSkipScene.props['data-mission-beneficiaries'], initialBeneficiaries, 'Skip must never rerandomize beneficiaries');
   assert.equal(afterSkipScene.props['data-funding-target'], initialTarget, 'Skip must never alter funding target');
-  assert.equal(assignedUsername, null, 'Shot 8 skip must not create a player name');
   assert.equal(afterSkipSection.props['data-briefing-shot'], '8', 'no redundant second mission screen');
   assert.equal(afterSkipSection.props['data-briefing-phase'], 'handoff');
   assert.equal(afterSkipSection.props['data-bbl-cinematic'], undefined, 'letterboxing retracts for the gameplay handoff');

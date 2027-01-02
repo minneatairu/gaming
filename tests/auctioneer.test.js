@@ -107,10 +107,8 @@ test('the HUD caption omits the price while the catalogue and pickup payload ret
       '../one/restitutionFmBronzeSelection': () => ({ createCatalogueRestitutionFmSelection: () => ({ eligible: [], ineligible: [] }) }),
       './useAuctioneer': () => ({ useAuctioneer: () => ({ playing: true, captions: true, active }) }),
       './RestitutionFmPlayer': () => ({ default: () => null }),
-      './radioHistory': () => renderModule('app/one/radioHistory.ts'),
       './restitutionFmScript': () => ({ bronzeAnnouncementScript: () => '' }),
       '../../public/episode-one/preferences': () => renderModule('public/episode-one/preferences.js'),
-      './radioWaveform': () => renderModule('app/one/radioWaveform.ts'),
       './RestitutionRadioHud': () => renderModule('app/one/RestitutionRadioHud.tsx'),
     };
     new Function('exports', 'require', ts.transpileModule(require('node:fs').readFileSync(file, 'utf8'), {

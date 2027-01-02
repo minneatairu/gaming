@@ -62,18 +62,6 @@
             -webkit-text-stroke: 0;
         }
 
-        .scene-film-grain {
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            opacity: 0.62;
-            mix-blend-mode: overlay;
-            image-rendering: pixelated;
-        }
-
         @keyframes video-glitch-twitch {
             0% { transform: translate(0, 0) scale(1) skew(0deg); clip-path: inset(0 0 0 0); }
             20% { transform: translate(-14px, 6px) scale(1.02) skew(-3deg); clip-path: inset(12% 0 60% 0); }
@@ -6803,72 +6791,8 @@ dialog#tactical-map-dialog:not([open]) {
     .mission--hold .hold-statement { font-size: clamp(0.86rem, 3.2dvh, 1.15rem); }
     .mission--hold .hold-reconsider { font-size: clamp(0.82rem, 2.8dvh, 1rem); min-height: 30px; }
 }
-
-/* ============================================================================
-   FUND Branch — Cinematic Username Creation (before Shot 8 reveal)
-   ============================================================================ */
-.episode-entry[data-username],
-.episode-entry:has([data-screen="username"]) {
-    overflow: hidden;
-    background: transparent;
-}
-.episode-entry[data-username]::before,
-.episode-entry:has([data-screen="username"])::before {
-    display: none;
-}
-.episode-entry[data-username] .prologue-page[data-screen="username"] {
-    position: relative;
-    isolation: isolate;
-    width: 100%;
-    height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-    align-items: flex-start;
-    justify-content: center;
-    text-align: left;
-    padding:
-        calc(var(--bbl-letterbox-height, 9%) + clamp(16px, 3dvh, 36px))
-        clamp(28px, 7.5vw, 112px)
-        calc(var(--bbl-letterbox-height, 9%) + max(20px, env(safe-area-inset-bottom), 3dvh));
-    -webkit-text-stroke: 0;
-    paint-order: normal;
-    text-shadow: none;
-}
 /* Subtle left-side directional scrim keeps cream typography legible while leaving Venus's 3D portrait unobstructed on the right. */
-.episode-entry[data-username] .prologue-page[data-screen="username"]::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background: linear-gradient(
-        90deg,
-        rgb(6 4 6 / 68%) 0%,
-        rgb(6 4 6 / 44%) 36%,
-        rgb(6 4 6 / 12%) 58%,
-        rgb(6 4 6 / 0%) 76%
-    );
-    transition: opacity 380ms ease-out;
-}
 /* Smooth dissolve veil matching Shot 8's studio backdrop on CONTINUE. */
-.episode-entry[data-username] .prologue-page[data-screen="username"]::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    opacity: 0;
-    background: radial-gradient(
-        ellipse 86% 78% at 50% 48%,
-        #130f12 0%,
-        #070607 68%,
-        #040304 100%
-    );
-    transition: opacity 400ms ease-out;
-}
-.episode-entry[data-username][data-username-exiting="true"] .prologue-page[data-screen="username"]::after {
-    opacity: 1;
-}
 .mission--username {
     position: relative;
     z-index: 1;
@@ -6880,181 +6804,9 @@ dialog#tactical-map-dialog:not([open]) {
     padding-block: 0;
     gap: 0;
 }
-.username-creation-stage {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    width: 100%;
-    gap: clamp(10px, 2dvh, 20px);
-    text-align: left;
-    opacity: 1;
-    transform: translateY(0);
-    transition: opacity 340ms ease-out, transform 340ms ease-out;
-}
-.username-creation-stage[data-exiting="true"] {
-    opacity: 0;
-    transform: translateY(-6px);
-    pointer-events: none;
-}
-.username-creation-heading {
-    margin: 0;
-    color: #faf4e8;
-    font-family: var(--app-font);
-    font-size: clamp(1.45rem, min(3vw, 4.3dvh), 2.75rem);
-    font-weight: 600;
-    line-height: 1.14;
-    letter-spacing: 0.01em;
-    -webkit-text-stroke: 0;
-    text-shadow: 0 3px 22px rgb(0 0 0 / 80%);
-}
-.username-creation-prompt {
-    margin: 0;
-    color: #f4e6d0;
-    font-family: var(--app-font);
-    font-size: clamp(1rem, min(1.85vw, 2.5dvh), 1.45rem);
-    font-weight: 500;
-    line-height: 1.3;
-    letter-spacing: 0.012em;
-    text-wrap: balance;
-    text-shadow: 0 2px 16px rgb(0 0 0 / 78%);
-}
-.username-creation-field {
-    display: inline-flex;
-    align-items: baseline;
-    justify-content: flex-start;
-    width: min(100%, 26rem);
-    margin-top: clamp(2px, 0.8dvh, 8px);
-    padding: 4px 0 7px;
-    border: 0;
-    border-radius: 0;
-    border-bottom: 1.5px solid rgb(233 181 203 / 62%);
-    background: transparent;
-    box-shadow: none;
-    cursor: text;
-    transition: border-color 180ms ease;
-}
-.username-creation-field:focus-within {
-    border-bottom-color: rgb(233 181 203 / 82%);
-}
-.username-creation-prefix {
-    flex: none;
-    color: #E9B5CB;
-    font-family: var(--app-font);
-    font-size: clamp(1.1rem, min(2.15vw, 2.9dvh), 1.7rem);
-    font-weight: 700;
-    letter-spacing: 0.015em;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 78%);
-    user-select: none;
-}
-.username-creation-input {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: clamp(6rem, 12vw, 11rem);
-    padding: 0;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    outline: none;
-    background: transparent;
-    box-shadow: none;
-    color: #faf4e8;
-    caret-color: #faf4e8;
-    font-family: var(--app-font);
-    font-size: clamp(1.1rem, min(2.15vw, 2.9dvh), 1.7rem);
-    font-weight: 700;
-    letter-spacing: 0.015em;
-    line-height: 1.2;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 78%);
-    appearance: none;
-    -webkit-appearance: none;
-}
-.username-creation-input:focus,
-.username-creation-input:focus-visible {
-    border: 0;
-    outline: none;
-    background: transparent;
-    box-shadow: none;
-}
-.username-creation-continue {
-    margin-top: clamp(6px, 1.4dvh, 14px);
-    padding: 6px 12px 6px 0;
-    justify-content: flex-start;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    color: #faf4e8;
-    font-size: clamp(1.1rem, min(2.2vw, 3dvh), 1.75rem);
-}
-.username-creation-continue[data-selected="true"] {
-    color: #faf4e8;
-    transform: none;
-}
-.username-creation-continue:not(:disabled):hover,
-.username-creation-continue:not(:disabled):focus-visible {
-    color: #E9B5CB;
-    transform: translateX(3px);
-}
-.username-creation-continue:not(:disabled):focus-visible {
-    outline: 2px solid #E9B5CB;
-    outline-offset: 6px;
-}
-.username-creation-continue:not(:disabled):hover .intro-decision-chevron,
-.username-creation-continue:not(:disabled):focus-visible .intro-decision-chevron {
-    opacity: 1;
-    transform: translateX(0);
-}
-.username-creation-continue:disabled {
-    color: rgb(244 230 208 / 38%);
-    opacity: 0.45;
-    transform: none;
-    cursor: default;
-}
 @media (max-width: 780px) {
-    .episode-entry[data-username] .prologue-page[data-screen="username"] {
-        padding-inline: clamp(20px, 6vw, 40px);
-    }
-    .episode-entry[data-username] .prologue-page[data-screen="username"]::before {
-        background: linear-gradient(
-            90deg,
-            rgb(6 4 6 / 74%) 0%,
-            rgb(6 4 6 / 50%) 56%,
-            rgb(6 4 6 / 18%) 100%
-        );
-    }
     .mission--username {
         max-width: min(84vw, 26rem);
-    }
-}
-@media (max-height: 530px) and (orientation: landscape) {
-    .episode-entry[data-username] .prologue-page[data-screen="username"] {
-        padding-top: calc(var(--bbl-letterbox-height, 9%) + 10px);
-        padding-bottom: calc(var(--bbl-letterbox-height, 9%) + max(10px, env(safe-area-inset-bottom)));
-    }
-    .username-creation-stage {
-        gap: clamp(6px, 1.6dvh, 12px);
-    }
-    .username-creation-heading {
-        font-size: clamp(1.1rem, 4.2dvh, 1.7rem);
-    }
-    .username-creation-prompt {
-        font-size: clamp(0.88rem, 3dvh, 1.15rem);
-    }
-    .username-creation-prefix,
-    .username-creation-input {
-        font-size: clamp(0.95rem, 3.4dvh, 1.3rem);
-    }
-    .username-creation-continue {
-        margin-top: 0;
-        font-size: clamp(0.95rem, 3.4dvh, 1.3rem);
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .episode-entry[data-username] .prologue-page[data-screen="username"]::before,
-    .episode-entry[data-username] .prologue-page[data-screen="username"]::after,
-    .username-creation-stage {
-        transition-duration: 1ms;
     }
 }
 
@@ -7262,8 +7014,6 @@ dialog#tactical-map-dialog:not([open]) {
 }
 .certificate-name-stage { width: 100%; }
 .certificate-name-stage .mission--username { width: 100%; max-width: none; }
-.certificate-name-stage .username-creation-stage { width: min(100%, 760px); margin-inline: auto; }
-.certificate-name-stage .username-creation-heading { font-size: clamp(1.8rem, 4vw, 3.6rem); }
 
 /* Live population belongs to the expanded map; gameplay keeps the commentary visible. */
 #tactical-map-dialog #game-population {
@@ -7283,7 +7033,6 @@ dialog#tactical-map-dialog:not([open]) {
 
 #tactical-map-dialog .tactical-map-heading { flex-wrap: wrap; }
 #tactical-map-dialog .tactical-map-heading #game-population { flex-basis: 100%; }
-.certificate-name-stage .username-creation-input { min-width: 0; width: 0; }
 
 #restitution-radio-hud { --radio-hud-gap: 4px; flex-direction: column; align-items: flex-start; gap: var(--radio-hud-gap); pointer-events: auto; }
 .radio-toggle {

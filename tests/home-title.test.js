@@ -51,8 +51,6 @@ const sisterhoodModule = load('lib/sisterhood.ts', {});
 const sisterhoodContextModule = load('app/one/SisterhoodMissionContext.tsx', {
   '@/lib/sisterhood': sisterhoodModule,
 });
-const usernameModule = load('app/one/username.ts', {});
-const playerUsernameModule = load('app/one/PlayerUsername.tsx', { './username': usernameModule });
 const auctionImports = {
   '@/components/GameButton': gameButton,
   '@/components/GameMenu': gameMenu,
@@ -77,8 +75,6 @@ const auctionImports = {
     './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
     './funding': load('app/one/funding.ts', {}),
     './SisterhoodMissionContext': sisterhoodContextModule,
-    './PlayerUsername': playerUsernameModule,
-    './username': usernameModule,
     './SisterhoodPortrait': load('app/one/SisterhoodPortrait.tsx', { '@/lib/sisterhood': sisterhoodModule }),
     './missionHints': load('app/one/missionHints.ts', {}),
   }),
@@ -87,14 +83,10 @@ const auctionImports = {
     '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
     '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
     '../auctioneer/useAuctioneer': {}, '../auctioneer/catalogue.module.css': {},
-    './radioHistory': load('app/one/radioHistory.ts', {}),
     './RestitutionFmPlayer': { default: () => null },
     './restitutionFmScript': load('app/one/restitutionFmScript.ts', {}),
-    './RestitutionRadioHud': load('app/one/RestitutionRadioHud.tsx', { './radioHistory': load('app/one/radioHistory.ts', {}), '../../public/episode-one/preferences': preferencesModule }),
+    './RestitutionRadioHud': load('app/one/RestitutionRadioHud.tsx', { '../../public/episode-one/preferences': preferencesModule }),
   }),
-  './PlayerUsername': playerUsernameModule,
-  './username': usernameModule,
-  './UsernameCreation': load('app/one/UsernameCreation.tsx', { './username': usernameModule }),
   './restitutionFmBronzeSelection': { createRestitutionFmBronzeSelection: () => ({ eligible: [], ineligible: [] }) },
   './restitutionFmBroadcastDirector': load('app/one/restitutionFmBroadcastDirector.ts', {
     './restitutionFmBronzeSelection': load('app/one/restitutionFmBronzeSelection.ts', {
@@ -386,19 +378,6 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   });
   let assignedUsername = null;
   const info = { open: true, close() { this.open = false; } };
-  const usernameStoreModule = load('app/one/username.ts', {}, {
-    localStorage: {
-      getItem: key => key === 'unconditional-username' ? assignedUsername : null,
-      setItem: (key, value) => {
-        if (key === 'unconditional-username') assignedUsername = value;
-        else assert.fail('unexpected username cache write');
-      },
-    },
-  });
-  const usernameCreationWithHooks = load('app/one/UsernameCreation.tsx', {
-    react: overlayHooks,
-    './username': usernameStoreModule,
-  });
   const loadingScreenWithHooks = load('app/one/LoadingScreen.tsx', {
     react: overlayHooks,
     './loadingScreenAssets': auctionImports['./loadingScreenAssets'],
@@ -423,8 +402,6 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
     react: hooks,
     './LoadingScreen': loadingScreenWithHooks,
     './IntroCinematicOverlay': overlayWithHooks,
-    './username': usernameStoreModule,
-    './UsernameCreation': usernameCreationWithHooks,
     [episodeMainUrl]: fakeSceneModule,
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
