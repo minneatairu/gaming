@@ -26,7 +26,7 @@ Stage 3 reveals the minimap and a temporary marker, using the existing pickup an
 
 Stage 4 relocates one existing CUPID to a clear nearby walkway and uses its normal navigation, walking animation and physical contact to approach Venus. Other CUPIDs remain passive and encirclement is disabled. Evasion requires accepted, non-riding movement and sustained separation. The selected CUPID's original position and behavior are restored after success or skip.
 
-Successful evasion completes `TUTORIAL 4/4`. Cleanup removes temporary markers, practice transactions and CUPID behavior, restores the full HUD and immediately starts regular gameplay while freestanding CHAPTER I / THE LIQUIDATION typography briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties, CUPID behavior and randomized NEPA schedule activate as the title appears. The scene, player position and camera remain intact.
+Successful evasion completes `TUTORIAL 4/4`. Cleanup removes temporary markers, practice transactions and CUPID behavior, restores the full HUD and immediately starts regular gameplay while the freestanding title The Liquidation briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties, CUPID behavior and randomized NEPA schedule activate as the title appears. The scene, player position and camera remain intact.
 
 There is no NEPA exercise or scripted outage in the tutorial. Normal gameplay retains the existing power system, outage effects, radio reactions and night vision. Replay restores the saved power state and remaining NEPA interval when it ends.
 

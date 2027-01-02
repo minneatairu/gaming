@@ -3087,7 +3087,7 @@ body[data-pause-menu="open"] :is(
 }
 .prologue-kicker { padding-left: .23em; }
 .prologue-page[data-screen=title] { gap: 0; overflow-x: clip; }
-.intro-title, .mission-chapter-name {
+.intro-title, .mission-title-name {
     font-family: "strenuous", sans-serif;
     font-style: normal;
     font-weight: 900;
@@ -7210,7 +7210,7 @@ dialog#tactical-map-dialog:not([open]) {
 .nepa-lightbulb { width: 18px; height: 18px; flex: none; transition: color 300ms ease, filter 300ms ease; }
 .nepa-lightbulb[data-powered="true"] { color: #fed959; filter: drop-shadow(0 0 4px rgb(254 217 89 / 50%)); }
 .nepa-lightbulb[data-powered="false"] { color: #888; filter: none; }
-/* Give the chapter typography its own beat before revealing the gameplay HUD. */
+/* Give the title its own beat before revealing the gameplay HUD. */
 .episode-one[data-mission-start="title"] :is(
     #episode-hud, [data-tutorial-hud], #controls-container, #street-read-prompt,
     #scene-status-notice, #idia-player-status, #cupid-performance-notice,
@@ -7243,11 +7243,10 @@ dialog#tactical-map-dialog:not([open]) {
     font-family: var(--app-font); text-align: center;
     color: #faf4e8; background: none; border: 0; box-shadow: none;
     text-shadow: 0 2px 12px rgb(0 0 0 / 80%); -webkit-text-stroke: 0;
-    animation: mission-chapter-title 3.2s ease-in-out both;
+    animation: mission-title-fade 3.2s ease-in-out both;
 }
-.mission-chapter-number { font-size: clamp(.85rem, 1.6vw, 1.2rem); font-weight: 800; letter-spacing: .24em; text-transform: uppercase; }
-.mission-chapter-name { font-size: clamp(1.6rem, 5vw, 4.4rem); line-height: 1.1; letter-spacing: .04em; text-transform: none; }
-@keyframes mission-chapter-title {
+.mission-title-name { font-size: clamp(1.6rem, 5vw, 4.4rem); line-height: 1.1; letter-spacing: .04em; text-transform: none; }
+@keyframes mission-title-fade {
     0%, 100% { opacity: 0; }
     15%, 75% { opacity: 1; }
 }

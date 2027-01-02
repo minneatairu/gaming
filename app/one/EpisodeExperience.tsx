@@ -30,8 +30,7 @@ export default function EpisodeExperience() {
         <button id="skip-gameplay-tutorial" type="button">SKIP TUTORIAL <kbd id="gameplay-tutorial-skip-hint" hidden>View</kbd></button>
       </div>
       <h1 id="mission-start" role="status" aria-live="polite" aria-atomic="true" hidden>
-        <span className="mission-chapter-number">CHAPTER I</span>
-        <span className="mission-chapter-name">The Liquidation</span>
+        <span className="mission-title-name">The Liquidation</span>
       </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         <div id="idia-stick" role="img" aria-label="Thumbstick: push to move Venus"><span /></div>
@@ -105,7 +104,7 @@ export default function EpisodeExperience() {
             ))}
           </div>
         </aside>
-        <div id="episode-timecode" data-tutorial-hud="mission-clock" role="timer" aria-label="Chapter I time remaining">10:00</div>
+        <div id="episode-timecode" data-tutorial-hud="mission-clock" role="timer" aria-label="Time remaining">10:00</div>
         <PowerupsHud />
         <MissionGuidance />
         <VenusFund />
