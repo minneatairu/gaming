@@ -2,8 +2,8 @@ import { LEAP, leapShot } from './exit-leap.js?v=exit-leap-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { lengthenArms } from './venus-arms.js?v=proportions-v1';
 import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
-import { mendSkin } from './venus-mend.js?v=armpits-v1';
-import { shapeArmpits } from './venus-armpits.js?v=armpits-v1';
+import { mendSkin } from './venus-mend.js?v=nape-v1';
+import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
 import { seamlessPrint } from './seamless-print.js?v=seamless-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
@@ -1741,7 +1741,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     if (variant === 'B') animations = lengthenArms(THREE, model, animations);
     const hands = variant === 'B' ? giveHands(THREE, model) : null;
     if (hands) {
-      mendSkin(THREE, hands.body);
+      mendSkin(THREE, hands.body, model.getObjectByName('model002'));
       shapeArmpits(THREE, hands.body);
     }
     const shoes = [];

@@ -1,7 +1,7 @@
 // Venus was modelled with her arms fused to her ribs far below where an armpit sits, and with her ribs partly
 // held by her arms, so raising an arm drew a web of skin out from her side.
 // Places are in the pose she was modelled in, with `x` measured outward from the middle of her body.
-import { patch, ramp } from './venus-mend.js?v=armpits-v1';
+import { patch, ramp } from './venus-mend.js?v=nape-v1';
 
 const MIDDLE = .021;
 const CREASE = { x: .157, y: 1.462, z: -.045 }; // Where her arm meets her side.

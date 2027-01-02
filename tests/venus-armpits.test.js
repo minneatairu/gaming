@@ -48,5 +48,5 @@ test('her armpit is raised, her ribs stay with her chest and the weights still a
 
 test('only Venus on two legs gets them, after her skin is mended', () => {
   const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
-  assert.match(player, /if \(hands\) \{\s+mendSkin\(THREE, hands\.body\);\s+shapeArmpits\(THREE, hands\.body\);/);
+  assert.match(player, /if \(hands\) \{\s+mendSkin\(THREE, hands\.body, model\.getObjectByName\('model002'\)\);\s+shapeArmpits\(THREE, hands\.body\);/);
 });

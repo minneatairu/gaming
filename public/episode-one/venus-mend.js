@@ -1,9 +1,29 @@
 // The model has a hole torn in the outside of Venus's right thigh, a pucker in the skin behind it, and a
-// neck crumpled into ridges.
+// neck crumpled into ridges and pinched in at the back.
 // Places are in the pose she was modelled in. Her geometry must already be her own, not her sisters'.
 const HOLE = { at: [-.256, 1.112, -.009], reach: .075 };
 const PUCKER = { at: [-.264, 1.145, -.066], reach: .014 };
 const NECK = { at: [.02, 1.75, -.02], reach: .14 };
+
+// How far the back and sides of her neck stand from a line up its middle, going up in steps of .015.
+// Each row is at an angle from straight behind her, her right side first.
+const NAPE = {
+  x: .02, z: -.01, from: 1.735, step: .015,
+  angles: [-100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100],
+  reach: [
+    [.060, .058, .058, .058, .058, .061, .070, .082, .086, .090],
+    [.080, .072, .069, .067, .066, .066, .068, .071, .075, .079],
+    [.124, .100, .088, .081, .078, .076, .075, .075, .075, .077],
+    [.118, .104, .094, .087, .083, .080, .079, .078, .078, .080],
+    [.101, .093, .088, .085, .083, .082, .081, .081, .082, .084],
+    [.093, .088, .085, .083, .082, .081, .081, .081, .082, .084],
+    [.101, .094, .089, .086, .084, .082, .081, .081, .082, .084],
+    [.120, .107, .098, .092, .088, .085, .084, .084, .085, .088],
+    [.126, .106, .096, .090, .087, .086, .086, .088, .091, .096],
+    [.088, .083, .081, .080, .080, .080, .082, .085, .089, .096],
+    [.069, .070, .070, .070, .071, .073, .076, .081, .087, .094],
+  ],
+};
 
 export const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 
@@ -90,6 +110,44 @@ function smoothPucker(geometry) {
   }
 }
 
+// Fills the dip in the back of her neck, which was also narrower on her right.
+function fillNape(THREE, geometry) {
+  const { corners, of, triangles } = patch(geometry, NECK), { position, normal } = geometry.attributes;
+  const between = (list, at) => {
+    const i = Math.min(list.length - 2, Math.max(0, Math.floor(at))), t = Math.min(1, Math.max(0, at - i));
+    return [i, t];
+  };
+  const moved = corners.map(([i]) => {
+    const x = position.getX(i) - NAPE.x, y = position.getY(i), z = position.getZ(i) - NAPE.z;
+    const now = Math.hypot(x, z), angle = Math.atan2(x, -z) * 180 / Math.PI;
+    const share = ramp(1.718, 1.745, y) * ramp(1.872, 1.855, y) * ramp(125, 100, Math.abs(angle));
+    if (!share) return 0;
+    const [row, across] = between(NAPE.angles, (angle + 100) / 20), [column, up] = between(NAPE.reach[0], (y - NAPE.from) / NAPE.step);
+    const at = k => NAPE.reach[k][column] * (1 - up) + NAPE.reach[k][column + 1] * up;
+    const wanted = at(row) * (1 - across) + at(row + 1) * across;
+    if (now < .04 || now - wanted > .03 || wanted - now > .05) return 0; // Not the skin of her neck.
+    const scale = 1 + (wanted / now - 1) * share;
+    for (const copy of corners[of.get(i)]) position.setXYZ(copy, NAPE.x + x * scale, y, NAPE.z + z * scale);
+    return share;
+  });
+  const facing = corners.map(() => new THREE.Vector3()), [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const triangle of triangles) {
+    a.fromBufferAttribute(position, triangle[0]);
+    b.fromBufferAttribute(position, triangle[1]).sub(a);
+    c.fromBufferAttribute(position, triangle[2]).sub(a);
+    b.cross(c);
+    for (const i of triangle) if (of.has(i)) facing[of.get(i)].add(b);
+  }
+  corners.forEach((copies, corner) => {
+    if (!moved[corner]) return;
+    facing[corner].normalize();
+    for (const i of copies) {
+      a.fromBufferAttribute(normal, i).lerp(facing[corner], moved[corner]).normalize();
+      normal.setXYZ(i, a.x, a.y, a.z);
+    }
+  });
+}
+
 // Irons the ridges out of her neck without thinning it.
 function smoothNeck(THREE, geometry) {
   const { corners, of, triangles } = patch(geometry, NECK), { position, normal, skinIndex, skinWeight } = geometry.attributes;
@@ -159,9 +217,41 @@ function extend(THREE, geometry, from, index) {
   geometry.setIndex(index);
 }
 
-export function mendSkin(THREE, body) {
+// Moves her necklace straight out as far as the skin it lies on, so that it hangs as it did. It is hers alone afterwards.
+function followNeck(THREE, chain, before, after) {
+  if (!chain) return;
+  const near = [];
+  for (let i = 0; i < before.count; i++) {
+    const from = new THREE.Vector3().fromBufferAttribute(before, i);
+    const by = Math.hypot(after.getX(i) - NAPE.x, after.getZ(i) - NAPE.z) - Math.hypot(from.x - NAPE.x, from.z - NAPE.z);
+    if (from.y > 1.66 && from.y < 1.82 && Math.hypot(from.x - NAPE.x, from.z - NAPE.z) < .17) near.push([from, by]);
+  }
+  const geometry = chain.geometry.clone(), { position } = geometry.attributes, at = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    at.fromBufferAttribute(position, i);
+    if (at.y < 1.66) continue;
+    let total = 0, push = 0;
+    for (const [from, by] of near) {
+      const away = from.distanceToSquared(at);
+      if (away > .0016) continue;
+      const weight = (1 - away / .0016) ** 2;
+      total += weight;
+      push += by * weight;
+    }
+    if (!total) continue;
+    const scale = 1 + Math.max(0, push / total) * 1.2 / Math.hypot(at.x - NAPE.x, at.z - NAPE.z);
+    position.setXYZ(i, NAPE.x + (at.x - NAPE.x) * scale, at.y, NAPE.z + (at.z - NAPE.z) * scale);
+  }
+  chain.geometry = geometry;
+  chain.boundingBox = chain.boundingSphere = null;
+}
+
+export function mendSkin(THREE, body, necklace) {
   fillHole(THREE, body.geometry);
   smoothPucker(body.geometry);
+  const before = body.geometry.attributes.position.clone();
+  fillNape(THREE, body.geometry);
   smoothNeck(THREE, body.geometry);
+  followNeck(THREE, necklace, before, body.geometry.attributes.position);
   body.boundingBox = body.boundingSphere = null;
 }
