@@ -118,7 +118,6 @@ export function createStreetPlayer({
     shoulder: { elevation: 0.1, distance: 3.8 * cameraScale },
   };
   const vehicleMotion = new WeakMap();
-  let launched = false, launchLeap = null;
   let climb = null, poleClimb = null, poleJumpCarry = null, vault = null, roofJump = null;
   let gapJump = null, landingCarry = null, recentRoofSpeed = 0, nextLeapLead = 0;
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
@@ -283,20 +282,14 @@ export function createStreetPlayer({
     climbPress = 0;
     slip = fallen = stumble = null;
     fallRest = 0;
-    launchLeap = null; launched = false;
     climb = null; poleClimb = null; poleJumpCarry = null; vault = null; roofJump = null; gapJump = null; landingCarry = null; recentRoofSpeed = 0; upgrade = null; flip = null;
     orbitYaw = yaw;
     resetCameraBoom();
   }
-  /** Sends her up and forward the way she faces, as if she had jumped. */
-  function launch(rise, speed, time) {
+  /** Pushes her off her feet the way she faces. She goes down however low the drop, if there is room. */
+  function push(rise, speed) {
     player.vy = rise;
-    jumpsLeft = 1;
-    poleJumpCarry = { vx: Math.sin(player.a) * speed, vz: Math.cos(player.a) * speed, timer: time };
-    launched = true;
-    // It is drawn as the long split leap she makes between roofs.
-    nextLeapLead = 1 - nextLeapLead;
-    launchLeap = { style: 'running', landingMode: 'one-foot', elapsed: 0, duration: time, leadFoot: nextLeapLead, distance: speed * time, deltaY: 0, target: null };
+    slip = { from: footHeight(), vx: Math.sin(player.a) * speed, vz: Math.cos(player.a) * speed, time: 0, kind: 'pushed', side: 'right', heading: player.a };
   }
   function localRide(v) {
     const c = Math.cos(v.a),
@@ -1897,7 +1890,7 @@ export function createStreetPlayer({
     let prevFoot = footHeight(),
       grounded = !!p.ride || !!p.stallRoof || !!p.platform || (p.vy <= 0 && (p.y <= 0.001 || (houseRoof(p.x, p.z) !== null && footHeight() <= houseRoof(p.x, p.z) + 0.06))),
       jumped = false;
-    if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; poleJumpCarry = null; slip = null; }
+    if (grounded) { jumpsLeft = 2; upgrade = null; flip = null; poleJumpCarry = null; }
     const supported = grounded;
     if (!grounded && keyboardTap && jumpRequested && upgrade) {
       const rise = Math.max(0, prevFoot - upgrade.origin);
@@ -2330,17 +2323,15 @@ export function createStreetPlayer({
     let fall = null;
     if (slip && !isAirborne()) {
       const drop = slip.from - footHeight();
-      const down = !gentleFalls && drop >= FALL_DROP && roomToFall();
+      const hard = slip.kind === 'pushed' || drop >= FALL_DROP, down = !gentleFalls && hard && roomToFall();
       fall = { full: down, kind: slip.kind, side: slip.side, drop };
       if (down) fallRest = FALL_REST;
       if (down) fallen = { time: 0, vx: slip.vx, vz: slip.vz, kind: slip.kind, side: slip.side };
-      else if (!p.ride && drop >= FALL_DROP) stumble = { time: 0, vx: slip.vx, vz: slip.vz };
+      else if (!p.ride && hard) stumble = { time: 0, vx: slip.vx, vz: slip.vz };
       slip = null;
     }
     const surface = p.ride ? vehicleMotion.get(p.ride) : null;
     const surfaceRelativeSpeed = surface ? Math.hypot(p.vx - surface.vx, p.vz - surface.vz) : 0;
-    if (launched) { launched = false; jumped = true; takeoffSurface = 'ground'; takeoffSpeed = 5; }
-    if (launchLeap) { launchLeap.elapsed += dt; if (!isAirborne()) launchLeap = null; }
     const didLand = !grounded && (!!p.ride || !!p.stallRoof || !!p.platform || p.y === 0);
     return {
       distance,
@@ -2685,7 +2676,7 @@ export function createStreetPlayer({
   return {
     player,
     reset,
-    launch,
+    push,
     setActorHeight,
     clearMomentum() { glideX = glideZ = 0; rest(); },
     // How she is carrying her speed on foot.
@@ -2939,7 +2930,7 @@ export function createStreetPlayer({
       return flip && !player.ride && !player.stallRoof && !player.platform && player.y > 0 ? C(flip.elapsed / flip.duration, 0, 1) : 0;
     },
     get gapLeap() {
-      const leap = gapJump ?? launchLeap;
+      const leap = gapJump;
       if (!leap || player.ride || player.stallRoof || player.platform || player.y <= 0) return null;
       return {
         style: leap.style,

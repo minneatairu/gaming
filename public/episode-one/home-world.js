@@ -690,7 +690,7 @@ export function createHomeWorld({
     if (!next) { music.stop(); chant.stop(); }
     lastSeen = kept = null;
     if (next) getPlayer().relocate({ x: HOME.x, z: HOME.z + ARRIVAL, heading: HOME_VIEW.yaw + PROFILE, yaw: HOME_VIEW.yaw });
-    else if (!still() && getPlayer().leapFrom) getPlayer().leapFrom({ x: door.x, z: door.z, heading: -door.side * Math.PI / 2 });
+    else if (!still() && getPlayer().pushFrom) getPlayer().pushFrom({ x: door.x, z: door.z, heading: -door.side * Math.PI / 2 });
     else getPlayer().relocate({ x: door.x - door.side * 2.6, z: door.z, heading: -door.side * Math.PI / 2 });
     onCross(next);
   }
@@ -940,12 +940,12 @@ export function createHomeWorld({
           crossing.time = 0;
         }
       } else {
-        // On the way out it clears quickly, for her leap, and nothing else is shown until she has landed.
-        const leaping = !crossing.to && player.leaping;
-        crossing.quick ||= leaping;
+        // On the way out it clears quickly, for her to be pushed out, and nothing else is shown until the view is the player's again.
+        const pushed = !crossing.to && player.pushed;
+        crossing.quick ||= pushed;
         veil.style.opacity = 1 - ease(clamp((crossing.time - (crossing.quick ? 0.15 : 0.12)) / (crossing.quick ? 0.35 : 0.9), 0, 1));
         if (!crossing.to) hush = ease(clamp(crossing.time, 0, 1));
-        if (crossing.time > 1.05 && !leaping) { crossing = null; veil.style.opacity = 0; onVeil(false); }
+        if (crossing.time > 1.05 && !pushed) { crossing = null; veil.style.opacity = 0; onVeil(false); }
       }
     },
     /** Draws home in place of the street. Everything left on the street is skipped. */
