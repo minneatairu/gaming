@@ -59,7 +59,7 @@ test('establishes five permanent immutable Society members with unique IDs, disp
     { id: 'society-venus', displayName: 'VENU$', role: 'Leader', isPlayableLeader: true },
     { id: 'society-spenda', displayName: '$PENDA', role: 'Member', isPlayableLeader: false },
     { id: 'society-cash', displayName: 'CA$H', role: 'Member', isPlayableLeader: false },
-    { id: 'society-xcessive', displayName: 'XCE$$IVE', role: 'Member', isPlayableLeader: false },
+    { id: 'society-bliss', displayName: 'BLI$$', role: 'Member', isPlayableLeader: false },
     { id: 'society-envy', displayName: 'ENV££', role: 'Member', isPlayableLeader: false },
   ];
 
@@ -331,7 +331,7 @@ test('restores older seven-member missions with the active five-member roster an
   const storage = createMemoryStorage();
   storage.setItem(society.ACTIVE_MISSION_STORAGE_KEY, JSON.stringify({
     missionId: 'legacy-mission',
-    beneficiaryIds: ['society-spenda', 'society-bliss', 'society-desire', 'society-envy'],
+    beneficiaryIds: ['society-spenda', 'society-former', 'society-desire', 'society-envy'],
     unitCostUSD: society.DEFAULT_BBL_COST_USD,
   }));
   const restored = society.restoreMissionFromStorage(storage);

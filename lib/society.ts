@@ -2,7 +2,6 @@ export type SocietyMemberId =
   | 'society-venus'
   | 'society-spenda'
   | 'society-cash'
-  | 'society-xcessive'
   | 'society-bliss'
   | 'society-desire'
   | 'society-envy';
@@ -82,8 +81,8 @@ export const SOCIETY_MEMBERS: readonly SocietyMember[] = Object.freeze([
     isPlayableLeader: false,
   }),
   Object.freeze({
-    id: 'society-xcessive' as const,
-    displayName: 'XCE$$IVE',
+    id: 'society-bliss' as const,
+    displayName: 'BLI$$',
     role: 'Member' as const,
     portrait: null,
     isPlayableLeader: false,

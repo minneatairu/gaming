@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 test('the society goes by its own name: none of its former ones is left in the game', () => {
-  const former = new RegExp(['sister' + 'hood', 'benin ' + 'babes', 's' + 'b2', 's' + 'b²'].join('|'), 'i'), left = [];
+  const former = new RegExp(['sister' + 'hood', 'benin ' + 'babes', 's' + 'b2', 's' + 'b²', 'society of the ' + 'home', 'xce' + '\\$', 'society-' + 'xc'].join('|'), 'i'), left = [];
   const look = folder => fs.readdirSync(folder, { withFileTypes: true }).forEach(entry => {
     const file = path.join(folder, entry.name);
     if (entry.isDirectory()) return look(file);

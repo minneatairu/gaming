@@ -106,9 +106,9 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
     collectedCount: 1,
     fundPercent: 35,
     beneficiaryCount: 1,
-    soleBeneficiaryName: 'XCE$$IVE',
+    soleBeneficiaryName: 'BLI$$',
   });
-  assert.equal(formatObjectiveText(continuingSingleMember), 'Continue funding XCE$$IVE’s BBL.');
+  assert.equal(formatObjectiveText(continuingSingleMember), 'Continue funding BLI$$’s BBL.');
 
   assert.equal(resolveMissionObjective({ active: true, radioPlaying: true, blackout: true }), null);
 

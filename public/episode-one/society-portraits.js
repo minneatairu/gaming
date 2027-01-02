@@ -1,4 +1,4 @@
-// Cached Studio Portrait Capture for the Society of the Home Leopards.
+// Cached Studio Portrait Capture for The Society of Home Leopards.
 //
 // Generates and caches 3:4 bust portraits directly from the live Three.js character
 // instances (VENUS + the other members) without continuous portrait rendering, extra GLB
@@ -7,7 +7,7 @@
 import {
   SOCIETY_MEMBER_IDS,
   SOCIETY_NPC_MEMBER_IDS,
-} from './society-presets.js?v=society-v1';
+} from './society-presets.js?v=bliss-v1';
 
 export const SOCIETY_PORTRAIT_WIDTH = 240;
 export const SOCIETY_PORTRAIT_HEIGHT = 320;

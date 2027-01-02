@@ -16,7 +16,8 @@ export const FINGERS = {
   pinky: { at: [-.0365, .078, -.006], curl: [16, 20, 10], fan: -11, bones: [.037, .024, .021], thick: [.0113, .0081], nail: .026 },
 };
 export const THUMB = { from: [.016, .012, -.012], at: [.044, .046, -.026], lean: [.50, .82, -.26], back: [.62, 0, .78], bend: -6, bones: [.034, .030], thick: [.0150, .0116], nail: .028 };
-const CUT = .008, WELD = -.03, CELL = .0027;
+const CUT = .008, WELD = -.03;
+const CELL = .0038; // How finely they are made. Her print or her sleeves always cover them, so they need no more.
 
 const mix = (a, b, t) => a + (b - a) * t;
 export const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -189,28 +190,7 @@ export function sculptHand(THREE) {
     const [a, b, c, d] = inside ? quad : quad.reverse();
     faces.push([a, b, c], [a, c, d]);
   }
-  const mark = markHand(fingers);
-  return { fingers, shape, points, normals, faces, marks: points.map((point, i) => mark(point, normals[i])) };
-}
-
-// Where on her hand a point is, for venus-hand-skin.js.
-function markHand(fingers) {
-  return ([x, y, z], [nx, ny, nz]) => {
-    let least = Infinity, joint = 0, facing = nz, own = 1;
-    fingers.forEach(({ parts }, which) => parts.forEach((part, i) => {
-      const far = flesh(part, x, y, z);
-      if (far >= least) return;
-      least = far;
-      const thumb = which === fingers.length - 1;
-      own = thumb ? .8 : 1; // Her thumb folds differently where it meets her palm.
-      const s = ((x - part.o[0]) * part.y[0] + (y - part.o[1]) * part.y[1] + (z - part.o[2]) * part.y[2]) / part.length;
-      // Carried past either end, and kept to one scale there, so that it changes evenly from bone to bone.
-      joint = Math.max(0, i + (thumb ? 1 : 0) + Math.min(1, Math.max(thumb && !i ? -1 : 0, s)));
-      const close = ramp(.012, .001, far), back = nx * part.z[0] + ny * part.z[1] + nz * part.z[2];
-      facing = nz + (back - nz) * close * ramp(0, .25, joint);
-    }));
-    return [joint * ramp(.020, .004, least), facing, own];
-  };
+  return { fingers, shape, points, normals, faces };
 }
 
 // How much each of her fingers' bones holds a point on her hand: [finger, joint, weight]. The rest is her palm's.
@@ -360,7 +340,7 @@ export function giveHands(THREE, model) {
   const hands = ['l', 'r'].map(side => body?.skeleton.bones.findIndex(bone => clean(bone.name) === `hand${side}`) ?? -1);
   if (hands.includes(-1)) return null;
   const hand = sculptHand(THREE), { skeleton, geometry } = body, inverses = [...skeleton.boneInverses], holds = holdFingers(hand.fingers), tips = [], old = geometry.attributes, count = old.position.count;
-  const extra = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [], handMark: [] }, gone = new Uint8Array(count), faces = [];
+  const extra = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [] }, gone = new Uint8Array(count), faces = [];
   const position = old.position.clone(), normal = old.normal.clone(), point = new THREE.Vector3(), face = new THREE.Vector3();
   hands.forEach((bone, which) => {
     const mirror = which ? -1 : 1, side = which ? 'r' : 'l', toHand = skeleton.boneInverses[bone], toModel = toHand.clone().invert();
@@ -390,7 +370,6 @@ export function giveHands(THREE, model) {
       const [nx, ny, nz] = hand.normals[i], weight = ramp(-.02, .012, y);
       extra.position.push(...point.set(x * mirror, y, z).applyMatrix4(toModel).toArray());
       extra.normal.push(...point.set(nx * mirror, ny, nz).transformDirection(toModel).toArray());
-      extra.handMark.push(...hand.marks[i]);
       extra.uv.push(x, y); // Her print ignores the unwrapping; see seamless-print.js.
       const held = holds(x, y, z).filter(([finger, joint]) => joints[finger][joint] >= 0).map(([finger, joint, share]) => [joints[finger][joint], share * weight]);
       const palm = weight - held.reduce((sum, [, share]) => sum + share, 0);
@@ -405,7 +384,7 @@ export function giveHands(THREE, model) {
     if (!corners.some(c => gone[c])) index.push(...corners);
   }
   for (const face of faces) index.push(face);
-  body.geometry = extend(THREE, { name: geometry.name, attributes: { ...old, position, normal, handMark: new THREE.BufferAttribute(new Float32Array(count * 3), 3) } }, extra, index);
+  body.geometry = extend(THREE, { name: geometry.name, attributes: { ...old, position, normal } }, extra, index);
   reskin(THREE, body, [...skeleton.bones], inverses);
   return { body, bones: hands, tips, fingers: hand.fingers, shape: hand.shape, first: count, each: hand.points.length };
 }

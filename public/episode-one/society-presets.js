@@ -1,4 +1,4 @@
-// Central Society of the Home Leopards character definitions, two-tone leopard-print
+// Central Society of Home Leopards character definitions, two-tone leopard-print
 // clothing presets, and future skeletal accessory slot descriptors.
 //
 // Preserves Venus's existing customizable leopard-print colorways exclusively for VENUS
@@ -8,14 +8,14 @@ export const SOCIETY_MEMBER_IDS = Object.freeze([
   'society-venus',
   'society-spenda',
   'society-cash',
-  'society-xcessive',
+  'society-bliss',
   'society-envy',
 ]);
 
 export const SOCIETY_NPC_MEMBER_IDS = Object.freeze([
   'society-spenda',
   'society-cash',
-  'society-xcessive',
+  'society-bliss',
   'society-envy',
 ]);
 
@@ -24,7 +24,7 @@ export const SOCIETY_PREVIEW_LINEUP_ORDER = Object.freeze([
   'society-spenda',
   'society-cash',
   'society-venus',
-  'society-xcessive',
+  'society-bliss',
   'society-envy',
 ]);
 
@@ -51,8 +51,8 @@ export const SOCIETY_PERMANENT_MEMBERS = Object.freeze([
     usesPlayerCustomizer: false,
   }),
   Object.freeze({
-    id: 'society-xcessive',
-    displayName: 'XCE$$IVE',
+    id: 'society-bliss',
+    displayName: 'BLI$$',
     role: 'Member',
     isPlayableLeader: false,
     usesPlayerCustomizer: false,
@@ -89,21 +89,13 @@ export const DEFAULT_SOCIETY_COLOR_PRESETS = Object.freeze({
     spotLabel: 'Copper orange',
     spotColor: '#B45D23',
   }),
-  'society-xcessive': Object.freeze({
-    memberId: 'society-xcessive',
-    displayName: 'XCE$$IVE',
+  'society-bliss': Object.freeze({
+    memberId: 'society-bliss',
+    displayName: 'BLI$$',
     baseLabel: 'Canary yellow',
     baseColor: '#FFDF36',
     spotLabel: 'Deep teal',
     spotColor: '#176A75',
-  }),
-  'society-bliss': Object.freeze({
-    memberId: 'society-bliss',
-    displayName: 'BLI$$',
-    baseLabel: 'Chartreuse',
-    baseColor: '#B6C75A',
-    spotLabel: 'Hot pink',
-    spotColor: '#E85B9D',
   }),
   'society-desire': Object.freeze({
     memberId: 'society-desire',

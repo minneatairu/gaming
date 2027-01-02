@@ -81,7 +81,7 @@ test('single funding mission shows the exact objective and only the selected ben
     // Selected 3D name anchors retain their permanent order.
     const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(memberIdsInOrder, Array.from(beneficiaryIds), 'only selected names appear in permanent order');
-    const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££'].slice(0, count);
+    const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'BLI$$', 'ENV££'].slice(0, count);
     const renderedLabels = [...html.matchAll(/<li class="fund-mission-name" data-member-id="[^"]+">([^<]+)<\/li>/g)].map(m => m[1]);
     assert.deepEqual(renderedLabels, expectedLabels);
     assert.doesNotMatch(html, /society-portrait|profile-frame|<img/);
@@ -96,18 +96,18 @@ test('single funding mission shows the exact objective and only the selected ben
 
 test('Shot 8 temporary placeholders for the other members are individually distinguishable and drop-in replaceable by member.portrait', () => {
   const profiles = societyPortrait.TEMPORARY_PLACEHOLDER_PROFILES;
-  const keys = ['society-spenda', 'society-cash', 'society-xcessive', 'society-bliss', 'society-desire', 'society-envy'];
+  const keys = ['society-spenda', 'society-cash', 'society-bliss', 'society-desire', 'society-envy'];
   const crests = new Set(keys.map(k => profiles[k].crestPath));
   const bgTops = new Set(keys.map(k => profiles[k].bgTop));
   const marks = new Set(keys.map(k => profiles[k].indexMark));
-  assert.equal(crests.size, 6, 'each temporary placeholder must have a distinct silhouette crest');
-  assert.equal(bgTops.size, 6, 'each temporary placeholder must have a distinct backdrop tone');
-  assert.equal(marks.size, 6, 'each temporary placeholder must have a distinct index mark');
+  assert.equal(crests.size, 5, 'each temporary placeholder must have a distinct silhouette crest');
+  assert.equal(bgTops.size, 5, 'each temporary placeholder must have a distinct backdrop tone');
+  assert.equal(marks.size, 5, 'each temporary placeholder must have a distinct index mark');
 
   // Verify future portrait asset hook automatically replaces placeholder when member.portrait is populated
   const customSrc = societyPortrait.resolveMemberPortraitSrc({
-    id: 'society-xcessive',
-    displayName: 'XCE$$IVE',
+    id: 'society-bliss',
+    displayName: 'BLI$$',
     role: 'Member',
     portrait: '/assets/society-4-final.webp',
     isPlayableLeader: false,

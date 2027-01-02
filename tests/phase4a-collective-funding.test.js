@@ -33,7 +33,7 @@ const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Phase 4A §2–3: sequential beneficiary allocation preserves selection order, exact milestones, multi-beneficiary sales, and zero allocation for unselected members', () => {
-  const orderedIds = ['society-xcessive', 'society-venus', 'society-envy', 'society-spenda'];
+  const orderedIds = ['society-bliss', 'society-venus', 'society-envy', 'society-spenda'];
   const mission = createSocietyMission({ beneficiaryIds: orderedIds });
 
   assert.equal(mission.beneficiaryCount, 4);
@@ -66,7 +66,7 @@ test('Phase 4A §2–3: sequential beneficiary allocation preserves selection or
   assert.deepEqual(
     empty.beneficiaries.map((b) => [b.memberId, b.status, b.allocatedUSD]),
     [
-      ['society-xcessive', 'pending', 0],
+      ['society-bliss', 'pending', 0],
       ['society-venus', 'pending', 0],
       ['society-envy', 'pending', 0],
       ['society-spenda', 'pending', 0],
@@ -79,7 +79,7 @@ test('Phase 4A §2–3: sequential beneficiary allocation preserves selection or
     assert.equal(includedIds.has(unselected.id), false);
   }
 
-  // Sale 1: $1,500 -> society-xcessive partially funded (Consultation + Deposit cleared), others pending
+  // Sale 1: $1,500 -> society-bliss partially funded (Consultation + Deposit cleared), others pending
   const sales1 = [{ id: 'lot-1', name: 'Plaque A', image: '/p.png', amount: 1_500 }];
   const step1 = computeBeneficiaryProgress(mission.beneficiaries, sales1);
   assert.equal(step1.fundedCount, 0);
@@ -98,7 +98,7 @@ test('Phase 4A §2–3: sequential beneficiary allocation preserves selection or
   assert.equal(getNewlyFundedBeneficiaries(mission.beneficiaries, 0, 1_500).length, 0);
   assert.equal(getNewlyClearedBeneficiaryMilestones(mission.beneficiaries, 0, 1_500).length, 2);
 
-  // Sale 2: $35,000 (total $36,500) -> funds society-xcessive ($17,145) AND society-venus ($34,290), partially funds society-envy ($2,210), leaves society-spenda pending
+  // Sale 2: $35,000 (total $36,500) -> funds society-bliss ($17,145) AND society-venus ($34,290), partially funds society-envy ($2,210), leaves society-spenda pending
   const sales2 = [...sales1, { id: 'lot-2', name: 'Ivory Mask', image: '/m.png', amount: 35_000 }];
   const step2 = computeBeneficiaryProgress(mission.beneficiaries, sales2);
   assert.equal(step2.fundedCount, 2);
@@ -106,7 +106,7 @@ test('Phase 4A §2–3: sequential beneficiary allocation preserves selection or
   assert.deepEqual(
     step2.beneficiaries.map((b) => [b.memberId, b.status, b.allocatedUSD]),
     [
-      ['society-xcessive', 'fully-funded', 17_145],
+      ['society-bliss', 'fully-funded', 17_145],
       ['society-venus', 'fully-funded', 17_145],
       ['society-envy', 'partially-funded', 2_210],
       ['society-spenda', 'pending', 0],
@@ -115,7 +115,7 @@ test('Phase 4A §2–3: sequential beneficiary allocation preserves selection or
   const newlyFunded = getNewlyFundedBeneficiaries(mission.beneficiaries, 1_500, 36_500);
   assert.deepEqual(
     newlyFunded.map((m) => m.id),
-    ['society-xcessive', 'society-venus'],
+    ['society-bliss', 'society-venus'],
     'single liquidation spanning two beneficiaries must report both in exact allocation order',
   );
 
@@ -140,7 +140,7 @@ test('Phase 4A §2–3: sequential beneficiary allocation preserves selection or
 
 test('Phase 4A §4: BBL FUNDED notifications format Venus and Society members cleanly and queue sequentially without overlap', () => {
   assert.equal(formatBeneficiaryPossessive('VENUS'), "Venus's");
-  assert.equal(formatBeneficiaryPossessive('XCE$$IVE'), "XCE$$IVE's");
+  assert.equal(formatBeneficiaryPossessive('BLI$$'), "BLI$$'s");
 
   const timers = [];
   const origSetTimeout = globalThis.setTimeout;
@@ -215,7 +215,7 @@ test('Phase 4A §4: BBL FUNDED notifications format Venus and Society members cl
       const shown = [];
       notices.enqueue(
         'beneficiaryFunded',
-        [{ displayName: 'XCE$$IVE' }, { displayName: 'VENUS' }],
+        [{ displayName: 'BLI$$' }, { displayName: 'VENUS' }],
         {
           delayMs: 1850,
           onShow: (val) => shown.push(val.displayName),
@@ -223,19 +223,19 @@ test('Phase 4A §4: BBL FUNDED notifications format Venus and Society members cl
       );
 
       // First notice shows immediately
-      assert.deepEqual(shown, ['XCE$$IVE']);
+      assert.deepEqual(shown, ['BLI$$']);
       assert.equal(feed.hidden, false);
       const firstNotice = feed.children[0];
       assert.equal(firstNotice.dataset.tone, 'success');
       assert.equal(firstNotice.children[0]?.textContent, 'BBL FUNDED');
-      assert.equal(firstNotice.children[1]?.textContent, "XCE$$IVE's BBL is fully funded.");
+      assert.equal(firstNotice.children[1]?.textContent, "BLI$$'s BBL is fully funded.");
 
       // Find the queued step timer (1850ms) and fire it
       const queueTimer = timers.find((t) => !t.cleared && t.ms === 1850);
       assert.ok(queueTimer, 'second beneficiary notification should be scheduled sequentially');
       queueTimer.fn();
 
-      assert.deepEqual(shown, ['XCE$$IVE', 'VENUS']);
+      assert.deepEqual(shown, ['BLI$$', 'VENUS']);
       const secondNotice = feed.children[1];
       assert.equal(secondNotice.children[0]?.textContent, 'BBL FUNDED');
       assert.equal(secondNotice.children[1]?.textContent, "Venus's BBL is fully funded.");
@@ -315,7 +315,7 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   assert.match(tips[1], /left to fund the Society’s BBLs/);
 
   assert.match(howToPlay, /fund the selected Society beneficiaries in sequence/);
-  assert.match(episodeHud, /Leader of the Society of the Home Leopards \(Playable\)/);
+  assert.match(episodeHud, /Leader of The Society of Home Leopards \(Playable\)/);
   assert.match(episodeHud, /Fund the Society’s BBLs/);
 
   // Timer stops when Chapter I completes (bblCinematic active or fundDialog phase === 'complete')

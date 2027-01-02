@@ -1,5 +1,5 @@
 import { createWalkFootsteps } from './walk-footsteps.js';
-// Society of the Home Leopards lightweight cinematic character instances.
+// Society of Home Leopards lightweight cinematic character instances.
 //
 // Shares Venus's GLB model geometry, textures, and animation clips across all five
 // members using SkeletonUtils.clone(), while giving the other members independent:
@@ -20,7 +20,7 @@ import {
   SOCIETY_SKELETAL_SOCKET_DEFINITIONS,
   createDefaultAccessoryConfig,
   societyColorPresets,
-} from './society-presets.js?v=society-v1';
+} from './society-presets.js?v=bliss-v1';
 import {
   createSocietyLeopardMaterial,
   getSharedLeopardTexture,
@@ -31,7 +31,7 @@ import {
   getSocietyMemberGlintProfile,
   buildJewelryGlintSlots,
   getSharedStarGlintLengthTextures,
-} from './idia-metal-glints.js?v=society-v1';
+} from './idia-metal-glints.js?v=bliss-v1';
 
 const PLAYER_HEIGHT = 11;
 const QUADRUPED_HEIGHT_SCALE = 1.85;
@@ -1236,7 +1236,7 @@ export function createSocietyEnsemble({
 
   /**
    * Arranges all five Society members in a gentle showcase arc with VENUS centrally positioned
-   * ($PENDA, CA$H, VENU$, XCE$$IVE, ENV££).
+   * ($PENDA, CA$H, VENU$, BLI$$, ENV££).
    */
   async function arrangeLineup({
     center,
