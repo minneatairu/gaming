@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import { EARRING_NAMES } from '../public/episode-one/home-names.js';
+import { SB2_PERMANENT_MEMBERS } from '../public/episode-one/sb2-presets.js';
 import { doorLine } from '../public/episode-one/exit-door.js';
 import { HOME, HOME_VIEW, MEMBERS, ROAM, STAGE, circleSpeed, edgeNear, holdNear, hoopLift, WALKERS, corner, createHomeAudio, entersDoor, passLevel, patrol, shoulder, silhouette } from '../public/episode-one/home-world.js';
 
@@ -221,14 +223,24 @@ test('the floor is Calabar\'s painted one, and the doorway\'s tiles never fall b
   assert.doesNotMatch(floor, /onBeforeCompile/);
 });
 
-test('the leopards wear the CUPIDs\' own earring: whole on Venus, lighter on the others', () => {
+test('the leopards wear the CUPIDs\' own earring: whole on Venus, and lighter, with her own name, on each member', () => {
   const file = new URL('../public/episode-one/home-earring.glb', import.meta.url), data = readFileSync(file);
   const { nodes, meshes, accessors } = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
-  assert.ok(statSync(file).size < 400_000);
+  assert.ok(statSync(file).size < 700_000);
   assert.ok(!data.includes('meshopt'), 'the game has no decoder for packed files');
-  const pieces = name => accessors[meshes[nodes.find(node => node.name === name).mesh].primitives[0].indices].count / 3;
+  const made = name => meshes[nodes.find(node => node.name === name).mesh].primitives[0];
+  const pieces = name => accessors[made(name).indices].count / 3;
   assert.equal(pieces('whole'), 25000);
-  assert.ok(pieces('light') <= 9000);
+  assert.equal(EARRING_NAMES.length, MEMBERS.length);
+  assert.equal(new Set(EARRING_NAMES).size, MEMBERS.length);
+  const sisters = SB2_PERMANENT_MEMBERS.filter(one => !one.isPlayableLeader).map(one => one.displayName);
+  for (const name of sisters) assert.ok(EARRING_NAMES.some(one => one.toUpperCase() === name), name);
+  assert.equal(EARRING_NAMES[MEMBERS.findIndex(({ color }) => color === 0x00ff66)], 'Env££', 'the green one is envy');
+  for (const name of EARRING_NAMES) {
+    assert.ok(pieces('hoop') + pieces(name) <= 10500, `${name}: run tools/name-earrings.mjs`);
+    const { min, max } = accessors[made(name).attributes.POSITION];
+    assert.ok(max[2] / 32767 > .36 && min[2] / 32767 < -.36, `${name} is held by the hoop on both sides`);
+  }
   for (const mesh of meshes) assert.ok('NORMAL' in mesh.primitives[0].attributes, 'with its own smooth shading');
 });
 

@@ -13,6 +13,7 @@ import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v
 import { createMusic } from './home-music.js?v=drums-v1';
 import { createChant } from './home-chant.js?v=chant-v1';
 import { createCompany, createOperator, shotAt } from './home-circle.js?v=one-dance-v1';
+import { EARRING_NAMES } from './home-names.js?v=names-v1';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -494,7 +495,7 @@ export function createHomeWorld({
   const sights = who => seeable.filter(({ id }) => id !== who).map(({ id, at, pull }) => ({ id, at, pull: pull[who.replace(/\d+$/, '')] }));
 
   // A leopard who looks about her, still or walking. Both shapes share the walk and the stillness, as their bones have the same names.
-  function createLeopard(stand, { shape = leopard, color = BLACK, hoops, size = 0.34, whole = false, near = false, ...gaze }) {
+  function createLeopard(stand, { shape = leopard, color = BLACK, hoops, size = 0.34, called = null, near = false, ...gaze }) {
     const model = new THREE.Group(), body = cloneModel(shape.scene), skin = new THREE.MeshBasicMaterial({ color, toneMapped: false });
     // The dancers take less of the mist, so their legs read from across the floor.
     if (near) {
@@ -521,12 +522,14 @@ export function createHomeWorld({
     place.add(model);
     const face = createHeadTurn(THREE, model, LEOPARD_SHARES);
     model.updateMatrixWorld(true);
-    // The CUPIDs' own earrings, with Venus's name on them, one to a cheek. Each lies flat against the head and goes wherever it goes.
+    // The CUPIDs' own earrings, one to a cheek, with Venus's name on hers and their own on the members'. Each lies flat against the head and goes wherever it goes.
     const jewels = hoops.map(side => {
-      const hinge = new THREE.Group(), hoop = earrings.getObjectByName(whole ? 'whole' : 'light').clone();
-      const swing = new THREE.Group();
-      hoop.material = jewel;
-      swing.add(hoop);
+      const hinge = new THREE.Group(), swing = new THREE.Group();
+      for (const part of called ? ['hoop', called] : ['whole']) {
+        const metal = earrings.getObjectByName(part).clone();
+        metal.material = jewel;
+        swing.add(metal);
+      }
       hinge.position.set(side * (0.29 + size * 0.08), 0.31, -0.14).multiplyScalar(K).add(model.worldToLocal(face.head.getWorldPosition(new THREE.Vector3())));
       hinge.scale.setScalar(size * K);
       // Lifted about its top, along the cheek, with the name outward on either side.
@@ -592,7 +595,7 @@ export function createHomeWorld({
   }
   async function loadEveryone() {
     const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=visor-v7'),
-      loader.loadAsync('/episode-one/home-earring.glb?v=cupid-hoops-v1'), load()]);
+      loader.loadAsync('/episode-one/home-earring.glb?v=names-v1'), load()]);
     earrings = earringSource.scene;
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));
@@ -604,7 +607,7 @@ export function createHomeWorld({
     // The patrollers stand like that too when they stop for a dance.
     walkers.forEach((walker, index) => { walker.idle = mixers[index].clipAction(stand).play().setEffectiveWeight(0); });
     // Venus in the same glasses as her society, and two great earrings.
-    herself = { ...createLeopard(stand, { shape: guardSource, hoops: [-1, 1], size: 0.56, whole: true, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
+    herself = { ...createLeopard(stand, { shape: guardSource, hoops: [-1, 1], size: 0.56, reach: 0.9, up: 0.4, down: 0.35 }), pace: 0, was: null };
     herself.walk.setEffectiveWeight(0);
     herself.mixer.update(0);
     herself.rig = createDancer(THREE, herself.model, K);
@@ -640,9 +643,9 @@ export function createHomeWorld({
       } };
     } });
     place.add(shapes.group);
-    // Each member wears one earring, smaller and of fewer pieces, and glasses.
+    // Each member wears one earring, smaller, of fewer pieces and with her own name, and glasses.
     members = MEMBERS.map((spec, index) => {
-      const made = createLeopard(stand, { shape: guardSource, color: spec.color, hoops: [index % 2 ? 1 : -1], reach: 0.9, pace: 0.7 + index * 0.06 });
+      const made = createLeopard(stand, { shape: guardSource, color: spec.color, hoops: [index % 2 ? 1 : -1], called: EARRING_NAMES[index], reach: 0.9, pace: 0.7 + index * 0.06 });
       made.walk.time = index * 0.31;
       contacts.push({ model: made.model, bodyRadius: WALKER_RADIUS * K, bodyHeight: WALKER_HEIGHT * K, state: 'walking' });
       const route = spec.route.map(corner);
