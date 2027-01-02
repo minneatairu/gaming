@@ -3,7 +3,8 @@ import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
 import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact } from './surface-contact.js?v=upright-sit-v1';
-import { EDGE_SIT, edgeSitPose, footOverEdge } from './venus-edge-sit.js?v=sit-v1';
+import { EDGE_SIT, edgeSitPose, footOverEdge } from './venus-edge-sit.js?v=chair-v1';
+import { CHAIR_FEET, CHAIR_SIT, chairSitPose, chairStep, createChairRest } from './venus-chair-sit.js?v=chair-v1';
 import { poseFingers } from './venus-hands.js?v=bliss-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
@@ -32,7 +33,10 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
   let planted = null;
   let seatSelected = false, seatBlend = 0, seatDir = 0;
   let edgePose = null; // Her limbs on the way down onto a ledge or back up; see venus-edge-sit.js.
+  let chairPose = null; // The same for a chair; see venus-chair-sit.js.
+  const chairRest = createChairRest(random);
   let edgeRising = 0; // 0 on the way down, 1 on the way up; eased across if she changes her mind halfway.
+  const CROSS = { beyond: .2, above: .36, forward: .2, across: .26 }; // Her upper leg over the other knee, in thigh lengths.
   const EDGE_LEAD = 0; // The leg that goes over first.
   let seatSettle = 0, standSettle = 0, seatStandUrgent = false;
   let seatAnkleHeight = null;
@@ -471,17 +475,20 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
         if (targetSeat > seatBlend + 1e-4) {
           seatDir = 1;
           standSettle = 0;
-          seatBlend = Math.min(1, seatBlend + dtSeat / (overEdge ? EDGE_SIT.down : SIT_DOWN_DURATION));
+          seatBlend = Math.min(1, seatBlend + dtSeat / (overEdge ? EDGE_SIT.down : seat?.chair ? CHAIR_SIT.down : SIT_DOWN_DURATION));
           if (seatBlend >= 1 - 1e-4 && prevSeatBlend < 1 - 1e-4) {
             seatBlend = 1;
             seatDir = 0;
             seatSettle = 1;
           }
+        } else if (targetSeat < seatBlend - 1e-4 && seat?.chair && !chairRest.settled) {
+          seatDir = 0; // Her feet go back to the floor first.
         } else if (targetSeat < seatBlend - 1e-4) {
           seatDir = -1;
           seatSettle = 0;
           const hurried = seatStandUrgent || !eligible;
-          const riseDuration = overEdge ? (hurried ? EDGE_SIT.upToWalk : EDGE_SIT.up)
+          const timing = overEdge ? EDGE_SIT : seat?.chair ? CHAIR_SIT : null;
+          const riseDuration = timing ? (hurried ? timing.upToWalk : timing.up)
             : hurried ? STAND_UP_WALK_DURATION : STAND_UP_DURATION;
           seatBlend = Math.max(0, seatBlend - dtSeat / riseDuration);
           if (seatBlend <= 1e-4 && prevSeatBlend > 1e-4) {
@@ -497,6 +504,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
         if (seatSettle > 0) seatSettle = Math.max(0, seatSettle - dtSeat / SEAT_SETTLE_DURATION);
         if (standSettle > 0) standSettle = Math.max(0, standSettle - dtSeat / STAND_SETTLE_DURATION);
       }
+      if (seat?.chair && seatBlend > .01) chairRest.update(Math.max(0, Math.min(delta, .1)), { down: targetSeat && seatBlend > .96, leaving: !targetSeat, reducedMotion });
+      else chairRest.reset();
       const balance = roofBalance.update(delta, vehicle, riding && !airborne && !climb);
       const roofEdgeSeated = Boolean(targetSeat && !knock && !jumped && !seat?.chair && !seat?.feet && !feetDown && seat?.handSupports);
       feetDown = false;
@@ -581,7 +590,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
       const crossPhase = seatedLegMode === 'cross' && seatedLegDuration > 0
         ? clamp01(Math.min(seatedLegClock / 1.25, (seatedLegDuration - seatedLegClock) / 1.25))
         : 0;
-      const crossWeight = crossPhase * crossPhase * (3 - 2 * crossPhase) * (1 - clinging);
+      if (seat?.chair) crossedLeg = chairRest.leg;
+      const crossWeight = seat?.chair ? chairRest.weight : crossPhase * crossPhase * (3 - 2 * crossPhase) * (1 - clinging);
       const totalSwing = SWING_RISE + seatedLegDuration + SWING_RELEASE;
       const swingRamp = seatedLegMode === 'swing' && seatedLegDuration > 0
         ? clamp01(Math.min(seatedLegClock / SWING_RISE, (totalSwing - seatedLegClock) / SWING_RELEASE))
@@ -912,7 +922,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
         });
       }
       let seatedForward = null;
-      edgePose = null;
+      edgePose = chairPose = null;
       let seatHandWeight = seatBlend;
       let seatArmRecovery = 0;
       let seatArmLoad = 0;
@@ -944,6 +954,17 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           hipBackFactor = edgePose.back;
           forwardLean = edgePose.lean;
           reclineWeight = edgePose.recline;
+        } else if (seat.chair) {
+          const rising = sittingDown ? 0 : 1;
+          if (prevSeatBlend <= .01 || prevSeatBlend >= .99) edgeRising = rising;
+          else edgeRising += Math.sign(rising - edgeRising) * Math.min(Math.abs(rising - edgeRising), Math.max(0, delta) / .3);
+          chairPose = chairSitPose(p, smooth01(edgeRising, 0, 1));
+          turnWeight = chairPose.approach;
+          hipDrop = chairPose.drop;
+          hipBackFactor = chairPose.back;
+          hipDipFactor = .03 * seatBounce;
+          forwardLean = chairPose.lean + .03 * seatBounce;
+          reclineWeight = chairPose.recline;
         } else if (!reducedMotion) {
           if (sittingDown) {
             turnWeight = smooth01(p, 0, .44);
@@ -985,6 +1006,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           const sampleAnkle = chains.reduce((sum, c) => sum + Math.max(0, root.worldToLocal(c.foot.getWorldPosition(v())).y), 0) / chains.length;
           seatAnkleHeight = sampleAnkle > .01 ? sampleAnkle : thighLength * .45;
         }
+        // How she stands, before any of it: her hips and ankles about her own middle.
+        const standing = chairPose && [hips, chains[0].foot, chains[1].foot].map(bone => root.worldToLocal(bone.getWorldPosition(v())));
         // Turn the pelvis and both hip sockets with the visual rig. Aiming
         // sideways from unturned hips sends the far thigh through the near leg.
         const seatedYaw = relativeYaw * turnWeight;
@@ -1035,6 +1058,22 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
         } else {
           hipTarget.y += thighLength * .36;
           hipTarget.addScaledVector(outwardWorld, -thighLength * .08);
+        }
+        // From where she stood, back to a spot right in front of the chair.
+        const stood = chairPose && seat.from ? root.worldToLocal(seat.from.clone()) : v().set(0, 0, 0);
+        const inFront = root.worldToLocal(seat.target.clone()).addScaledVector(outward, thighLength * CHAIR_FEET.stand);
+        const standAt = (point, along) => {
+          const yaw = relativeYaw * along, at = stood.clone().lerp(inFront, along);
+          // Her ankles are a little behind her middle, so set the spot by them.
+          const ankles = (standing[1].z + standing[2].z) / 2 * along;
+          at.y = stood.y;
+          return v().set(point.x * Math.cos(yaw) + point.z * Math.sin(yaw), point.y, point.z * Math.cos(yaw) - point.x * Math.sin(yaw))
+            .add(at).addScaledVector(outward, -ankles);
+        };
+        if (chairPose) {
+          const walked = standAt(standing[0], chairPose.approach);
+          walked.y -= thighLength * .1 * Math.sin(Math.PI * chairPose.approach); // Soft knees while she steps.
+          hips.position.copy(hips.parent.worldToLocal(root.localToWorld(walked)));
         }
         const seatHipLocal = hips.parent.worldToLocal(hipTarget);
         hips.position.lerp(seatHipLocal, hipDrop);
@@ -1173,7 +1212,45 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           }
           let footPlant = 0;
           let dangleWeight = p;
-          if (seat.feet) {
+          let chairFootYaw = 0;
+          if (chairPose) {
+            const shinLength = c.shin.getWorldPosition(v()).distanceTo(c.foot.getWorldPosition(v()));
+            const crossing = i === crossedLeg ? crossWeight : 0, holding = i === crossedLeg ? 0 : crossWeight;
+            const step = chairStep(i, chairPose.approach);
+            const path = standAt(standing[i + 1], step.at);
+            chairFootYaw = relativeYaw * step.at - seatedYaw;
+            // At rest her left foot is a little ahead; with her legs crossed the one on the floor tucks under, to stand beneath her knees.
+            const reach = CHAIR_FEET[i === 0 ? 'front' : 'back'] * (1 - holding) + CHAIR_FEET.under * holding;
+            const rest = seatLocal.clone().addScaledVector(forward, thighLength * reach)
+              .addScaledVector(lateral, side * thighLength * (CHAIR_FEET.out * (1 - holding) + CHAIR_FEET.tucked * holding));
+            rest.y = Math.max(root.worldToLocal(seat.feet[0].clone()).y + ankleHeights[i], hip.y - shinLength);
+            path.lerp(rest, chairPose.settle);
+            path.y += thighLength * (.16 * step.lift * Math.min(1, stood.distanceTo(inFront) / thighLength) + .04 * Math.sin(Math.PI * chairPose.settle));
+            const legLine = path.clone().sub(hip).normalize();
+            const kneePole = v().set(0, legLine.dot(forward), 0).addScaledVector(forward, -legLine.y).normalize()
+              .addScaledVector(lateral, side * (.1 - .3 * holding));
+            const loose = [c.thigh, c.shin].map(bone => bone.quaternion.clone());
+            aim(c.thigh, c.shin, forward.clone(), 1);
+            reachPoint(c.thigh, c.shin, c.foot, path, kneePole, 1);
+            const taken = smooth01(p, 0, .12); // Her legs are still as she stood at first, and again at the end.
+            if (taken < 1) [c.thigh, c.shin].forEach((bone, n) => bone.quaternion.copy(loose[n].slerp(bone.quaternion, taken)));
+            if (crossing > 0) {
+              // Her knee comes up first, then over the other one, and her calf hangs down beyond it.
+              root.updateMatrixWorld(true);
+              const at = bone => root.worldToLocal(bone.getWorldPosition(v()));
+              const thigh = at(c.shin).sub(at(c.thigh)).normalize(), shin = at(c.foot).sub(at(c.shin)).normalize();
+              const up = smooth01(crossing, 0, .55), over = smooth01(crossing, .3, 1);
+              const onto = at(chains[1 - i].shin).addScaledVector(lateral, -side * thighLength * CROSS.beyond);
+              onto.y += thighLength * CROSS.above;
+              thigh.y += .42 * up;
+              thigh.normalize().lerp(onto.sub(at(c.thigh)).normalize(), over).normalize();
+              const sway = reducedMotion ? 0 : Math.sin(chairRest.clock * 1.7) * .05 * over;
+              const hang = forward.clone().multiplyScalar(CROSS.forward + sway).addScaledVector(lateral, -side * CROSS.across).add(v().set(0, -1, 0)).normalize();
+              shin.addScaledVector(forward, .5 * up * (1 - over)).normalize().lerp(hang, over).normalize();
+              aim(c.thigh, c.shin, thigh, 1);
+              aim(c.shin, c.foot, shin, 1);
+            }
+          } else if (seat.feet) {
             // Knees over the front of the seat, shins straight down, each foot below its own hip.
             const shinLength = c.shin.getWorldPosition(v()).distanceTo(c.foot.getWorldPosition(v()));
             const ground = root.worldToLocal(seat.feet[0].clone()).y;
@@ -1252,7 +1329,11 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             const footAxis = pitchAxis.clone().applyQuaternion(footParentInv);
             relaxedFoot.premultiply(q().setFromAxisAngle(footAxis, anklePoint));
           }
-          if (seat.feet) {
+          if (chairPose) {
+            // Flat on the floor, pointing the way it was put down; loose at the ankle once it hangs.
+            const planted = footParentInv.clone().multiply(q().setFromAxisAngle(v().set(0, 1, 0).applyQuaternion(rootFrame), chairFootYaw)).multiply(footRotations[i]);
+            c.foot.quaternion.copy(planted).slerp(relaxedFoot, i === crossedLeg ? smooth01(crossWeight, 0, .5) : 0);
+          } else if (seat.feet) {
             c.foot.quaternion.slerp(flatFoot, reducedMotion ? p : smooth01(p, 0, .14));
           } else if (lowFoot) {
             c.foot.quaternion.slerp(flatFoot, Math.max(footPlant, dangleWeight));
@@ -1268,7 +1349,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
       // the underlying idle clip at contact.
       saved.forEach((_, bone) => {
         const previous = previousPose.get(bone);
-        const placed = edgePose && chains.some(c => bone === c.thigh || bone === c.shin || bone === c.foot);
+        const placed = (edgePose || chairPose) && chains.some(c => bone === c.thigh || bone === c.shin || bone === c.foot);
         if (previous && !placed) bone.quaternion.copy(previous.clone().slerp(bone.quaternion, 1 - Math.exp(-24 * delta)));
         previousPose.set(bone, bone.quaternion.clone());
       });
@@ -1311,7 +1392,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           const knee = root.worldToLocal(chain.shin.getWorldPosition(v()));
           const thighLength = hip.distanceTo(knee);
           const sideIndex = chairSupportOrder?.[chainIndex] ?? (lateral.dot(hip.sub(center)) < 0 ? 0 : 1);
-          const side = lateral.clone().multiplyScalar(sideIndex === 0 ? -1 : 1);
+          // By where the spot really is: a chair may list its armrests in either order.
+          const side = lateral.clone().multiplyScalar(seat.chair ? Math.sign(lateral.dot(spots[sideIndex].clone().sub(center))) || 1 : sideIndex === 0 ? -1 : 1);
           const palm = spots[sideIndex].clone();
           const striking = chain === knockingArm;
           const fingers = seatedForward.clone().multiplyScalar(seat.chair ? 1 : .35)
@@ -1349,6 +1431,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
           // Put the palm over its contact marker with enough height for its thickness.
           wrist.y += thighLength * (.09 + (striking ? roofKnockLift(knock.time) : 0));
           let armrest = null;
+          const relaxed = Boolean(chain.finger?.userData?.finger);
           if (seat.chair && seat.handFronts) {
             // Lay the whole hand along the armrest, fingertips at its front end, with the
             // wrist raised just enough for her cuff and the knuckles down on the surface.
@@ -1356,26 +1439,27 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             armrest = front.clone().sub(palm).normalize();
             const { knuckle, finger } = measureHand(chain, thighLength);
             const drop = Math.min(.5, thighLength * .06 / knuckle);
-            wrist.copy(front).addScaledVector(armrest, -(knuckle * Math.sqrt(1 - drop * drop) + finger));
+            // Fingers that bend hang over the end instead.
+            wrist.copy(front).addScaledVector(armrest, -(knuckle * Math.sqrt(1 - drop * drop) + finger * (relaxed ? -.12 : 1)));
             wrist.y += thighLength * .1;
             fingers.copy(armrest).multiplyScalar(Math.sqrt(1 - drop * drop));
             fingers.y -= drop;
             fingers.normalize();
           }
-          const lapWeight = Math.max(offSurface * (1 - stretch), seat.chair || crossKeepHandsOnRoof ? 0 : clamp01((crossWeight - .45) / .55) * (1 - stretch));
+          const lapWeight = Math.max(offSurface * (1 - stretch), seat.chair ? (chainIndex === crossedLeg ? smooth01(crossWeight, .5, 1) : 0) : crossKeepHandsOnRoof ? 0 : clamp01((crossWeight - .45) / .55) * (1 - stretch));
           if (lapWeight > 0) {
             lapHeight ??= measureLapHeight(THREE, visual, chains[0]);
             const onLeg = (leg, along) => root.worldToLocal(leg.thigh.getWorldPosition(v()))
               .lerp(root.worldToLocal(leg.shin.getWorldPosition(v())), along);
             // Each hand on its own leg, or both on the raised one.
             const lap = onLeg(chain, .6).lerp(onLeg(chains[crossedLeg], chain === chains[crossedLeg] ? .87 : handFloor ? .68 : .52), crossWeight);
-            lap.y += thighLength * (lapHeight + .12);
+            lap.y += thighLength * (lapHeight + (seat.chair ? .07 : .12));
             lap.addScaledVector(side, thighLength * .11);
             wrist.lerp(lap, lapWeight);
-            fingers.lerp(seatedForward, lapWeight).normalize();
+            fingers.lerp(seat.chair ? v().copy(seatedForward).add(v().set(0, -.35, 0)) : seatedForward, lapWeight).normalize();
           }
           const elbowPole = seat.chair
-            ? side.clone().addScaledVector(seatedForward, -.4).addScaledVector(v().set(0, 1, 0), .28 - seatArmLoad * .3)
+            ? side.clone().addScaledVector(seatedForward, -.85 + .3 * lapWeight)
             : side.clone().addScaledVector(seatedForward, -.58 + (handFloor ? .5 : .38) * lapWeight).addScaledVector(v().set(0, -1, 0), seatArmLoad * .9);
           if (seatArmRecovery > .01 && seatHandWeight < .99) {
             const recoveryWeight = seatArmRecovery * (1 - seatHandWeight) * .52;
@@ -1384,7 +1468,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             aim(chain.forearm, chain.hand, side.clone().multiplyScalar(.10).addScaledVector(seatedForward, .62).add(v().set(0, -.68, 0)), recoveryWeight);
           }
           // One hand finds the surface just before the other.
-          let handWeight = seatHandWeight;
+          let handWeight = chairPose ? chairPose.hands[chainIndex] : seatHandWeight;
           if (edgePose) {
             const leading = chainIndex === EDGE_LEAD;
             handWeight = leading ? edgePose.leadHand : Math.max(edgePose.trailHand, edgePose.knee);
@@ -1404,8 +1488,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             saved.set(chain.hand, chain.hand.quaternion.clone());
             flattenPalm(chain, fingers, handWeight, palmNormal);
             // A fist to knock with; otherwise flat on whatever holds her up, or softer on her own leg.
-            curlFingers(chain, striking ? 'fist' : 'flat', striking ? handWeight : handWeight * (1 - .6 * lapWeight));
-            if (armrest) layFingers(chain, armrest.add(v().set(0, -.09, 0)), handWeight);
+            curlFingers(chain, striking ? 'fist' : seat.chair && relaxed ? 'loose' : 'flat', striking ? handWeight : handWeight * (1 - .6 * lapWeight));
+            if (armrest && !relaxed) layFingers(chain, armrest.add(v().set(0, -.09, 0)), handWeight);
             if (handFloor && handWeight > .99 && stretch < .01) plantedHands.set(chain, { wrist, elbowPole, fingers, palmNormal });
           }
           if (stretch > 0) {
