@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { STANCE, STRAIGHT, easeReach, evenTrack, straightenLegs } from '../public/episode-one/venus-legs.js';
+import { STANCE, STRAIGHT, easeSnaps, evenTrack, straightenLegs } from '../public/episode-one/venus-legs.js';
 
 // A bare pair of legs, standing with one hip dropped, both knees bent and the left foot out wide.
 function crouched() {
@@ -74,12 +74,13 @@ test('a jolt in her walk is taken out, and the loop closes', () => {
   for (let i = 1; i < COUNT; i++) assert.ok(at(even, i).dot(at(even, i - 1)) > 0, 'never the long way round');
 });
 
-test('a knee eases into straightness instead of snapping', () => {
-  assert.equal(easeReach(.8, 1, .03), .8);
-  let last = 0;
-  for (let far = .9; far < 1.2; far += .001) {
-    const now = easeReach(far, 1, .03);
-    assert.ok(now >= last && now < 1 && now - last <= .9);
-    last = now;
-  }
+test('her own walk is kept, but for the few keys where a knee gives way at once', () => {
+  const COUNT = 30, X = new THREE.Vector3(1, 0, 0), bends = Array.from({ length: COUNT + 1 }, (_, i) => (i % COUNT >= 12 && i % COUNT < 20 ? 55 : 2));
+  const track = new THREE.QuaternionKeyframeTrack('leg_stretchl.quaternion', bends.map((_, i) => i / 24), bends.flatMap(bend => new THREE.Quaternion().setFromAxisAngle(X, bend * Math.PI / 180).toArray()));
+  const clip = new THREE.AnimationClip('walk', COUNT / 24, [track]), kept = [...track.values];
+  const [eased] = easeSnaps(clip, [{ bends, names: ['leg_stretchl'] }]).tracks, at = (from, i) => new THREE.Quaternion().fromArray(from.values, i * 4);
+  const jump = from => at(from, 11).angleTo(at(from, 12));
+  assert.deepEqual([...track.values], kept);
+  assert.ok(jump(eased) < jump(track) * .5);
+  for (let i = 0; i <= COUNT; i++) if (Math.abs(i - 11.5) > 4) assert.deepEqual([...eased.values.slice(i * 4, i * 4 + 4)], kept.slice(i * 4, i * 4 + 4), `key ${i} is untouched`);
 });
