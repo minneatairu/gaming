@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { STRAIGHT, straightenLegs } from '../public/episode-one/venus-legs.js';
+import { STANCE, STRAIGHT, easeReach, evenTrack, straightenLegs } from '../public/episode-one/venus-legs.js';
 
 // A bare pair of legs, standing with one hip dropped, both knees bent and the left foot out wide.
 function crouched() {
@@ -35,9 +35,15 @@ function stand({ model, bones }, clip, time) {
 test('Venus stands on nearly straight legs, knees over her feet and feet where they were', () => {
   const legs = crouched(), before = stand(legs, legs.clip, 0), kept = JSON.stringify(legs.clip);
   const [clip] = straightenLegs(THREE, legs.model, [legs.clip]);
+  const sized = crouched(), holder = new THREE.Group();
+  holder.add(sized.model);
+  holder.scale.setScalar(5.3); // Resized, as the game does, and not yet brought up to date.
+  straightenLegs(THREE, sized.model, [sized.clip])[0].tracks.forEach((track, i) => track.values.forEach((value, k) => assert.ok(Math.abs(value - clip.tracks[i].values[k]) < 1e-4, `${track.name} ${k}`)));
   assert.equal(JSON.stringify(legs.clip), kept, 'her sisters share the original clip');
   for (const time of [0, 1, 2]) {
-    const now = stand(legs, clip, time);
+    const now = stand(legs, clip, time), apart = key => now.l[key].x - now.r[key].x;
+    assert.ok(Math.abs(apart('foot') / apart('hip') - STANCE) < .04, 'feet a little closer than her hips');
+    assert.ok(Math.abs(now.l.foot.x + now.r.foot.x - now.l.hip.x - now.r.hip.x) < .02, 'and even');
     for (const [side, out] of [['l', 1], ['r', -1]]) {
       const { hip, knee, foot, turn, bend } = now[side];
       assert.ok(bend >= STRAIGHT - .5 && bend < before[side].bend * .8, `${side} bends ${bend}`);
@@ -53,4 +59,27 @@ test('only Venus has her clips straightened', () => {
   const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
   assert.match(player, /if \(hands\) \{[^}]*straightenLegs\(THREE, model, animations\)/);
   assert.doesNotMatch(fs.readFileSync(new URL('../public/episode-one/sb2-characters.js', import.meta.url), 'utf8'), /venus-legs/);
+});
+
+test('a jolt in her walk is taken out, and the loop closes', () => {
+  const COUNT = 31, turn = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+  const angle = i => Math.sin(i / 30 * Math.PI * 2) * .4 + (i === 12 ? .5 : 0) + (i === 30 ? .3 : 0); // One bad key, and an end that misses its start.
+  const values = Array.from({ length: COUNT }, (_, i) => turn.setFromAxisAngle(X, angle(i)).toArray().map(n => (i % 2 ? -n : n))).flat();
+  const track = new THREE.QuaternionKeyframeTrack('leg_stretchl.quaternion', Array.from({ length: COUNT }, (_, i) => i / 25), values), kept = [...track.values];
+  const even = evenTrack(track, 4), at = (from, i) => new THREE.Quaternion().fromArray(from.values, i * 4);
+  const worst = from => Math.max(...Array.from({ length: 29 }, (_, i) => Math.abs(at(from, i).angleTo(at(from, i + 1)) - at(from, i + 1).angleTo(at(from, i + 2)))));
+  assert.deepEqual([...track.values], kept, 'her sisters share the original');
+  assert.ok(worst(even) < worst(track) * .35, `${worst(even)} from ${worst(track)}`);
+  assert.ok(at(even, 0).angleTo(at(even, 30)) < 1e-3);
+  for (let i = 1; i < COUNT; i++) assert.ok(at(even, i).dot(at(even, i - 1)) > 0, 'never the long way round');
+});
+
+test('a knee eases into straightness instead of snapping', () => {
+  assert.equal(easeReach(.8, 1, .03), .8);
+  let last = 0;
+  for (let far = .9; far < 1.2; far += .001) {
+    const now = easeReach(far, 1, .03);
+    assert.ok(now >= last && now < 1 && now - last <= .9);
+    last = now;
+  }
 });
