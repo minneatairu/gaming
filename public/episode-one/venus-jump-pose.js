@@ -2,7 +2,7 @@ import { roofKnockLift } from './roof-knock.js';
 import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
-import { measureHipWidth, measureSeatPadding, reachableContact } from './surface-contact.js?v=home-leopard-v1';
+import { measureHipWidth, measureSeatPadding, reachableContact } from './surface-contact.js?v=climb-clear-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
 
@@ -1058,7 +1058,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             // Buoyant forward kick with gentle apex hang and clean vehicle-clearing tuck back.
             legKick = wave >= 0
               ? Math.pow(wave, .85)
-              : -Math.pow(-wave, 1.15) * .66;
+              : -Math.pow(-wave, 1.15) * .3;
             thighDirection.y += Math.max(0, legKick) * .095 * swingScale;
             thighDirection.addScaledVector(lateral, side * .025 * legKick * swingScale);
             shinDirection.addScaledVector(forward, legKick * .78 * swingScale);
@@ -1145,10 +1145,14 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
               const shinLength = c.shin.getWorldPosition(v()).distanceTo(c.foot.getWorldPosition(v()));
               const rest = lowFoot ?? hip.clone().addScaledVector(thighDirection.clone().normalize(), thighLength)
                 .addScaledVector(shinDirection.clone().normalize(), shinLength);
-              const path = stand.lerp(rest, dangleWeight);
+              // Out past the edge first, then down, so her foot never cuts the corner.
+              const drop = smooth01(dangleWeight, .46, 1);
+              const path = stand.clone().lerp(rest, smooth01(dangleWeight, 0, .55))
+                .addScaledVector(forward, Math.sin(Math.PI * smooth01(dangleWeight, .2, 1)) * thighLength * .6);
+              path.y = stand.y + (rest.y - stand.y) * drop;
               path.y += Math.sin(Math.PI * dangleWeight) * thighLength * .3;
               const kneePole = forward.clone().addScaledVector(lateral, side * .25).add(v().set(0, .4, 0))
-                .lerp(thighDirection.clone().normalize(), dangleWeight);
+                .lerp(thighDirection.clone().normalize(), smooth01(dangleWeight, .7, 1)); // Knee up until the foot is over.
               reachPoint(c.thigh, c.shin, c.foot, path, kneePole, footPlant);
             } else if (footPlant > .01) {
               // Anchor the foot solidly on the roof behind the edge so knees bend and extend under real gravity.

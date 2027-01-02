@@ -3,9 +3,9 @@ import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
-import { createVenusClimb } from './venus-climb.js?v=home-leopard-v1';
+import { createVenusClimb } from './venus-climb.js?v=climb-clear-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=home-leopard-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=climb-clear-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -1189,7 +1189,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     } : {
       kind: 'edge', phase: c.phase, s: c.s, t: c.phase === 'reach' ? c.t : 1, crouch: c.dip, lead: c.lead,
       hung: c.hung, slide: c.slide, shuffle: c.shuffle, swing: reducedMotion() ? 0 : c.swing,
-      rim: roofPointToWorld(c.handTarget), normal: new THREE.Vector3(c.normal.x, 0, -c.normal.z),
+      rim: roofPointToWorld(c.handTarget), normal: new THREE.Vector3(c.normal.x, 0, -c.normal.z), bulge: c.bulge,
     };
     let playedKnock = false;
     const runningPose = character.jumpPose?.apply({

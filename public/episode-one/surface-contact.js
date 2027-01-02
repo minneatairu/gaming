@@ -91,7 +91,7 @@ export function measureSeatPadding(THREE, visual, chain) {
   });
   if (distances.length < 12) return DEFAULT_SEAT_PADDING;
   distances.sort((a, b) => a - b);
-  return Math.min(.32, Math.max(.12, distances[Math.floor(distances.length * .6)]));
+  return Math.min(.5, Math.max(.12, distances[Math.floor(distances.length * .9)]));
 }
 
 // How far her hips and upper thighs reach out from her centre line, as a fraction of thigh
