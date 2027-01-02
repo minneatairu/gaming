@@ -5,7 +5,7 @@ import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
 import { mendSkin } from './venus-mend.js?v=nape-v1';
 import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
 import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
-import { createThongHeels } from './venus-heels.js?v=heels-v2';
+import { createThongHeels, tidySandals } from './venus-heels.js?v=sandals-v1';
 import { giveFace, quietMouth } from './venus-face.js?v=grin-v1';
 import { seamlessPrint } from './seamless-print.js?v=seamless-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
@@ -1871,6 +1871,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     }
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
     const nails = hands ? createNails(THREE, hands, silverEnvMap) : null;
+    if (hands && shoes.length === 1 && shoes[0].isSkinnedMesh) tidySandals(THREE, hands.body, shoes[0]);
     const face = hands ? giveFace(THREE, hands.body) : null;
     if (face) {
       animations = quietMouth(animations, gumBone?.name);

@@ -34,3 +34,11 @@ test('each hand has four separate fingers and a thumb', () => {
   assert.ok(shape(...THUMB.at) < 0, 'the thumb grows out of the palm');
   assert.ok(shape(0, .04, 0) < 0 && shape(0, 0, 0) < 0, 'the palm runs unbroken to the wrist');
 });
+
+test('only Venus gets her sandals made again, as geometry of her own', () => {
+  const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
+  const heels = fs.readFileSync(new URL('../public/episode-one/venus-heels.js', import.meta.url), 'utf8');
+  assert.match(player, /if \(hands && shoes\.length === 1 && shoes\[0\]\.isSkinnedMesh\) tidySandals\(THREE, hands\.body, shoes\[0\]\)/);
+  assert.match(heels, /shoes\.geometry = geometry;/);
+  assert.doesNotMatch(heels, /shoes\.geometry\.(?:set|dispose|delete)/);
+});
