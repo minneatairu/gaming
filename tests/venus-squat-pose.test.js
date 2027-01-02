@@ -849,6 +849,42 @@ test('a known surface brings the hips, palms and heels into real contact with it
   assert.ok(y(bones.footL) < -.3, 'legs hang over the open edge');
 });
 
+test('she gets down onto a ledge and back up one leg at a time, leaning on a hand', () => {
+  const surface = (_x, z) => z <= 0 ? 0 : -Infinity;
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .5 });
+  const seat = { yaw: 0, target: new Vector3(), surface,
+    handSupports: [new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3)] };
+  const at = bone => bone.getWorldPosition(new Vector3());
+  const move = toggleSeat => {
+    const frames = [];
+    for (let i = 0; i < 90; i++) {
+      pose.restore();
+      pose.apply({ delta: .02, speed: 0, riding: true, vehicle: { x: 0, z: 0, a: 0 }, seat, toggleSeat: toggleSeat && i === 0 });
+      root.updateMatrixWorld();
+      frames.push({ p: pose.seatedBlend, lead: at(bones.footL), trail: at(bones.footR), kneeL: at(bones.shinL), kneeR: at(bones.shinR),
+        hips: at(bones.hips), neck: at(bones.neck), hand: at(bones.handL) });
+    }
+    return frames;
+  };
+  const standing = [at(bones.footL), at(bones.footR)];
+  const check = frames => {
+    const moving = frames.filter(f => f.p > .02 && f.p < .98);
+    for (const f of moving) {
+      assert.ok(f.lead.y < standing[0].y + .2 && f.trail.y < standing[1].y + .2, `no foot hops up (${f.p.toFixed(2)})`);
+      assert.ok(f.kneeR.z > f.hips.z && f.kneeL.z > f.hips.z, `her knees stay in front of her (${f.p.toFixed(2)})`);
+    }
+    assert.ok(moving.some(f => f.lead.y < -.05 && f.trail.y > 0), 'one foot is over the edge while the other still stands');
+    assert.ok(moving.every(f => !(f.trail.y < -.05 && f.lead.y > 0)), 'and always the same one');
+    assert.ok(Math.max(...moving.map(f => f.neck.z - f.hips.z)) > .15, 'she leans forward over her feet');
+    assert.ok(moving.some(f => f.hand.y < .1 && f.hips.y > .2), 'a hand is down before her hips are');
+  };
+  check(move(true));
+  assert.equal(pose.seatedBlend, 1);
+  check(move(true));
+  assert.equal(pose.seatedBlend, 0);
+});
+
 test('on a vehicle roof she sits upright, sways with the braking, and a knock lifts one hand', () => {
   const surface = (_x, z) => z <= 0 ? 0 : -Infinity;
   const { root, character, bones } = buildVenusBipedRig();
