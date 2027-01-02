@@ -285,7 +285,7 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   const soldTwice = creditFund(soldOnce, { id: 'bronze-1', name: 'Bronze Head', image: '/h.png', amount: 25_000 });
   assert.equal(soldTwice.sales.length, 1);
   assert.doesNotMatch(episodeEntry, /const pool = unsold\.length >= 15 \? unsold : priced/);
-  assert.match(episodeEntry, /const freshUnsold = unsold\.filter\(item => !cupidCollectedLotIdsRef\.current\.has\(item\.price_id\)\)/);
+  assert.match(episodeEntry, /!soldLotIdsRef\.current\.has\(item\.price_id\) && !cupidCollectedLotIdsRef\.current\.has\(item\.price_id\)/);
 
   // Gameplay copy updated for SB²
   assert.equal(resolveContinueFundingObjective(4).segments.map((s) => s.text).join(''), 'Continue funding SB²’s BBLs.');

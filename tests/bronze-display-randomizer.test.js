@@ -190,7 +190,7 @@ test('fund-pickups places Bronzes flush on elevated surfaces, rotates outward, a
 
   // Flush placement on elevated surfaces & outward yaw applied.
   assert.ok(Math.abs(meshes[0].position.y - (9.5 + 11.6 / 2 + 0.08)) < 1e-6);
-  assert.equal(meshes[0].rotation.y, -1.5);
+  assert.equal(meshes[0].rotation.y, -Math.PI / 2);
   assert.ok(Math.abs(meshes[1].position.y - (18.4 + 11.6 / 2 + 0.08)) < 1e-6);
   assert.ok(Math.abs(meshes[2].position.y - (50.4 + 11.6 / 2 + 0.08)) < 1e-6);
 
@@ -238,58 +238,25 @@ test('igun-street populates environmental Bronze displays across stoops, ledges,
   assert.match(streetSource, /createPickupPositions/);
 });
 
-test('Bronze orientation randomizer flips across all directions & side-lying poses but NEVER top-down', () => {
-  const { MAX_BRONZE_TILT, randomizeBronzeOrientation, selectRandomizedBronzeDisplays, toPickupTuple } = loadRandomizer();
+test('Bronzes stand upright and face one of the four street directions', () => {
+  const { randomizeBronzeOrientation, selectRandomizedBronzeDisplays, toPickupTuple } = loadRandomizer();
   const rng = makePrng(424242);
-
-  let minUpY = Infinity;
-  let maxTiltSeen = 0;
-  let minYaw = Infinity;
-  let maxYaw = -Infinity;
-  let uprightCount = 0;
-  let angledCount = 0;
-  let sideLyingCount = 0;
-
+  const quarterTurns = new Set();
   for (let i = 0; i < 600; i++) {
     const { yaw, pitch, roll } = randomizeBronzeOrientation(rng);
-    // For Euler 'YXZ' (R = Ry * Rx * Rz), local +Y in world space has y = cos(pitch) * cos(roll).
-    const worldUpY = Math.cos(pitch) * Math.cos(roll);
-    assert.ok(worldUpY > 0.05, `Bronze must never be top-down/upside-down (worldUpY=${worldUpY}, pitch=${pitch}, roll=${roll})`);
-    const tilt = Math.acos(Math.max(-1, Math.min(1, worldUpY)));
-    assert.ok(tilt <= MAX_BRONZE_TILT + 1e-6, `tilt ${tilt} exceeded MAX_BRONZE_TILT ${MAX_BRONZE_TILT}`);
-    minUpY = Math.min(minUpY, worldUpY);
-    maxTiltSeen = Math.max(maxTiltSeen, tilt);
-    minYaw = Math.min(minYaw, yaw);
-    maxYaw = Math.max(maxYaw, yaw);
-    if (tilt < 0.25) uprightCount++;
-    else if (tilt < 1.0) angledCount++;
-    else sideLyingCount++;
+    assert.deepEqual([pitch, roll], [0, 0]);
+    quarterTurns.add(yaw / (Math.PI / 2));
   }
+  assert.deepEqual([...quarterTurns].sort(), [0, 1, 2, 3]);
 
-  assert.ok(maxYaw - minYaw > Math.PI * 1.9, 'yaw should span full 360° compass range');
-  assert.ok(maxTiltSeen > 1.25, `should include dramatic side/profile rest tilts (max=${maxTiltSeen})`);
-  assert.ok(uprightCount > 150 && angledCount > 80 && sideLyingCount > 100,
-    `expected natural mix of upright (${uprightCount}), angled (${angledCount}), and side-lying (${sideLyingCount}) poses`);
-
-  // Session layout tuples carry randomized yaw/pitch/roll while staying never top-down.
-  const catalog = buildMockStreetCatalog();
-  const layout = selectRandomizedBronzeDisplays(catalog, 26, { rng: makePrng(777) });
-  let nonZeroTiltCount = 0;
-  for (const spot of layout) {
+  for (const spot of selectRandomizedBronzeDisplays(buildMockStreetCatalog(), 26, { rng: makePrng(777) })) {
     const tuple = toPickupTuple(spot);
     assert.equal(tuple.length, 8);
-    const [, , , yaw, , , pitch, roll] = tuple;
-    assert.equal(yaw, spot.yaw);
-    assert.equal(pitch, spot.pitch);
-    assert.equal(roll, spot.roll);
-    const upY = Math.cos(pitch) * Math.cos(roll);
-    assert.ok(upY > 0.05, `placed Bronze tuple must never be upside-down (upY=${upY})`);
-    if (Math.hypot(pitch, roll) > 0.15) nonZeroTiltCount++;
+    assert.deepEqual([tuple[3], tuple[6], tuple[7]], [spot.yaw, 0, 0]);
   }
-  assert.ok(nonZeroTiltCount >= 10, `expected diverse non-zero tilts across session layout, got ${nonZeroTiltCount}`);
 });
 
-test('fund-pickups clamps upside-down angles and grounds tilted/side-lying Bronzes flush on surfaces', () => {
+test('fund-pickups stands tilted or upside-down placements upright, flush on the surface', () => {
   const source = fs.readFileSync('public/episode-one/fund-pickups.js', 'utf8');
   const document = {
     createElement() {
@@ -353,21 +320,17 @@ test('fund-pickups clamps upside-down angles and grounds tilted/side-lying Bronz
     { bronzeHead },
   );
 
-  // Side-lying Bronze uses rotated half-height (shorter than standing height/2 = 4.5) so it rests flush on the stoop.
-  assert.equal(meshes[0].rotation.order, 'YXZ');
-  const sideLift = meshes[0].position.y - 12.0;
-  assert.ok(sideLift > 2.5 && sideLift < 4.3, `expected side-lying half-height < standing 4.5, got ${sideLift}`);
-
-  // Even when a caller supplies pitch = PI (upside-down), fund-pickups clamps it so local +Y stays upward.
-  const clampedUpY = Math.cos(meshes[1].rotation.x) * Math.cos(meshes[1].rotation.z);
-  assert.ok(clampedUpY >= 0.049, `clamped Bronze must never be upside-down (worldUpY=${clampedUpY})`);
+  for (const mesh of meshes) {
+    assert.deepEqual([mesh.rotation.x, mesh.rotation.z], [0, 0]);
+    assert.ok(Math.abs(mesh.position.y - (12.0 + 9.0 / 2 + 0.08)) < 1e-6);
+  }
 });
 
 test('Bronze display scale is slightly reduced in bronze-head.js and episode-one.js', () => {
   const headSource = fs.readFileSync('public/episode-one/bronze-head.js', 'utf8');
   const episodeSource = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(headSource, /BRONZE_HEAD_HEIGHT\s*=\s*3\.8/);
-  assert.match(episodeSource, /loadBronzeHead\(THREE,\s*loader,\s*street\.chairHeight\s*\*\s*0\.56\)/);
+  assert.match(episodeSource, /loadBronzeHead\(THREE,\s*loader,\s*street\.chairHeight\s*\*\s*0\.46\)/);
 });
 
 test('occasional multi-Bronze groups place up to 4 Bronzes in clusters or spreads without ever overlapping', () => {
@@ -566,10 +529,11 @@ test('fund-pickups runtime overlap guard separates accidentally colliding Bronze
     { bronzeHead },
   );
 
+  // Upright heads are 5.8 wide, plus the guard's 0.36 gap.
   for (let i = 0; i < meshes.length; i++) {
     for (let j = i + 1; j < meshes.length; j++) {
       const d = Math.hypot(meshes[i].position.x - meshes[j].position.x, meshes[i].position.z - meshes[j].position.z);
-      assert.ok(d >= 6.5, `overlapping Bronzes ${i} and ${j} must be cleanly separated (dist=${d.toFixed(2)})`);
+      assert.ok(d >= 6.15, `overlapping Bronzes ${i} and ${j} must be cleanly separated (dist=${d.toFixed(2)})`);
     }
   }
 });

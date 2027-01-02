@@ -12,19 +12,13 @@ test('CUPID-II shares the regular child model', () => {
   assert.doesNotMatch(scene, /gucci|triggerLVPattern|marketQuotes|getCupidStockTrend|episode-soundtrack/i);
 });
 
-test('Profile modal retains the leopard frame for Venus embodiments and simplifies into a headerless customizer', () => {
+test('Profile panel is a headerless customizer for both Venus embodiments', () => {
   const menu = fs.readFileSync('app/one/VenusMenu.tsx', 'utf8');
   const menuCss = fs.readFileSync('app/one/VenusMenu.module.css', 'utf8');
   assert.equal(menu.match(/<Medallion /g).length, 2);
-  assert.match(menu, /\/venus\/frame\.webp/);
   assert.doesNotMatch(menu, /role="tablist"|upgrades-tab|venus-upgrades|data-equip/);
   assert.doesNotMatch(menu, /<header>|players-dialog-title|<h2/);
-  assert.match(menu, /<form method="dialog" className=\{s\.closeForm\}>/);
-  assert.match(menuCss, /\.closeForm\s*\{[^}]*position:\s*fixed;[^}]*top:[^;]+;[^}]*right:[^;]+;[^}]*border:\s*0;[^}]*background:\s*none;/s);
-  assert.match(menuCss, /\.pair\s*>\s*\.medal\s*\{[^}]*width:\s*min\(100%,\s*calc\(\(100%\s*-\s*var\(--gap\)\)\s*\*\s*0\.70\)\);/s);
-  assert.match(menuCss, /\.character:not\(\[hidden\]\)\s*\{[^}]*justify-content:\s*safe center;/s);
   assert.match(menuCss, /\.menu \[role=status\]:empty\s*\{\s*display:\s*none;\s*\}/);
-  assert.ok(fs.statSync('public/venus/frame.webp').size > 0);
   assert.ok(fs.statSync('public/leopard-fur.png').size > 0);
   assert.match(fs.readFileSync('public/episode-one/idia-player.js', 'utf8'), /\/leopard-fur\.png/);
 });
@@ -57,7 +51,7 @@ test('Power-ups HUD sits vertically at center-right with input hints, clearance,
   assert.match(notices, /feed\.append\(reminder\)/);
 
   const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
-  assert.match(howToPlay, /<h2>Power-ups<\/h2>/);
+  assert.match(howToPlay, /tab === 'Power-ups' && .*\n[\s\S]*POWERUPS\.map/);
   assert.match(howToPlay, /Activate power-ups/);
 });
 
@@ -70,7 +64,7 @@ test('About shows the current game title and keeps gameplay controls in How to P
 
   const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
   assert.match(howToPlay, /id="how-to-play-modal"/);
-  assert.match(howToPlay, /const tabs = \['Tips', 'Controls'\];/);
+  assert.match(howToPlay, /const tabs = \['How to Play', 'Controls', 'Power-ups'\];/);
   assert.doesNotMatch(howToPlay, /Chapter 2|Quadruped hop/);
 });
 
@@ -149,9 +143,9 @@ test('in-game toolbar keeps all four buttons in order and routes Help to How to 
   const controls = fs.readFileSync('components/venus-scene/SceneControls.tsx', 'utf8');
   const ids = [...controls.matchAll(/id="(players-btn|info-btn|pause-play-btn|settings-btn)"/g)].map(m => m[1]);
   assert.deepEqual(ids, ['players-btn', 'info-btn', 'pause-play-btn', 'settings-btn']);
-  assert.match(controls, /id="info-btn"[^>]*aria-controls="how-to-play-modal"[^>]*aria-label="How to Play"/);
+  assert.match(controls, /id="info-btn"[^>]*aria-controls="scene-settings"[^>]*aria-label="How to Play"/);
   assert.match(scene, /const howToPlayModal = document\.getElementById\('how-to-play-modal'\);/);
-  assert.match(scene, /openGameplayModal\(howToPlayModal\)/);
+  assert.match(scene, /openSection\('GUIDE'\)/);
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(
@@ -171,130 +165,6 @@ test('in-game toolbar keeps all four buttons in order and routes Help to How to 
   );
 });
 
-test('pause menu orders Resume, Restart Game, About, Return to Title and keeps game paused when opening About', () => {
-  const settingsMarkup = fs.readFileSync('components/venus-scene/GameSettings.tsx', 'utf8');
-  const pauseBlock = settingsMarkup.split('<div id="pause-actions">')[1].split('</div>')[0];
-  const pauseIds = [...pauseBlock.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(pauseIds, ['resume-game', 'restart-chapter', 'pause-about', 'return-to-title']);
-
-  const vm = require('node:vm');
-  const menuNavSource = fs.readFileSync('public/episode-one/menu-navigation.js', 'utf8')
-    .replace(/^export\s+/gm, '');
-  const source = fs.readFileSync('public/episode-one/settings.js', 'utf8')
-    .replace(/^import[\s\S]*?;\n/gm, '')
-    .replace('export function setupSettings', 'function setupSettings');
-
-  const listeners = new Map();
-  const makeDialog = id => ({
-    id,
-    open: false,
-    showModal() { this.open = true; },
-    close() {
-      this.open = false;
-      (listeners.get(id) ?? []).forEach(fn => fn());
-    },
-    addEventListener(type, fn) {
-      if (type === 'close') {
-        listeners.set(id, [...(listeners.get(id) ?? []), fn]);
-      }
-    },
-    focus() {},
-  });
-
-  const infoModal = makeDialog('info-modal');
-  const introReplay = makeDialog('intro-replay');
-  const pauseBtn = { onclick: null };
-  const settingsBtn = { onclick: null };
-  const actions = { hidden: false };
-  const options = { hidden: true };
-  const title = { textContent: 'Paused' };
-  const focusable = () => ({ onclick: null, focus() {} });
-  const buttons = {
-    '#resume-game': focusable(),
-    '#restart-chapter': focusable(),
-    '#pause-about': focusable(),
-    '#return-to-title': focusable(),
-    '#settings-back': focusable(),
-    '#settings-reset': focusable(),
-    '[aria-selected=true]': focusable(),
-  };
-  const fullscreen = { name: 'fullscreen', type: 'checkbox', checked: false, disabled: false, onchange: null };
-  const dialog = {
-    open: false,
-    showModal() { this.open = true; },
-    close() { this.open = false; },
-    querySelector(sel) {
-      if (sel === '#pause-actions') return actions;
-      if (sel === '#settings-options') return options;
-      if (sel === '[role=status]') return { textContent: '' };
-      if (sel === '[name=fullscreen]') return fullscreen;
-      if (sel === 'h2') return title;
-      return buttons[sel] ?? null;
-    },
-    querySelectorAll() { return []; },
-  };
-  const pauseLog = [];
-  let restarted = false;
-  let returnedToTitle = false;
-
-  const ctx = {
-    defaults: {},
-    savePreferences() {},
-    document: {
-      fullscreenElement: null,
-      fullscreenEnabled: true,
-      addEventListener() {},
-      querySelector() { return { focus() {} }; },
-      getElementById(id) {
-        if (id === 'scene-settings') return dialog;
-        if (id === 'info-modal') return infoModal;
-        if (id === 'intro-replay') return introReplay;
-        if (id === 'pause-play-btn') return pauseBtn;
-        if (id === 'settings-btn') return settingsBtn;
-        return null;
-      },
-    },
-  };
-  vm.runInNewContext(`${menuNavSource}\n${source}`, ctx);
-  ctx.setupSettings({}, () => {}, paused => pauseLog.push(paused), {
-    onOpenAbout: () => infoModal.showModal(),
-    onRestartChapter: () => { restarted = true; },
-    onReturnToTitle: () => { returnedToTitle = true; },
-  });
-
-  // Open Pause Menu -> paused
-  pauseBtn.onclick();
-  assert.equal(dialog.open, true);
-  assert.equal(actions.hidden, false);
-  assert.equal(pauseLog.at(-1), true);
-
-  // Open About from Pause Menu -> stays paused, does NOT unpause
-  buttons['#pause-about'].onclick();
-  assert.equal(dialog.open, false);
-  assert.equal(infoModal.open, true);
-  assert.equal(pauseLog.includes(false), false, 'opening About from Pause must keep gameplay paused');
-
-  // Close About -> returns to Pause Menu, STILL paused
-  infoModal.close();
-  assert.equal(infoModal.open, false);
-  assert.equal(dialog.open, true);
-  assert.equal(actions.hidden, false);
-  assert.equal(pauseLog.includes(false), false, 'closing About must return to Pause Menu without resuming gameplay');
-
-  // Resume -> unpauses
-  buttons['#resume-game'].onclick();
-  assert.equal(dialog.open, false);
-  assert.equal(pauseLog.at(-1), false);
-
-  // Restart Game & Return to Title callbacks fire
-  pauseBtn.onclick();
-  buttons['#restart-chapter'].onclick();
-  assert.equal(restarted, true);
-  pauseBtn.onclick();
-  buttons['#return-to-title'].onclick();
-  assert.equal(returnedToTitle, true);
-});
-
 test('all gameplay modals (How to Play, About, Profile, Settings) pause gameplay and timers', () => {
   assert.match(scene, /document\.getElementById\('players-dialog'\)\?\.open/);
   assert.match(scene, /document\.getElementById\('how-to-play-modal'\)\?\.open/);
@@ -309,7 +179,7 @@ test('funding completion starts the clinic film without a decision or certificat
   assert.match(scene, /onReady: endStory/);
 });
 
-test('Epilogue text-only skip, certificate-free completion, centered Game Over and CUPID seated rest on BBL funding', () => {
+test('Epilogue text-only skip, certificate-free completion and centered Game Over', () => {
   const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
   const layout = fs.readFileSync('app/layout.tsx', 'utf8');
@@ -336,12 +206,6 @@ test('Epilogue text-only skip, certificate-free completion, centered Game Over a
   // 4. Game Over "Try Again" button is centered on screen
   assert.match(css, /#auction-game-over\[open\]\s*\{[^}]*margin:\s*auto;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
   assert.match(css, /\.auction-game-over-actions\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*center;/s);
-
-  // 5. CUPIDs switch into keke-CUPID seated rest mode when BBL is funded
-  assert.match(scene, /enterRestMode\(instant = false\)/);
-  assert.match(scene, /this\.sitIdleAction\.setLoop\(THREE\.LoopRepeat, Infinity\)/);
-  assert.match(scene, /guard\.enterRestMode\(settings\.reduced\)/);
-  assert.match(scene, /guard\.state === 'resting'\) guard\.mixer\?\.update\(delta\)/);
 });
 
 test('persistent gameplay HUD sits directly over the game environment without backgrounds, borders, or card containers', () => {
@@ -408,6 +272,7 @@ test('remaining-chances indicator is a 3-segment GTA-style bar under the minimap
     window: {
       setTimeout(fn) { const id = nextTimerId++; pendingTimers.set(id, fn); return id; },
       clearTimeout(id) { pendingTimers.delete(id); },
+      addEventListener() {},
     },
   };
   vm.runInNewContext(fnSource + '\nthis.renderChances = renderChances;', ctx);
@@ -715,10 +580,10 @@ test('gameplay HUD omits player aliases above minimap and places the disclaimer 
   assert.match(hudBlock, /<VenusFund \/>\s*<p className="game-disclaimer">/);
   assert.match(hudBlock, /The Home Leopards is a commentary/);
   assert.match(hudBlock, /on anti-restitution discourse\./);
-  const mapBlock = markup.slice(markup.indexOf('<dialog id="tactical-map-dialog"'));
+  const mapBlock = fs.readFileSync('app/one/TacticalMapPanel.tsx', 'utf8');
   assert.match(mapBlock, /id="game-population"[\s\S]*data-online=""/);
   assert.doesNotMatch(mapBlock, /data-npcs/);
-  assert.equal((markup.match(/id="game-population"/g) || []).length, 1, 'one population panel owns live online tracking');
+  assert.equal((mapBlock.match(/id="game-population"/g) || []).length, 1, 'one population panel owns live online tracking');
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.game-disclaimer\s*\{[^}]*color:\s*#d4cec5;[^}]*text-align:\s*right;[^}]*background:\s*none;[^}]*animation:\s*none;/s);

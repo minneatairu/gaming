@@ -56,7 +56,7 @@ test('funded gameplay starts the cinematic when the completion event was missed'
   const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
   let starts = 0;
   const context = {
-    gameOver: false, storyEnded: false, requestAnimationFrame() {}, streetAudio: null,
+    gameOver: false, storyEnded: false, restitutionPaActive: false, denialCinematic: null, missionGuidance: { hide() {} }, pollWaitingGamepad() {}, requestAnimationFrame() {}, streetAudio: null,
     bblCinematic: null, startBblCinematic() {
       starts++;
       context.bblCinematic = { active: true, speed: 1, update() {} };
@@ -79,7 +79,7 @@ test('the episode renders cinematic traffic without stepping any gameplay clocks
   const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
   const frames = [];
   const context = {
-    gameOver: false, storyEnded: false, requestAnimationFrame() {}, streetAudio: null,
+    gameOver: false, storyEnded: false, restitutionPaActive: false, denialCinematic: null, missionGuidance: { hide() {} }, pollWaitingGamepad() {}, requestAnimationFrame() {}, streetAudio: null,
     bblCinematic: { active: true, speed: 7, update: dt => frames.push(['cinema', dt]) },
     clock: { getDelta: () => .025 },
     document: { hidden: false }, fundDialog: { open: false, dataset: { phase: 'personal' } },
@@ -901,7 +901,6 @@ test('Chapter I digital clock displays cinematically over the scene', () => {
   assert.match(css, /#bbl-clock\s*\{[^}]*background:\s*transparent/s);
   assert.doesNotMatch(css, /#bbl-clock\s*\{[^}]*background:\s*#000/s);
   assert.match(css, /#fund-decision\[data-cinematic-overlay\]::backdrop\s*\{[^}]*background:\s*transparent/s);
-  assert.match(css, /\.title-screen-meta\s*\{[^}]*inset:\s*auto\s+max\(16px,\s*env\(safe-area-inset-right\)\)\s+max\(18px,\s*env\(safe-area-inset-bottom\)\)\s+max\(16px,\s*env\(safe-area-inset-left\)\);/s);
   assert.match(css, /\.world-prompt\[data-cinematic-prompt="true"\],\s*\.world-prompt\[data-kind="clinic"\]\s*\{[^}]*font-size:\s*clamp\(1\.38rem/s);
   assert.match(css, /\.world-prompt\[data-kind="clinic"\]\s+\.world-prompt-key\s*\{[^}]*min-width:\s*42px;[^}]*height:\s*42px;/s);
 });

@@ -368,7 +368,7 @@ test('Notification manager formats Location marked — [Bronze name]. confirmati
   }
 });
 
-test('Expanded tactical map directory exposes only player-starred Bronzes with distance and thumbnail', () => {
+test('Expanded tactical map directory lists player-starred Bronzes with distance and thumbnail, apart from unmarked ones', () => {
   const sampleGeometry = {
     bounds: DEFAULT_MAP_BOUNDS,
     arch: { inner: 5.5, outer: 7.4, depth: 0.72, humpWidth: 5.2, humpHalf: 0.85 },
@@ -379,7 +379,6 @@ test('Expanded tactical map directory exposes only player-starred Bronzes with d
     venus: { x: 0, z: 20, heading: 0 },
     cupids: [],
     vehicles: [],
-    // Unmarked bronzes passed in snapshot must still NEVER appear in directory
     bronzes: [{ id: 'unmarked-1', name: 'Secret Bronze', x: 5, z: 50 }],
     starredBronzes: [
       {
@@ -393,7 +392,7 @@ test('Expanded tactical map directory exposes only player-starred Bronzes with d
   };
 
   const dir = buildTacticalDirectory(sampleGeometry, snapshot, null);
-  assert.equal('bronzes' in dir, false, 'unmarked bronzes are never automatically revealed');
+  assert.deepEqual(dir.bronzes.map(b => [b.kind, b.bronzeId, b.name]), [['bronze', 'unmarked-1', 'Secret Bronze']]);
   assert.equal(dir.starredBronzes.length, 1);
   assert.equal(dir.starredBronzes[0].kind, 'starred');
   assert.equal(dir.starredBronzes[0].bronzeId, 'lot-03');
@@ -430,7 +429,7 @@ test('Episode integration wires F / Controller X binding, minimap layering, clea
 
   // 3. Minimap & expanded map DOM + z-index hierarchy (starred below CUPIDs & Venus)
   assert.match(experience, /id="map-starred-tracker"/);
-  assert.match(experience, /id="tactical-starred-detail"/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'app/one/TacticalMapPanel.tsx'), 'utf8'), /id="tactical-starred-detail"/);
   assert.match(css, /\.episode-map-tracker--starred\s*\{[^}]*z-index:\s*2;/s);
   assert.match(css, /\.episode-map-tracker--hq\s*\{[^}]*z-index:\s*3;/s);
   assert.match(css, /\.episode-map-tracker--walking\s*\{[^}]*z-index:\s*4;/s);

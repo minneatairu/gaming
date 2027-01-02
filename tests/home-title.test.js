@@ -9,7 +9,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 function load(file, imports, globals = {}) {
   const module = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   vm.runInNewContext(code, { ...globals, module, exports: module.exports, require: name => imports[name] ?? require(name) });
   return module.exports;
@@ -87,7 +87,10 @@ const auctionImports = {
     './restitutionFmScript': load('app/one/restitutionFmScript.ts', {}),
     './RestitutionRadioHud': load('app/one/RestitutionRadioHud.tsx', { '../../public/episode-one/preferences': preferencesModule }),
   }),
-  './restitutionFmBronzeSelection': { createRestitutionFmBronzeSelection: () => ({ eligible: [], ineligible: [] }) },
+  './restitutionFmBronzeSelection': load('app/one/restitutionFmBronzeSelection.ts', {
+    '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
+    './funding': load('app/one/funding.ts', {}),
+  }),
   './restitutionFmBroadcastDirector': load('app/one/restitutionFmBroadcastDirector.ts', {
     './restitutionFmBronzeSelection': load('app/one/restitutionFmBronzeSelection.ts', {
       '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
@@ -100,11 +103,19 @@ const auctionImports = {
 test('home renders Episode One with its stylesheet, title, pulsing start prompt, and bottom links', () => {
   const entry = load('app/one/EpisodeEntry.tsx', {
     ...auctionImports,
+    '@/components/venus-scene/GameSettings': load('components/venus-scene/GameSettings.tsx', {
+      '@/components/GameMenu': gameMenu,
+      './HowToPlayModal': howToPlayModal,
+      './SceneInfoModal': sceneInfoModal,
+      '@/app/one/TacticalMapPanel': {},
+      '@/app/one/VenusMenu': {},
+      '../../public/episode-one/preferences': preferencesModule,
+    }),
     '@/lib/title-theme': load('lib/title-theme.ts', {}),
     '../../public/episode-one/character-shadow': load('public/episode-one/character-shadow.js', {}),
   });
   const episode = load('app/one/page.tsx', { './EpisodeEntry': entry, './EpisodeExperience': { default: () => null } });
-  const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {} });
+  const home = load('app/page.tsx', { './one/page': episode, './one/episode-one.css': {}, './one/unified-menu.css': {}, './one/simple-pause-menu.css': {} });
   assert.equal(home.metadata.title, undefined);
   assert.equal(load('app/layout.tsx', { './globals.css': {}, './game-button.css': {}, '@/components/ButtonSounds': {} }).metadata.title, 'The Home Leopards');
   assert.equal(home.default, episode.default);
@@ -122,11 +133,11 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   assert.doesNotMatch(html, /title-menu-primary|title-menu-secondary/);
   assert.doesNotMatch(html, /© 2027 Minne Atairu/);
   assert.doesNotMatch(html, /v0\.5\.0 · ALPHA/);
-  assert.match(html, /id="how-to-play-modal"/);
-  assert.match(html, /id="info-modal"/);
-  assert.match(html, /id="about-tab-overview"[^>]*aria-selected="true"/);
+  assert.match(html, /id="title-unified-tab-GUIDE"/);
+  assert.match(html, /id="title-unified-tab-ABOUT"/);
+  assert.match(html, /id="title-about-tab-overview"[^>]*aria-selected="true"/);
   for (const section of ['society', 'location', 'history', 'diary']) {
-    assert.match(html, new RegExp('id="about-tab-' + section + '"[^>]*aria-selected="false"'));
+    assert.match(html, new RegExp('id="title-about-tab-' + section + '"[^>]*aria-selected="false"'));
   }
   assert.doesNotMatch(html, /BENIN CITY, 2097/);
   assert.doesNotMatch(html, /id="replay-intro"/);
@@ -377,7 +388,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
     '../public/episode-one/menu-navigation': menuNavigationModule,
   });
   let assignedUsername = null;
-  const info = { open: true, close() { this.open = false; } };
+  const menu = { open: true };
   const loadingScreenWithHooks = load('app/one/LoadingScreen.tsx', {
     react: overlayHooks,
     './loadingScreenAssets': auctionImports['./loadingScreenAssets'],
@@ -394,6 +405,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
     stopIntroCinematic() {},
     subscribeIntroCinematic() { return () => {}; },
   };
+  const windowListeners = {};
   const scheduledTimeouts = [];
   let nextTimerId = 1;
   const Entry = load('app/one/EpisodeEntry.tsx', {
@@ -419,11 +431,12 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
       },
       setInterval: () => 0,
       clearInterval() {},
-      addEventListener() {},
+      dispatchEvent() {},
+      addEventListener(type, fn) { windowListeners[type] = fn; },
       removeEventListener() {},
     },
-    document: { getElementById: id => (id === 'info-modal' ? info : null) },
-    AbortController, AbortSignal, URLSearchParams, crypto: require('node:crypto'),
+    document: { getElementById: id => (id === 'scene-settings' ? menu : null) },
+    AbortController, AbortSignal, Event, URLSearchParams, crypto: require('node:crypto'),
     localStorage: {
       getItem: key => key === 'bbl-intro-visitor' ? visitor : key === 'unconditional-username' ? assignedUsername : rememberedChoice,
       setItem: (key, value) => {
@@ -444,6 +457,11 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
     effects.length = 0;
     return Entry({ children: game }).props.children;
   }
+  const gameIn = scene => {
+    let node = scene;
+    while (node && node !== game) node = node.props.children;
+    return node;
+  };
   function textOf(node) {
     if (typeof node === 'string' || typeof node === 'number') return String(node);
     if (Array.isArray(node)) return node.map(textOf).join('');
@@ -551,7 +569,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   const hold = findButton('HOLD');
   await Promise.all([hold(), hold()]);
   const [inactive, outcome] = render();
-  assert.equal(inactive.props.children.props.children, game);
+  assert.equal(gameIn(inactive), game);
   assert.equal(inactive.props['data-preloading'], true);
   assert.equal(inactive.props['data-intro-cinematic'], undefined);
   assert.equal(inactive.props['aria-hidden'], true);
@@ -585,11 +603,10 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.match(missionHtml, /fund-mission-names/);
 
   const [scene, exiting] = render();
-  assert.equal(scene.props.children.props.children, game);
+  assert.equal(gameIn(scene), game);
   const auction = scene.props.children.props.value;
-  assert.equal(auction.length, 15);
-  assert.equal(new Set(auction.map(item => item.price_id)).size, 15);
-  assert.ok(auction.every((item, i) => item.price_category !== auction[i - 1]?.price_category));
+  assert.ok(auction.length >= 22 && auction.length <= 24, 'a round has 16 requested Bronzes and 6 to 8 others');
+  assert.equal(new Set(auction.map(item => item.price_id)).size, auction.length);
   assert.equal(scene.props['aria-hidden'], true);
   assert.equal(scene.props['data-idia'], 'B');
   assert.equal(scene.props['data-preloading'], undefined);
@@ -603,14 +620,11 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(panel, false);
 
   // Replay Intro starts the in-engine cinematic in replay mode with letterbox bars active and exits cleanly back to gameplay.
-  const renderedAfterStart = render();
+  render();
   activeScene.ref.current = { focus() {} };
   replay.ref.current = { showModal() { this.open = true; }, close() { this.open = false; } };
   effects.forEach(effect => effect());
-  const about = renderedAfterStart[4];
-  assert.match(renderToStaticMarkup(about), /id="replay-intro"[^>]*>Replay Intro/);
-  about.props.onReplay();
-  assert.equal(info.open, false);
+  windowListeners['venus-replay-intro-request']();
   const replayDialog = render()[2];
   assert.equal(replayDialog.props['data-cinematic'], 'true');
   const replayHtml = renderToStaticMarkup(replayDialog);

@@ -65,6 +65,7 @@ test('idle gum pop triggers once per blown bubble and ignores flat chewing pulse
   const ctx = {
     character: { variant: 'B', gumMesh: { scale: { x: 1, y: 1, z: 1 } }, gumBone, idle },
     distance: 0,
+    player: { ride: null },
     motion: { airborne: false },
     step: 0.04,
     gumPopped: false,

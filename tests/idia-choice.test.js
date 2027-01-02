@@ -92,7 +92,7 @@ test('the camera advances while Idia Q holds still and Idia B keeps her idle ani
   for (const variant of ['Q', 'B']) {
     let cameraTime = 0, animationTime = 0;
     vm.runInNewContext(update + '} update(0.04);', {
-      allowed: () => true, canMove: () => true, root: { visible: true }, entranceCamera: {},
+      allowed: () => true, canMove: () => true, idleBubble: { restore() {} }, root: { visible: true }, entranceCamera: {},
       character: { variant, mixer: { update(step) { animationTime += step; } } },
       updateEntranceCamera(step) { cameraTime += step; }, updateGlints() {},
     });
@@ -116,7 +116,7 @@ test('briefing skips the default camera until the entrance camera is positioned'
   const loop = runtime.slice(loopStart, runtime.indexOf('\n        }', loopStart) + 10);
   let frames = 0, audioFrames = 0, briefing = false;
   const ctx = {
-    gameOver: false, bblCinematic: null, fundDialog: { open: false, dataset: { phase: "personal" } },
+    gameOver: false, restitutionPaActive: false, denialCinematic: null, storyEnded: false, bblCinematic: null, fundDialog: { open: false, dataset: { phase: "personal" } },
     requestAnimationFrame() {},
     introReplay: { open: false },
     streetAudio: {},
@@ -148,7 +148,7 @@ test('replay drains frame time and renews presence without stepping the local si
   const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
   let frames = 0, beats = 0;
   const ctx = {
-    gameOver: false, bblCinematic: null, fundDialog: { open: false, dataset: { phase: "personal" } },
+    gameOver: false, restitutionPaActive: false, denialCinematic: null, storyEnded: false, bblCinematic: null, fundDialog: { open: false, dataset: { phase: "personal" } },
     requestAnimationFrame() {}, streetAudio: null, introReplay: { open: true },
     sceneTime: 55, episodeStartedAt: 3, guards: [], document: { hidden: false },
     clock: { getDelta() { frames++; return 1; } },

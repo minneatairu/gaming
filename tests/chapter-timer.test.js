@@ -90,7 +90,7 @@ test('time expiration reuses real Game Over cleanup without consuming selection 
       selectionWarning: { hidden: false }, sceneTimers: [{ at: 5 }], controls: { enabled: true },
       window: { dispatchEvent: event => stopped.push(event.type) }, Event,
       stopSceneAudioNodes: () => stopped.push('audio'), playGameOverCue: () => stopped.push('cue'),
-      notices: { clear() {} }, behaviorCoach: { clear() {} }, missionGuidance: { hide() {} },
+      highValueExtraction: { reset: () => stopped.push('extraction') }, notices: { clear() {} }, behaviorCoach: { clear() {} }, missionGuidance: { hide() {} },
       encirclement: { reset: () => stopped.push('cupids') }, guards: [], sceneRoot: { dataset: {} },
       gameOverDialog: { dataset: {}, querySelector: () => label, showModal: () => stopped.push('dialog') },
       idiaPlayer: { clearInput: () => stopped.push('input') }, interactionPrompts: { hide: () => stopped.push('interactions') },

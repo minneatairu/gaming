@@ -575,7 +575,7 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(css, /\.sb2-sup\s*\{[^}]*vertical-align:\s*super;/s);
   assert.match(css, /\[data-screen=question\] \.prologue-copy strong\s*\{[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-cinematic-overlay\s*\{[^}]*--prologue-accent:\s*#faf4e8;/s);
-  assert.match(css, /\.intro-year-svg-text\s*\{[^}]*fill:\s*var\(--prologue-accent,\s*#faf4e8\);/s);
+  assert.match(css, /\.intro-year-svg-text\s*\{[^}]*fill:\s*#fffaf0;/s);
   assert.match(css, /\.intro-kinetic-lead\s*\{[^}]*text-transform:\s*none;/s);
   assert.match(css, /\.intro-kinetic-word\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#faf4e8\);/s);
   assert.match(css, /\.intro-decision-question strong\s*\{[^}]*color:\s*var\(--prologue-accent,\s*#faf4e8\);[^}]*font-size:\s*inherit;/s);
@@ -591,7 +591,7 @@ test('episode-one.js keeps gameplay simulation, CUPIDs, prompts, and power-ups i
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(runtime, /import \{ createIntroCinematic \} from '\/episode-one\/intro-cinematic\.js/);
   assert.match(runtime, /if \(typeof introCinematic !== 'undefined' && introCinematic\?\.active\)/);
-  assert.match(runtime, /canMove:\s*\(\)\s*=>\s*!introCinematic\?\.active/);
+  assert.match(runtime, /canMove:\s*\(\)\s*=>[^\n]*!introCinematic\?\.active/);
   assert.match(runtime, /canActivate:\s*\(\)\s*=>\s*\(\s*!introCinematic\?\.active/);
   assert.match(runtime, /export function startIntroCinematic/);
   assert.match(runtime, /export function skipIntroCinematic/);

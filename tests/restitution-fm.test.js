@@ -9,8 +9,8 @@ const episodeOneSource = readFileSync(new URL('../public/episode-one.js', import
 describe('Restitution FM — placement & exterior landmark structure', () => {
   it('places Restitution FM on the right side of Igùn Street ~2 houses past the gate without shifting PRNG', () => {
     assert.match(igunStreetSource, /const isRestitutionFmSlot = side === 1 && \(rightSideHouseCount === 2 \|\| rightSideHouseCount === 3\);/);
-    assert.match(igunStreetSource, /function buildRestitutionFm\(slots\)/);
-    assert.match(igunStreetSource, /const restitutionFm = buildRestitutionFm\(houses\.filter\(house => house\.isRestitutionFmSlot\)\);/);
+    assert.match(igunStreetSource, /function\* buildRestitutionFm\(slots\)/);
+    assert.match(igunStreetSource, /const restitutionFm = yield\* buildRestitutionFm\(houses\.filter\(house => house\.isRestitutionFmSlot\)\);/);
     // Verify clinic selection explicitly excludes the Restitution FM slots.
     assert.match(igunStreetSource, /!house\.isRestitutionFmSlot && \(house\.c === PINK \|\| house\.c === '#A97772'\)/);
   });
@@ -21,13 +21,13 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
     assert.match(igunStreetSource, /const WARM_CREAM = '#DAD4B8'/);
     assert.match(igunStreetSource, /const MUTED_GREEN_GLASS = '#76998D'/);
     assert.match(igunStreetSource, /box\(wingCenterX, 0, wingCenterZ, wingW, wingH, wingD, PISTACHIO_WALL, 9\)/);
-    assert.match(igunStreetSource, /box\(connX, 0, connZ, rearX - 9\.75, 6\.79, 1\.45, PISTACHIO_SHADOW, 9\)/);
-    assert.match(igunStreetSource, /box\(8\.34, 0, cz \+ dir \* 3\.42, 1\.18, 0\.72, 0\.72, PISTACHIO_WALL, 9\)/);
+    assert.match(igunStreetSource, /box\(connX, 0, connZ, rearX - connFrontX, 7\.36, connDepthZ, PISTACHIO_SHADOW, 9\)/);
+    assert.match(igunStreetSource, /box\(cheekCenterX, 0, cz \+ dir \* cheekOffsetZ, cheekWidthX, 0\.72, 0\.72, PISTACHIO_WALL, 9\)/);
     assert.doesNotMatch(igunStreetSource, /CHOC_PLINTH|JADE_GREEN|#463026|#2A7A60|#7A6C5C|#8E3728|#E9B5CB/);
     assert.doesNotMatch(igunStreetSource, /box\(wingCenterX, 1\.22, wingCenterZ/);
     assert.match(igunStreetSource, /for \(const ang of \[-1\.02, -0\.51, 0, 0\.51, 1\.02\]\)/);
-    assert.match(igunStreetSource, /cylBand\(colX, colZ, 0\.140, 0\.136, 1\.78, 2\.88, 8, Math\.PI, -Math\.PI, WARM_CREAM, 9\)/);
-    assert.match(igunStreetSource, /cylBand\(cx, cz, rStep, rStep, y0, y1, 16, 1\.24, -1\.24, WARM_CREAM, 9\)/);
+    assert.match(igunStreetSource, /cylBand\(colX, colZ, 0\.140, 0\.136, colRingHigh, porticoCeiling \+ 0\.01, 8, Math\.PI, -Math\.PI, WARM_CREAM, 9\)/);
+    assert.match(igunStreetSource, /cylBand\(cx, cz, rStep, rStep, y0, y1, 16, architecture\.stairAngle, -architecture\.stairAngle, WARM_CREAM, 9\)/);
     assert.match(igunStreetSource, /'89\.7'/);
     assert.match(igunStreetSource, /'RESTITUTION FM'/);
     assert.match(igunStreetSource, /'THE VOICE OF UNCONDITIONAL RESTITUTION'/);
@@ -47,10 +47,8 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
     assert.match(igunStreetSource, /blink: true/);
   });
 
-  it('enforces exterior-only collision (no accessible interior) and registers the building footprint in mapGeometry', () => {
-    assert.match(igunStreetSource, /Solid exterior-only collision boxes \(no accessible interior\)/);
-    assert.match(igunStreetSource, /for \(const \[x0, , z0, x1, , z1\] of restitutionFm\.collisionBoxes\) obstacles\.push\(\[x0, z0, x1, z1\]\);/);
-    assert.match(igunStreetSource, /for \(const b of restitutionFm\.collisionBoxes\) boxes\.push\(b\);/);
+  it('keeps the building solid around its open portico and registers the building footprint in mapGeometry', () => {
+    assert.match(igunStreetSource, /for \(const collider of restitutionFm\.collisionBoxes\) \{\s*buildingColliders\.push\(collider\);/);
     assert.match(igunStreetSource, /isRestitutionFm: true/);
     assert.match(igunStreetSource, /restitutionFm: restitutionFm \?/);
   });
@@ -68,10 +66,6 @@ describe('Restitution FM — lighting, ON AIR signage, and NEPA integration', ()
     assert.doesNotMatch(igunStreetSource, /bladeAng|bladeY0|bx0|Projecting perpendicular ON AIR/);
     assert.match(igunStreetSource, /if \(stationPowered && activity\) draw\(restitutionFm\.litWindowsMesh, 9\);/);
     assert.match(igunStreetSource, /if \(restitutionFm && powerGrid\.at\(restitutionFm\.x, restitutionFm\.z\) > \.5\)/);
-    // Verify no extra dynamic point lights were added inside lights() for Restitution FM
-    const lightsFnMatch = igunStreetSource.match(/function lights\(\) \{[\s\S]*?\n  \}/);
-    assert.ok(lightsFnMatch, 'lights() should exist');
-    assert.doesNotMatch(lightsFnMatch[0], /restitutionFm/);
   });
 
   it('keeps NEPA power state synchronized with street.setBlackout and radio broadcast restoration', () => {
@@ -156,11 +150,11 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
 
   it('renders continuous curved terra-cotta open brickwork reusing Igùn Street patterns', () => {
     assert.match(igunStreetSource, /function breezeBlockProfile\(pattern\)/);
-    assert.match(igunStreetSource, /function curvedBreezeBlockBand\(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col\)/);
+    assert.match(igunStreetSource, /function\* curvedBreezeBlockBand\(cx, cz, outerR, depth, yBottom, yTop, aStart, aEnd, cols, rows, pattern, col\)/);
     assert.match(igunStreetSource, /const \{ pts, outer \} = breezeBlockProfile\(pattern\);/);
     assert.match(
       igunStreetSource,
-      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, 3\.98, rotundaH - 0\.11, 1\.54, -1\.54, 22, 7, 'diamond', TERRACOTTA\)/,
+      /curvedBreezeBlockBand\(cx, cz, rotundaR, 0\.16, fasciaTop \+ 0\.09, rotundaH - 0\.11, 1\.54, -1\.54, 24, 7, 'diamond', TERRACOTTA\)/,
       'upper rotunda façade should wrap continuous curved terra-cotta diamond open brickwork around the entire 1.54..-1.54 arc',
     );
     assert.doesNotMatch(

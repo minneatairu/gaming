@@ -76,11 +76,12 @@ test('the gameplay X handler signals a bus or keke even without an available sea
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
   const keyStart = source.indexOf("    if (event.code === 'KeyX'");
+  const seatStart = source.indexOf('  function requestSeat()');
   const updateStart = source.indexOf('    const signalVehicle = !hopped');
   const simulate = new Function('createRoofKnock', 'ROOF_DEPARTURE_DELAY', 'type', `
     const player = { ride: { type } };
-    const motion = { player };
-    const character = { jumpPose: { seatSelected: false } };
+    const motion = { player, sittingEdge: { handSupports: true } };
+    const character = { jumpPose: { seatSelected: false, seated: true } };
     const roofKnock = createRoofKnock();
     let approachingSeat = false, seatRequested = false, time = 0, departureCount = 0;
     const performance = { now: () => time };
@@ -88,6 +89,8 @@ test('the gameplay X handler signals a bus or keke even without an available sea
       canSignalDriver: vehicle => vehicle === player.ride,
       signalVehicleDeparture: vehicle => { if (vehicle === player.ride) departureCount++; },
     };
+    const chairSeat = null, onRoofNow = true;
+    ${source.slice(seatStart, source.indexOf('\n  }', seatStart) + 4)}
     function press(repeat = false) {
       const event = { code: 'KeyX', repeat, preventDefault() {} };
       ${source.slice(keyStart, source.indexOf("    if (event.code === 'Space')", keyStart))}

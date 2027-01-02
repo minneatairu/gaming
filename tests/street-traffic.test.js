@@ -30,7 +30,8 @@ test('normal gameplay does not schedule artificial traffic jams', () => {
     let jams = 0;
     const jam = () => jams++;
     const rand = () => 12, nepa = false, pedestrians = [];
-    const departureSignals = new Map(), updateDepartureSignals = () => {};
+    const departureSignals = new Map(), updateDepartureSignals = () => {}, traffic = [], departingExtractionBikes = [];
+    const advanceExtractionMotorcycle = () => {}, vehicleMotion = { update() {} };
     ${source.slice(source.indexOf('const firstJamDelay'), source.indexOf('    jamTime = 0,'))} jamTime = 0;
     ${source.slice(source.indexOf('function advanceTraffic('), source.indexOf('  function frame(scene,'))}
     ${source.slice(source.indexOf('function update(dt) {', source.indexOf('function jam()')),source.indexOf('    if (nepa) {\n      spawnTimer'))}
@@ -142,25 +143,22 @@ test('collection vehicle plans around traffic and turns without jumping position
 
 test('the full-width clinic ticker works in the first street lighting pass', () => {
   const source = fs.readFileSync('public/episode-one/igun-street.js', 'utf8');
-  const clinicStart = source.indexOf('  if (clinic) {');
   const simulate = new Function('nepa', `
     const clinic = { side: -1, z: 110, d: 7.5, h: 4, veranda: { front: -8.1 } };
-    const restitutionFm = null;
-    const neonSigns = [], occupiedWindows = [], lamps = [], stallLights = [], traffic = [];
+    const restitutionFm = null, powerGrid = { dark: nepa, supply: () => 1, at: () => 1 };
+    const neonSigns = [], occupiedWindows = [], lamps = [], warmLights = [], traffic = [];
     const settings = { street: 1 };
-    const box = () => {}, face = () => {}, mesh = () => {}, canopyBounds = () => {};
-    const UV = [];
-    const rgb = color => color;
-    const makeNeonFace = () => ({});
-    const TICKER_GRID_ROWS = 13;
-    ${source.slice(clinicStart, source.indexOf('  // Entrance activity:', clinicStart))}
-    ${source.slice(source.indexOf('  function lights()'), source.indexOf('  function render('))}
+    const mesh = () => {}, makeNeonFace = () => ({}), motorcyclesInView = () => [];
+    const ledCase = ([[, left], [, right]]) => ({ faces: [{ width: Math.abs(right - left) }] });
+    ${source.slice(source.indexOf('  let clinicSignPoint;'), source.indexOf("  {\n    const spec = { message: 'Welcome Home Leopards!'"))}
+    neonSigns[0].glow = [1, .5, .7];
+    ${source.match(/^  function lights\(\) \{[\s\S]*?\n  \}/m)[0]}
     return { lights: lights(), width: neonSigns[0].faces[0].width };
   `);
   const { lights: [light], width } = simulate(false);
-  assert.equal(width, 7.5);
+  assert.ok(Math.abs(width - 7.4) < 1e-9);
   assert.deepEqual(light.d, [1, 0]);
-  assert.equal(light.c, '#FF78BC');
+  assert.deepEqual(light.c, [1, .5, .7]);
   assert.ok(light.p.every(Number.isFinite));
   assert.deepEqual(simulate(true).lights, []);
 });

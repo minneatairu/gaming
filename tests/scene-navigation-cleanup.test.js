@@ -28,7 +28,7 @@ test('navigation stops active sounds and disconnects their lingering audio outpu
   let stopped = 0, disconnected = 0, oldGainDisconnected = 0;
   const oldGain = { disconnect: () => oldGainDisconnected++ };
   const newGain = { gain: {}, connect() {} };
-  const sandbox = { stopStreetAudio: () => streetStopped++, audioCtx: { createGain: () => newGain, destination: {} }, masterGainNode: oldGain, globalVolume: 0.5, performanceNoticeTimeout: null };
+  const sandbox = { stopStreetAudio: () => streetStopped++, audioCtx: { createGain: () => newGain, destination: {} }, masterGainNode: oldGain, extractionEngine: null, cupidRingAudio: null, storyRadio: null, globalVolume: 0.5, performanceNoticeTimeout: null };
   vm.createContext(sandbox);
   const start = source.indexOf('        const activeSceneAudioNodes');
   vm.runInContext(source.slice(start, source.indexOf('        function applyEffectsVolume', start)), sandbox);

@@ -26,15 +26,14 @@ const ROOT = process.cwd();
 
 test('Phase 3 tactical map markup, title, pause hooks, and opening triggers are wired', () => {
   const experience = fs.readFileSync(path.join(ROOT, 'app/one/EpisodeExperience.tsx'), 'utf8');
+  const panel = fs.readFileSync(path.join(ROOT, 'app/one/TacticalMapPanel.tsx'), 'utf8');
   const episodeScript = fs.readFileSync(path.join(ROOT, 'public/episode-one.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'app/one/episode-one.css'), 'utf8');
 
-  assert.match(experience, /id="tactical-map-dialog"/);
-  assert.match(experience, /IGÙN STREET, BENIN CITY/);
-  assert.doesNotMatch(experience, /IGÙN STREET — 2666/);
-  assert.match(experience, /id="tactical-map-directory"/);
-  assert.match(experience, /id="tactical-map-controls"/);
-  assert.match(experience, /id="tactical-map-back"/);
+  assert.match(panel, /id="tactical-map-dialog"/);
+  assert.match(panel, /IGÙN STREET, BENIN CITY/);
+  assert.doesNotMatch(panel, /IGÙN STREET — 2666/);
+  assert.match(panel, /id="tactical-map-directory"/);
   assert.match(experience, /id="map-waypoint-marker"/);
   assert.match(experience, /id="map-waypoint-edge"/);
 
@@ -79,7 +78,6 @@ test('Authored stall names are preserved from Igùn Street signage without inven
       { id: 'v-0', x: 2.2, z: 45, heading: 0, collector: false },
       { id: 'v-1', x: -2.2, z: 95, heading: Math.PI, collector: true },
     ],
-    // Even if unrelated bronze metadata were ever passed, directory must never expose Bronzes
     bronzes: [{ id: 'bronze-1', name: 'Requested Head', x: 5, z: 50 }],
   };
 
@@ -109,7 +107,7 @@ test('Authored stall names are preserved from Igùn Street signage without inven
   assert.equal(dir.waypoint.name, 'My Waypoint');
   assert.equal(dir.waypoint.distance, 40);
   assert.equal(formatDistanceMeters(dir.waypoint.distance), '40 m');
-  assert.equal('bronzes' in dir, false, 'requested Bronzes are never revealed');
+  assert.deepEqual(dir.bronzes.map(b => b.name), ['Requested Head']);
 });
 
 test('Overview camera preserves true spatial proportions and round-trips world/screen coordinates', () => {

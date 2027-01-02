@@ -120,9 +120,9 @@ test('all six walking CUPIDs register with finite camera bounds after sizing', (
         traverse() {}, position: {}, scale: { x: 1, setScalar(s) { this.x = s; } },
       }) },
       AutonomousGuard: class {
-        constructor(model, mixer, action, idle, position, speed, id) { Object.assign(this, { id, radius: 0.5 }); }
+        constructor(model, mixer, action, position, speed, id) { Object.assign(this, { id, radius: 0.5 }); }
       },
-      fullOrangeCupidCount: 6, numGuards: null, cupidFinishes: {}, guards, guardsById,
+      createPowerReaction: () => null, cupidEarringMeshes: () => [], buildCupidEarringGlintSlots: () => [], fullOrangeCupidCount: 6, numGuards: null, cupidFinishes: {}, guards, guardsById,
       cupidMapTracker: null, PATROL_PHASE: 0, GROUND_LEVEL: 0, WALK_SPEED: 2.4,
       controls: { minDistance: 1 }, applyCastFill() {}, rotatingWorld: { add() {} },
       street: { cupidSpawns: n => Array.from({ length: n }, (_, i) => ({ x: i * 4, z: -80 })) },

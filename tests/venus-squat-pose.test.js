@@ -624,7 +624,8 @@ test('the motorcycle seat solver accepts the sanitized names from GLTFLoader', (
   const restore = poseMotorcycleRider(THREE_STUB, root, character.motionVisual, fit, 1);
   assert.equal(typeof restore, 'function');
   root.updateMatrixWorld();
-  assert.ok(bones.hips.getWorldPosition(new Vector3()).distanceTo(new Vector3(0, .915, -.24)) < .001);
+  const hipMid = bones.thighL.getWorldPosition(new Vector3()).lerp(bones.thighR.getWorldPosition(new Vector3()), .5);
+  assert.ok(hipMid.distanceTo(new Vector3(0, .895, -.24)) < .001);
   restore();
   assert.deepEqual(bones.hips.position, base);
 });
@@ -723,7 +724,7 @@ test('running leap lands one-foot-first while precision jump uses coordinated tw
 
   // Verify idia-player delays roofIdle on landing so Venus is never forced into an automatic squat.
   const idiaSource = readFileSync('public/episode-one/idia-player.js', 'utf8');
-  assert.match(idiaSource, /roofIdle\.update\(step,\s*player\.ride,\s*roofIsIdle,\s*steering\s*\|\|\s*distance\s*>=\s*\.001\s*\|\|\s*landed/);
+  assert.match(idiaSource, /roofIdle\.update\(step,\s*player\.ride,\s*roofIsIdle,\s*!landed && steering\)/);
   assert.match(idiaSource, /gapLeap:\s*motion\.gapLeap,\s*landingStyle,\s*landingMode,\s*landingLead/);
 });
 

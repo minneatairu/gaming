@@ -316,7 +316,7 @@ test('playthrough state persists across chapter restarts, resets on clear, and s
 
 test('all seven funding targets are mathematically achievable using documented historical Bronze prices', () => {
   const priced = catalogue.filter(proceeds.hasPrice);
-  assert.equal(priced.length, 68, 'historical priced catalogue count must remain untouched');
+  assert.equal(priced.length, catalogue.length, 'every catalogue item needs a gameplay price');
 
   for (const { beneficiaryCount, fundingTargetUSD } of sisterhood.getPossibleFundingTargets()) {
     const report = sisterhood.verifyMissionAchievability(fundingTargetUSD, priced);

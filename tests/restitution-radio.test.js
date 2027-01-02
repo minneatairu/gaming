@@ -40,7 +40,7 @@ describe('Restitution FM — Web Audio AnalyserNode and NEPA sync wiring', () =>
     assert.match(episodeScript, /new Event\('venus-audio-settings'\)/);
 
     assert.match(auctionItemSource, /window\.addEventListener\('venus-power-change', handlePowerChange\)/);
-    assert.match(auctionItemSource, /if \(blackout\) stop\?\.\(\)/);
+    assert.match(auctionItemSource, /if \(blackout\) \{ if \(fmEnabled\) player\.current\?\.pause\(\); else stop\?\.\(\); \}/);
     assert.match(auctionItemSource, /<RestitutionRadioHud/);
     assert.match(auctionItemSource, /data-auction-caption=""/);
     assert.match(notificationsScript, /#restitution-radio-hud/);
@@ -57,12 +57,12 @@ describe('Restitution FM — Web Audio AnalyserNode and NEPA sync wiring', () =>
 });
 
 describe('Restitution FM — borderless HUD styling and visibility rules', () => {
-  it('places the borderless radio HUD above the minimap with left alignment and a fixed eight-pixel gap with a compact single-line signal', () => {
+  it('places the borderless radio HUD above the minimap with left alignment and a fixed two-pixel gap with a compact single-line signal', () => {
     const hudBlock = css.match(/#restitution-radio-hud\s*\{[^}]*\}/);
     assert.ok(hudBlock, 'expected #restitution-radio-hud CSS block');
     assert.match(hudBlock[0], /position:\s*absolute/);
     assert.match(hudBlock[0], /left:\s*0/);
-    assert.match(hudBlock[0], /bottom:\s*calc\(100% \+ 8px\)/);
+    assert.match(hudBlock[0], /bottom:\s*calc\(100% \+ 2px\)/);
     assert.match(hudBlock[0], /width:\s*100%/);
     assert.match(hudBlock[0], /align-items:\s*center/);
     assert.match(auctionItemSource, /setRadioHost\(document\.getElementById\('episode-stats'\)\)/);
