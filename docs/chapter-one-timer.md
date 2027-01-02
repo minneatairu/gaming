@@ -6,6 +6,6 @@ The timer starts on the existing tutorial-to-mission handoff after FUND and the 
 
 Only active gameplay delta advances the clock. Existing pause paths for the expanded map, profile, menus, help, sign inspection and hidden tabs freeze it without rounding away fractional seconds. Pursuit, outages, power-ups and ordinary collections continue consuming time. Funding success stops it at the existing `bbl-completion-start` event before clinic activity.
 
-At expiration, the shared Game Over cleanup stops gameplay, interaction, auctioneer and CUPID pursuit. A distinct `time` reason shows TIME'S UP; it never spends or resets the three selection chances. Wrong selections still use the `chances` outcome.
+At expiration, the shared Game Over cleanup stops gameplay, interaction, auctioneer and CUPID pursuit. A distinct `time` reason shows TIME'S UP; it never spends or resets the three selection chances. Wrong selections still use the `chances` outcome. If every Bronze is gone before the goal is met, a `bronzes` reason shows NO BRONZES LEFT.
 
 Actual elapsed gameplay seconds remain available internally, separately from the countdown text. Funding completion freezes the clock before the clinic sequence, which ends the game. See `ending.md`.

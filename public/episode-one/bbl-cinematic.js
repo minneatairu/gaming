@@ -1,4 +1,4 @@
-import { bblShots, createCinematic } from './cinematic.js';
+import { bblShots, createCinematic } from './cinematic.js?v=restitution-biolab-v1';
 
 export function createBblCinematic({ THREE, root, world, camera, controls, street, player, ground,
   companion, cashArrival, lighting, sound, onReady, reduced, interactionPrompt = null, clinicDoor: externalDoor = null, config = bblShots }) {

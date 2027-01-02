@@ -118,3 +118,17 @@ test('countdown ticks once for each displayed second from ten through one', () =
   assert.deepEqual(ticks, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
   assert.equal(timer.state, 'expired');
 });
+
+test('running out of Bronzes ends the game only after the last sale had time to meet the goal', () => {
+  const ctx = vm.createContext({ auctionPoolExhausted: false, exhaustedFor: 0, fundDialog: { dataset: { phase: 'personal' } } });
+  vm.runInContext(runtimeFunction('bronzesRanOut'), ctx);
+  for (let i = 0; i < 50; i++) assert.equal(ctx.bronzesRanOut(.1), false, 'Bronzes remain');
+  ctx.auctionPoolExhausted = true;
+  assert.equal(ctx.bronzesRanOut(5), false, 'one slow frame cannot skip the wait');
+  for (let i = 0; i < 12; i++) assert.equal(ctx.bronzesRanOut(.1), false);
+  let ended = false;
+  for (let i = 0; i < 5; i++) ended ||= ctx.bronzesRanOut(.1);
+  assert.equal(ended, true);
+  ctx.fundDialog.dataset.phase = 'complete';
+  assert.equal(ctx.bronzesRanOut(1), false, 'a funded game is never lost');
+});

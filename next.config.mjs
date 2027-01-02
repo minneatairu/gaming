@@ -17,15 +17,8 @@ const baseConfig = {
       },
     ];
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'www.dropbox.com',
-        pathname: '/scl/fi/**',
-      },
-    ],
-  },
+  // Nothing uses next/image. This also closes the public /_next/image endpoint.
+  images: { unoptimized: true },
 };
 
 export default function nextConfig(phase) {

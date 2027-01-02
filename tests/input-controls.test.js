@@ -107,11 +107,12 @@ test('a controller can enter the clinic and close an open sign, one action per p
   const source = scene.slice(scene.indexOf('function pollWaitingGamepad'), scene.indexOf('let prevDancePadPressed'));
   const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
   const readingDialog = { open: true, close() { this.open = false; } };
-  let entered = 0;
-  const poll = new Function('navigator', 'readingDialog', 'bblCinematic',
-    `const globalThis = { navigator }; let prevMarkPadPressed = false, prevBackPadPressed = false; const setInputDevice = () => {};
+  let entered = 0, skipped = 0;
+  const film = { active: true, awaitingEntrance: true, confirmEntrance() { entered++; } };
+  const poll = new Function('navigator', 'readingDialog', 'bblCinematic', 'sceneRoot',
+    `const globalThis = { navigator }; let prevMarkPadPressed = false, prevBackPadPressed = false, prevDancePadPressed = false; const setInputDevice = () => {};
     ${source}; return pollWaitingGamepad;`)(
-    { getGamepads: () => [{ connected: true, buttons }] }, readingDialog, { awaitingEntrance: true, confirmEntrance() { entered++; } });
+    { getGamepads: () => [{ connected: true, buttons }] }, readingDialog, film, { querySelector: id => id === '#bbl-skip' ? { click() { skipped++; } } : null });
   buttons[2].pressed = true;
   poll();
   assert.equal(readingDialog.open, false);
@@ -120,4 +121,8 @@ test('a controller can enter the clinic and close an open sign, one action per p
   buttons[2].pressed = false; poll();
   buttons[2].pressed = true; poll(); poll();
   assert.equal(entered, 1);
+  buttons[0].pressed = true; poll(); poll();
+  assert.equal(skipped, 1, 'A presses Skip Epilogue or Retry Reveal once');
+  film.active = false; buttons[0].pressed = false; poll(); buttons[0].pressed = true; poll();
+  assert.equal(skipped, 1, 'A does nothing once the film is over');
 });

@@ -6,7 +6,7 @@ import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
 import { createBangleAudio } from '/episode-one/bangle-audio.js?v=sliding-bangles-v1';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=restitution-biolab-v1';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=ending-fixes-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=restitution-biolab-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
 import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=restitution-biolab-v1';
@@ -468,10 +468,18 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const CUPID_ENCIRCLEMENT_COLLECT_SECONDS = 2.0;
         let roundAdvancePending = false;
         let auctionPoolExhausted = false;
+        let exhaustedFor = 0;
         window.addEventListener('venus-auction-pool-exhausted', () => {
             roundAdvancePending = false;
             auctionPoolExhausted = true;
         });
+
+        // The last sale can also meet the goal, and the fund credits it slightly later. Wait for that first.
+        function bronzesRanOut(delta) {
+            if (!auctionPoolExhausted || fundDialog.dataset.phase === 'complete') return false;
+            exhaustedFor += Math.min(delta, 0.1);
+            return exhaustedFor >= 1.5;
+        }
 
         function showAuctionTargets() {
             latestAnnouncedBronzeId = null;
@@ -741,7 +749,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             chapterTimer.stop();
             sceneRoot.dataset.gameOver = 'true';
             gameOverDialog.querySelector('#auction-game-over-title').textContent =
-                reason === 'time' ? "TIME'S UP" : 'LIQUIDATION DENIED';
+                reason === 'time' ? "TIME'S UP" : reason === 'bronzes' ? 'NO BRONZES LEFT' : 'LIQUIDATION DENIED';
             gameOverDialog.dataset.reason = reason;
             idiaPlayer?.clearInput?.();
             interactionPrompts?.hide();
@@ -4256,16 +4264,20 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             settingsController.openPause();
         }, true);
 
-        // The clinic door and an open sign both wait for the player while the street stands still.
+        // The clinic film and an open sign both take single presses while the player cannot move.
         function pollWaitingGamepad() {
             const pads = [...(globalThis.navigator?.getGamepads?.() ?? [])].filter(pad => pad?.connected);
             const confirm = pads.some(pad => pad.buttons?.[2]?.pressed), back = pads.some(pad => pad.buttons?.[1]?.pressed);
             const confirmed = confirm && !prevMarkPadPressed, backed = back && !prevBackPadPressed;
             prevMarkPadPressed = confirm;
             prevBackPadPressed = back;
-            if (confirm || back) setInputDevice('gamepad');
+            const press = pads.some(pad => pad.buttons?.[0]?.pressed), pressed = press && !prevDancePadPressed;
+            prevDancePadPressed = press;
+            if (confirm || back || press) setInputDevice('gamepad');
             if (readingDialog.open) { if (confirmed || backed) readingDialog.close(); }
             else if (confirmed && bblCinematic?.awaitingEntrance) bblCinematic.confirmEntrance();
+            // Skip Epilogue, or Retry Reveal after a failed download.
+            else if (pressed && bblCinematic?.active) sceneRoot.querySelector('#bbl-skip')?.click();
         }
 
         let prevDancePadPressed = false;
@@ -5444,7 +5456,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
                 if (!fundDialog.open) {
-                    if (bblCinematic.awaitingEntrance) pollWaitingGamepad();
+                    pollWaitingGamepad();
                     bblCinematic.update(delta);
                     street.advanceTraffic(delta * bblCinematic.speed, idiaPlayer.visibleModel?.position,
                         [], false, settings.reduced, true);
@@ -5541,6 +5553,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (timeExpired) {
                 renderChapterTimer(episodeTimecode, chapterTimer);
                 endGameplay('time');
+                return;
+            }
+            if (bronzesRanOut(missionDelta)) {
+                endGameplay('bronzes');
                 return;
             }
             if (!tutorial.suspended) {
