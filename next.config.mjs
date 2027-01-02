@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const baseConfig = {
   output: 'standalone',
+  // Keep the dev server from adding AGENTS.md to the repository.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {

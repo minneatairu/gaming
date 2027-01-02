@@ -47,7 +47,7 @@ export default function Runway({ visible, exiting = false, onExit }: {
       void context?.close();
     };
   }, []);
-  const loading = useRef<Promise<RunwayScene | null>>();
+  const loading = useRef<Promise<RunwayScene | null> | undefined>(undefined);
   useEffect(() => {
     const url = '/episode-one/runway.js?v=controls-v1';
     let disposed = false;
