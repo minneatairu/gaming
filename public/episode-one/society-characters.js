@@ -9,7 +9,7 @@ import { createWalkFootsteps } from './walk-footsteps.js';
 //   - BBL transformation states ('B' pre-BBL biped vs 'Q' post-BBL quadruped)
 //   - skeletal accessory sockets & built-in accessory visibility controls
 
-import { createBangles } from './bangles.js?v=muscle-v1';
+import { createBangles } from './bangles.js?v=strap-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
 import { createHeadMask } from './idia-bodysuit.js?v=playable-head-finish';
 import {
