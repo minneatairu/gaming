@@ -862,7 +862,10 @@ test('on a vehicle roof her palms stay put while she sways with the braking, and
   const spread = (seen, i) => Math.max(...seen.map(s => s[i].x)) - Math.min(...seen.map(s => s[i].x));
   for (let frame = 0; frame < 50; frame++) sit({ toggleSeat: frame === 0 });
   const steady = drive(40, () => 0);
+  const tilt = () => { const up = new Vector3(0, 1, 0).applyQuaternion(bones.head.getWorldQuaternion(new Quaternion())); return Math.atan2(-up.z, up.y); };
+  assert.ok(tilt() > .25, `she tips her head back to the breeze (${tilt().toFixed(2)})`);
   const braking = drive(40, i => Math.max(0, 4 - i * .25));
+  assert.ok(tilt() < .2, 'and looks up when she has to hold on');
   assert.ok(spread(braking, 0) > spread(steady, 0) + .02, `her body answers the brakes (${spread(braking, 0).toFixed(3)})`);
   assert.ok(spread(braking, 1) < .03 && spread(braking, 2) < .03, 'her palms do not slide');
   drive(60, () => 0);

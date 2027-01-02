@@ -36,6 +36,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
   const plantedHands = new Map();
   const handRest = [0, 0];
   let lapHeight = null;
+  let breeze = 0; // Head tipped back while she leans on her hands.
   let seatLean = null, seatPalms = null, lean = 0; // The lean that lets her palms reach, where they land, and how far she has leaned.
   let clinging = 0, braceHold = 0, caught = null; // Holding on while the vehicle brakes, pulls away or turns.
   let feetDown = false; // Something below the seat is close enough to stand her feet on.
@@ -1248,14 +1249,16 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
       });
       if (seatedForward && head) {
         // Counter the lean inherited from the torso and neck while keeping
-        // her sideways gaze. Only the arm stretch adds a backward tilt.
+        // her sideways gaze. She tips it back to stretch, and to enjoy the breeze as she leans on her hands.
+        const basking = seatPalms && !knock && !braceHold ? (crossKeepHandsOnRoof ? 1 : 1 - crossWeight) * (1 - stretch) : 0;
+        breeze += (basking - breeze) * (reducedMotion ? 1 : 1 - Math.exp(-(braceHold || knock ? 8 : 2) * delta));
         root.updateMatrixWorld(true);
         const frame = root.getWorldQuaternion(q());
         const up = v().set(0, 1, 0).applyQuaternion(head.getWorldQuaternion(q())).applyQuaternion(frame.clone().invert());
         const pitch = Math.atan2(up.dot(seatedForward), up.y);
         const axis = v().set(seatedForward.z, 0, -seatedForward.x).applyQuaternion(frame)
           .applyQuaternion(head.parent.getWorldQuaternion(q()).invert());
-        head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .31 * stretch) * seatHeadLevelWeight));
+        head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .31 * stretch - .38 * breeze) * seatHeadLevelWeight));
       }
       plantedHands.clear();
       if (seatedForward && seat.handSupports) {
