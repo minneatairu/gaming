@@ -1,13 +1,16 @@
-// Venus losing her footing: toppling off an edge, hitting the ground, lying there a moment and
-// getting up. Each fall is a few key poses with her hands and feet placed on real ground, laid
+// Venus losing her footing: tripping, slipping, turning an ankle, toppling off an edge or being
+// thrown from a roof, then lying there a moment and getting up. Traced from people doing the same in
+// Carnegie Mellon's motion capture library (90_16 to 90_18, 140_01 to 140_09). Each fall is a few key poses with her hands and feet placed on real ground, laid
 // over whatever she was doing and taken off again. The street player decides when she falls.
 //
 // Lengths are in leg lengths and angles in radians, in her own frame: x is her left, y is up,
 // z is ahead. Poses are written for a fall onto her right side and mirrored for her left.
 // hip: middle of her pelvis. turn: pitch, yaw, roll. spine: pitch and roll shared along her back.
+// loose: how far her head and feet go with her body instead of the ground, as she rolls.
 // head: pitch and yaw against the world. hands, feet: wrists and ankles, [left, right].
-const DOWN = 1.9; // When the street player lets her walk again.
 const FADE = .32;
+const PALM = .11; // How high her wrist is with her palm flat on the ground, nails and all.
+const CATCH = .1; // Seconds from her stride into a fall that starts on the ground.
 
 export const FALLS = {
   forward: [
@@ -23,28 +26,101 @@ export const FALLS = {
     { at: .62, hip: [0, .16, -.12], turn: [-.3, .04, -.06], spine: [.26, 0], head: [.4, .1], hands: [[.3, .08, -.54], [-.32, .08, -.5]], feet: [[.2, .28, .56], [-.16, .3, .84]], sole: [0, -.25], knees: [[.2, 1, .3], [-.2, 1, .2]] },
   ],
   sideways: [
-    { at: 0, hip: [-.06, .95, 0], turn: [.1, 0, -.5], spine: [.08, .1], head: [0, 0], hands: [[.7, 1.35, .15], [-.75, .75, .25]], feet: [[.36, .36, -.05], [.1, .24, .08]], sole: [.2, .1], knees: [[.2, 0, 1], [-.1, 0, 1]] },
-    { at: .14, hip: [-.1, .32, .0], turn: [.25, 0, -.72], spine: [.12, .1], head: [.2, 0], hands: [[.25, .5, .5], [-.72, .07, .3]], feet: [[.5, .3, -.05], [.36, .28, -.2]], sole: [.6, 1.5], knees: [[.3, .3, 1], [-.2, 0, 1]] },
-    { at: .34, hip: [-.08, .28, .0], turn: [.78, .2, -.5], spine: [.14, .06], head: [.6, .1], hands: [[.14, .07, .62], [-.44, .07, .44]], feet: [[.44, .14, -.36], [.32, .13, -.54]], sole: [2.5, 2.5], knees: [[.4, -.1, 1], [-.3, -.4, 1]] },
+    { at: 0, hip: [-.06, .95, 0], turn: [.1, 0, .5], spine: [.08, -.1], head: [0, 0], hands: [[.7, 1.35, .15], [-.75, .75, .25]], feet: [[.36, .36, -.05], [.1, .24, .08]], sole: [.2, .1], knees: [[.2, 0, 1], [-.1, 0, 1]] },
+    { at: .14, hip: [-.1, .32, .0], turn: [.25, 0, .72], spine: [.12, -.1], head: [.2, 0], hands: [[.25, .5, .5], [-.72, .07, .3]], feet: [[.5, .3, -.05], [.36, .28, -.2]], sole: [.6, 1.5], knees: [[.3, .3, 1], [-.2, 0, 1]] },
+    { at: .34, hip: [-.08, .28, .0], turn: [.78, .2, 0], spine: [.14, 0], head: [.6, .1], hands: [[.14, .07, .62], [-.44, .07, .44]], feet: [[.44, .14, -.36], [.32, .13, -.54]], sole: [2.5, 2.5], knees: [[.4, -.1, 1], [-.3, -.4, 1]] },
     { at: .62, hip: [-.05, .29, .0], turn: [.84, .24, -.44], spine: [.14, .04], head: [.68, .12], hands: [[.19, .07, .66], [-.35, .07, .52]], feet: [[.42, .14, -.42], [.3, .13, -.62]], sole: [2.6, 2.6], knees: [[.4, -.2, 1], [-.3, -.5, 1]] },
   ],
 };
+// Running, a toe catches: one wild step to save it, then knees, palms and chest, with her heels kicking up behind.
+FALLS.trip = [
+  { at: 0, hip: [0, 1, .02], turn: [.28, 0, -.03], spine: [.06, 0], head: [.1, 0], hands: [[.36, .95, .4], [-.4, .9, .1]], feet: [[.12, .28, .15], [-.12, .32, -.45]], sole: [0, .9], knees: [[.1, 0, 1], [-.1, 0, 1]] },
+  { at: .17, hip: [0, .86, .08], turn: [.72, 0, -.06], spine: [.1, 0], head: [-.05, 0], hands: [[.38, .95, .8], [-.42, .8, .8]], feet: [[.13, .28, .2], [-.13, .36, -.55]], sole: [.1, 1.3], knees: [[.1, .2, 1], [-.1, -.2, 1]] },
+  { at: .34, hip: [0, .52, .08], turn: [1.08, 0, -.05], spine: [.06, 0], head: [0, 0], hands: [[.3, .16, .88], [-.34, .1, .86]], feet: [[.14, .24, -.5], [-.14, .2, -.62]], sole: [1.9, 2.2], knees: [[.15, -.4, 1], [-.1, -.5, 1]] },
+  { at: .48, hip: [0, .25, .03], turn: [1.38, 0, -.03], spine: [-.03, 0], head: [.35, .1], hands: [[.38, .07, .76], [-.4, .07, .74]], feet: [[.16, .52, -.72], [-.18, .44, -.78]], sole: [2.5, 2.4], knees: [[.2, -1, .3], [-.2, -1, .3]] },
+  { at: .7, hip: [0, .2, 0], turn: [1.45, 0, 0], spine: [-.02, 0], head: [.75, .25], hands: [[.38, .07, .7], [-.42, .07, .66]], feet: [[.18, .2, -.9], [-.2, .16, -.92]], sole: [2.5, 2.5], knees: [[.3, -1, .2], [-.3, -1, .2]] },
+];
+// Her heel skates away: both legs fly up, she sits down hard and is rocked onto her back.
+FALLS.slip = [
+  { at: 0, hip: [0, 1, 0], turn: [-.05, 0, .04], spine: [.02, 0], head: [.05, 0], hands: [[.5, 1, .1], [-.48, 1.05, .1]], feet: [[.11, .28, .35], [-.12, .28, -.15]], sole: [-.1, .2], knees: [[.1, .2, 1], [-.1, .2, 1]] },
+  { at: .15, hip: [0, .92, -.04], turn: [-.42, 0, .05], spine: [.08, 0], head: [.1, 0], hands: [[.66, 1.5, .1], [-.66, 1.3, -.05]], feet: [[.12, .42, .7], [-.13, .28, .25]], sole: [-.5, -.2], knees: [[.1, .6, 1], [-.1, .5, 1]] },
+  { at: .3, hip: [0, .54, -.06], turn: [-.72, 0, .02], spine: [.12, 0], head: [-.05, 0], hands: [[.62, .9, -.4], [-.6, .7, -.45]], feet: [[.13, .85, .8], [-.15, .58, .8]], sole: [-.9, -.6], knees: [[.1, 1, .5], [-.1, 1, .5]] },
+  { at: .41, hip: [0, .19, -.08], turn: [-.78, 0, 0], spine: [.14, 0], head: [.1, 0], hands: [[.4, .08, -.56], [-.42, .08, -.52]], feet: [[.14, .92, .66], [-.16, .72, .78]], sole: [-1, -.8], knees: [[.12, 1, .3], [-.12, 1, .3]] },
+  { at: .58, hip: [0, .19, -.08], turn: [-1.1, 0, 0], spine: [.12, 0], head: [-.3, 0], hands: [[.52, .08, -.52], [-.54, .08, -.46]], feet: [[.16, .96, .5], [-.18, .8, .64]], sole: [-1, -.8], knees: [[.15, .8, .6], [-.15, .9, .5]] },
+  { at: .86, hip: [0, .17, -.1], turn: [-.72, 0, -.03], spine: [.2, 0], head: [.15, .1], hands: [[.4, .08, -.56], [-.42, .08, -.52]], feet: [[.18, .28, .66], [-.18, .29, .84]], sole: [-.1, -.25], knees: [[.2, 1, .3], [-.2, 1, .2]] },
+];
+// An ankle turns as she steps down: she drops onto one knee and one palm, and no further.
+FALLS.misstep = [
+  { at: 0, hip: [-.03, .97, 0], turn: [.12, 0, -.12], spine: [.04, .03], head: [.15, 0], hands: [[.5, 1.05, .15], [-.5, .9, .2]], feet: [[.13, .28, .1], [-.12, .28, .02]], sole: [0, .25], knees: [[.1, 0, 1], [-.1, 0, 1]] },
+  { at: .15, hip: [-.07, .72, .03], turn: [.34, 0, -.26], spine: [.08, .06], head: [.25, 0], hands: [[.62, 1.05, .25], [-.5, .45, .45]], feet: [[.15, .28, .28], [-.14, .3, -.25]], sole: [0, .9], knees: [[.25, .3, 1], [-.2, .1, 1]] },
+  { at: .3, hip: [-.05, .44, .02], turn: [.62, 0, -.16], spine: [.12, .02], head: [.4, 0], hands: [[.3, .62, .5], [-.3, .07, .56]], feet: [[.15, .28, .36], [-.13, .28, -.5]], sole: [0, 1.3], knees: [[.3, .5, 1], [-.15, -.6, 1]] },
+  { at: .62, hip: [-.03, .46, .02], turn: [.66, 0, -.1], spine: [.14, 0], head: [.7, -.25], hands: [[.2, .55, .5], [-.28, .07, .58]], feet: [[.15, .28, .36], [-.13, .29, -.5]], sole: [0, 1.25], knees: [[.25, .5, 1], [-.12, -.6, 1]] },
+];
+// Nearly: one long step and a shorter one, arms out, and she has it back.
+FALLS.stumble = [
+  { at: 0, hip: [0, 1.06, .02], turn: [.2, 0, -.02], spine: [.04, 0], head: [.15, 0], hands: [[.42, .98, .25], [-.42, .95, .05]], feet: [[.12, .28, .1], [-.12, .36, -.4]], sole: [0, .8], knees: [[.1, 0, 1], [-.1, 0, 1]] },
+  { at: .16, hip: [0, .96, .08], turn: [.5, 0, -.05], spine: [.1, 0], head: [.25, 0], hands: [[.58, 1.05, .45], [-.62, 1, .3]], feet: [[.12, .32, -.34], [-.13, .28, .48]], sole: [.7, 0], knees: [[.1, 0, 1], [-.1, .2, 1]] },
+  { at: .36, hip: [0, 1, .06], turn: [.36, 0, .04], spine: [.08, 0], head: [.25, 0], hands: [[.6, 1.1, .2], [-.56, 1.05, .25]], feet: [[.13, .28, .4], [-.12, .32, -.25]], sole: [0, .6], knees: [[.1, .1, 1], [-.1, 0, 1]] },
+  { at: .62, hip: [.01, 1.12, .03], turn: [.12, 0, 0], spine: [.06, 0], head: [.1, 0], hands: [[.4, .98, .14], [-.42, .97, .1]], feet: [[.13, .28, .1], [-.13, .28, -.04]], sole: [0, .06], knees: [[.1, 0, 1], [-.1, 0, 1]] },
+];
+// Lying across the way she is travelling and turned over by it, limbs held in. `over` is how far she has rolled.
+function rolled(at, over, hip) {
+  const lie = 1.5, c = Math.cos(lie), s = Math.sin(lie), C = Math.cos(over), S = Math.sin(over);
+  const turn = ([x, y, z]) => { const u = x * c - y * s, v = x * s + y * c; return [u, v * C - z * S, v * S + z * C]; };
+  const put = point => turn(point).map((n, i) => n + [0, hip, 0][i]);
+  return {
+    at, hip: [0, hip, 0], turn: [over, 0, lie], spine: [.05, 0], head: [0, 0], loose: 1, sole: [1, 1],
+    hands: [put([.16, .62, .3]), put([-.16, .66, .3])].map(([x, y, z]) => [x, Math.max(.2, y), z]), feet: [put([.11, -.86, -.16]), put([-.11, -.9, -.04])],
+    knees: [turn([.1, 0, 1]), turn([-.1, 0, 1])],
+  };
+}
+// Thrown from a speeding roof: onto her side, once right over, and a skid to a stop.
+FALLS.thrown = [
+  { at: 0, hip: [-.03, .85, 0], turn: [.35, 0, .5], spine: [.08, -.05], head: [.1, 0], hands: [[.5, 1.1, .5], [-.6, .6, .6]], feet: [[.3, .34, -.3], [.1, .28, -.1]], sole: [.7, .4], knees: [[.2, 0, 1], [-.1, 0, 1]] },
+  { at: .12, hip: [-.03, .4, 0], turn: [.4, 0, 1.05], spine: [.1, -.05], head: [.1, 0], hands: [[-.3, .3, .5], [-.72, .22, .4]], feet: [[.68, .3, -.25], [.56, .24, -.1]], sole: [1, .9], knees: [[.3, 0, 1], [0, 0, 1]], loose: .5 },
+  rolled(.24, .75, .26), rolled(.33, 1.57, .22), rolled(.42, 2.36, .26), rolled(.51, 3.14, .28), rolled(.6, 3.93, .3),
+  rolled(.7, 4.71, .29), rolled(.82, 5.5, .3), rolled(.98, 6.1, .27), rolled(1.2, 6.45, .27),
+];
 // Pushed from behind she is already headlong as she meets the ground, and goes on down as in any fall forward.
 FALLS.pushed = [
   { at: 0, hip: [0, .78, .02], turn: [.98, 0, -.06], spine: [.04, 0], head: [-.2, 0], hands: [[.28, .36, .95], [-.3, .28, .98]], feet: [[.14, .34, -.62], [-.12, .3, -.44]], sole: [1.5, 1.2], knees: [[.1, -.2, 1], [-.1, -.2, 1]] },
-  ...FALLS.forward.slice(1),
+  { ...FALLS.trip[3], at: .13 }, { ...FALLS.trip[4], at: .38 },
 ];
-// However she fell, she gets up the same way: head up, onto a knee, a push, and standing.
-export const GET_UP = [
-  { at: .95, hip: [-.02, .345, .02], turn: [.8, .2, -.34], spine: [.1, .02], head: [.2, .06], hands: [[.2, .07, .66], [-.32, .07, .54]], feet: [[.36, .14, -.3], [.12, .15, -.6]], sole: [2.4, 1.8], knees: [[.4, 0, 1], [-.2, -.5, 1]] },
+// Onto a knee, a push, and standing: the end of most ways up.
+const RISE = [
   { at: 1.27, hip: [0, .47, .0], turn: [.82, 0, -.05], spine: [.12, 0], head: [.1, 0], hands: [[.16, .5, .55], [-.24, .07, .6]], feet: [[.15, .28, .34], [-.12, .31, -.52]], sole: [0, 1.2], knees: [[.2, .5, 1], [-.1, -.6, 1]] },
   { at: 1.58, hip: [.02, .78, .06], turn: [.42, 0, 0], spine: [.14, 0], head: [.05, 0], hands: [[.2, .72, .46], [-.34, .72, .3]], feet: [[.14, .28, .3], [-.13, .34, -.3]], sole: [0, .8], knees: [[.15, .3, 1], [-.1, 0, 1]] },
-  { at: DOWN, hip: [.01, 1.13, .03], turn: [.1, 0, 0], spine: [.06, 0], head: [0, 0], hands: [[.36, .95, .12], [-.38, .95, .06]], feet: [[.13, .28, .1], [-.13, .28, -.04]], sole: [0, .06], knees: [[.1, 0, 1], [-.1, 0, 1]] },
+  { at: 1.9, hip: [.01, 1.13, .03], turn: [.1, 0, 0], spine: [.06, 0], head: [0, 0], hands: [[.36, .95, .12], [-.38, .95, .06]], feet: [[.13, .28, .1], [-.13, .28, -.04]], sole: [0, .06], knees: [[.1, 0, 1], [-.1, 0, 1]] },
 ];
+const later = (keys, by, over = 0) => keys.map(key => ({ ...key, at: key.at + by, turn: [key.turn[0] + over, key.turn[1], key.turn[2]] }));
+// How she gets up depends on how she is lying.
+const SIDE = [
+  { at: .95, hip: [-.02, .345, .02], turn: [.8, .2, -.34], spine: [.1, .02], head: [.2, .06], hands: [[.2, .07, .66], [-.32, .07, .54]], feet: [[.36, .14, -.3], [.12, .15, -.6]], sole: [2.4, 1.8], knees: [[.4, 0, 1], [-.2, -.5, 1]] },
+  ...RISE,
+];
+// Face down: palms under her, her chest first, then her hips back over her knees.
+const FRONT = [
+  { at: 1.02, hip: [0, .2, 0], turn: [1.4, 0, 0], spine: [-.06, 0], head: [.45, .1], hands: [[.32, .07, .62], [-.34, .07, .6]], feet: [[.17, .15, -.92], [-.18, .15, -.92]], sole: [2.5, 2.5], knees: [[.3, -1, .2], [-.3, -1, .2]] },
+  { at: 1.32, hip: [0, .41, -.06], turn: [1.08, 0, 0], spine: [-.02, 0], head: [.3, 0], hands: [[.27, .07, .62], [-.28, .07, .6]], feet: [[.16, .15, -.72], [-.17, .15, -.72]], sole: [2.4, 2.3], knees: [[.2, -.8, 1], [-.2, -.8, 1]] },
+  { at: 1.48, hip: [0, .45, -.03], turn: [1, 0, -.02], spine: [.06, 0], head: [.2, 0], hands: [[.25, .1, .62], [-.27, .07, .6]], feet: [[.17, .24, -.24], [-.14, .2, -.64]], sole: [1, 1.8], knees: [[.35, -.2, 1], [-.15, -.7, 1]] },
+  ...later(RISE, .36),
+];
+// On her back: she sits up, draws her heels in, and pushes off the hand behind her.
+const BACK = [
+  { at: 1.14, hip: [0, .17, -.1], turn: [-.34, 0, -.04], spine: [.24, 0], head: [.35, .1], hands: [[.3, .08, -.5], [-.34, .08, -.48]], feet: [[.18, .28, .5], [-.18, .28, .58]], sole: [0, -.1], knees: [[.2, 1, .3], [-.25, 1, .2]] },
+  { at: 1.44, hip: [0, .3, -.06], turn: [-.02, 0, -.12], spine: [.22, 0], head: [.3, 0], hands: [[.24, .62, .38], [-.4, .07, -.34]], feet: [[.16, .28, .3], [-.19, .28, .32]], sole: [0, 0], knees: [[.3, 1, .5], [-.35, 1, .4]] },
+  { at: 1.74, hip: [.01, .52, .02], turn: [.5, 0, -.06], spine: [.18, 0], head: [.2, 0], hands: [[.24, .62, .5], [-.42, .32, .06]], feet: [[.15, .28, .18], [-.18, .28, .18]], sole: [0, .1], knees: [[.3, .5, 1], [-.35, .5, 1]] },
+  { at: 1.98, hip: [.01, .84, .03], turn: [.42, 0, 0], spine: [.14, 0], head: [.1, 0], hands: [[.26, .78, .4], [-.36, .78, .3]], feet: [[.14, .28, .14], [-.16, .28, .08]], sole: [0, .06], knees: [[.2, .2, 1], [-.22, .2, 1]] },
+  { ...RISE[2], at: 2.28 },
+];
+export const GET_UPS = {
+  forward: SIDE, sideways: SIDE, pushed: FRONT, trip: FRONT, backward: BACK, slip: BACK,
+  misstep: later(RISE, -.36), thrown: later(SIDE, .55, 2 * Math.PI), stumble: [],
+};
 
-const flatten = key => [...key.hip, ...key.turn, ...key.spine, ...key.head, ...key.hands.flat(), ...key.feet.flat(), ...key.sole, ...key.knees.flat()];
+const flatten = key => [...key.hip, ...key.turn, ...key.spine, ...key.head, ...key.hands.flat(), ...key.feet.flat(), ...key.sole, ...key.knees.flat(), key.loose ?? 0];
 const TRACKS = Object.fromEntries(Object.entries(FALLS).map(([kind, keys]) =>
-  [kind, [...keys, ...GET_UP].map(key => ({ at: key.at, values: flatten(key) }))]));
+  [kind, [...keys, ...GET_UPS[kind]].map(key => ({ at: key.at, values: flatten(key) }))]));
 
 // How high her ankle must be for her shoe to clear the ground, by how far the foot is pitched.
 const CLEAR = [[-.6, .32], [0, .27], [.6, .34], [1.2, .31], [1.8, .16], [2.5, .13]];
@@ -119,6 +195,7 @@ export function createVenusFall(THREE, root, visual) {
     const triple = i => V().set(value(i, true), value(i + 1), value(i + 2));
     // Mirrored, her left limbs take the right ones' places.
     const pick = (start, size, which) => start + size * (mirror < 0 ? 1 - which : which);
+    const loose = pose[30];
     hips.position.copy(hips.parent.worldToLocal(root.localToWorld(triple(0).multiplyScalar(leg))));
     const turn = Q().setFromEuler(new THREE.Euler(value(3), value(4, true), value(5, true), 'YXZ'));
     hips.quaternion.copy(hips.parent.getWorldQuaternion(Q()).invert().multiply(frame()).multiply(turn).multiply(upright));
@@ -127,16 +204,18 @@ export function createVenusFall(THREE, root, visual) {
     for (const bone of spine) rotate(bone, turn.clone().multiply(bend).multiply(turn.clone().invert()));
     const faced = frame().invert().multiply(head.getWorldQuaternion(Q()));
     const look = Q().setFromEuler(new THREE.Euler(value(8), value(9, true), 0, 'YXZ')).multiply(headRest);
-    rotate(head, faced.clone().slerp(look, .85).multiply(faced.clone().invert()));
+    rotate(head, faced.clone().slerp(look, .85 * (1 - loose)).multiply(faced.clone().invert()));
     limbs.forEach((l, i) => {
       const side = i ? -1 : 1;
-      const wrist = triple(pick(10, 3, i)).multiplyScalar(leg);
-      reach(l.arm, l.forearm, l.hand, wrist, V().set(side, .15, -.55));
-      const planted = Math.min(1, Math.max(0, (.32 - wrist.y / leg) / .2));
+      const wrist = triple(pick(10, 3, i));
+      wrist.y = Math.max(wrist.y, PALM);
+      wrist.multiplyScalar(leg);
+      reach(l.arm, l.forearm, l.hand, wrist, V().set(side * (1 - loose), .15 + loose, -.55 * (1 - loose)));
+      const planted = Math.min(1, Math.max(0, (.32 - wrist.y / leg) / .2)) * (1 - loose);
       if (planted && l.finger) {
         // Palm down and flat, fingers ahead.
         const palm = at(l.hand), along = at(l.finger).sub(palm).normalize();
-        const want = V().set(side * .35, -.1, kind === 'backward' && time < .9 ? -.8 : 1).normalize();
+        const want = V().set(side * .35, -.1, (kind === 'backward' || kind === 'slip') && time < 1.5 ? -.8 : 1).normalize();
         const before = l.hand.quaternion.clone();
         aim(l.hand, along, want);
         if (l.index && l.pinky) {
@@ -149,10 +228,12 @@ export function createVenusFall(THREE, root, visual) {
         refresh(l.hand);
       }
       const ankle = triple(pick(16, 3, i));
-      ankle.y = Math.max(ankle.y, ankleClearance(value(pick(22, 1, i))));
+      const clear = ankleClearance(value(pick(22, 1, i)));
+      ankle.y = Math.max(ankle.y, clear + (.1 - clear) * loose);
+      const swung = l.foot.quaternion.clone();
       reach(l.thigh, l.shin, l.foot, ankle.multiplyScalar(leg), triple(pick(24, 3, i)));
       const sole = Q().setFromAxisAngle(V().set(1, 0, 0), value(pick(22, 1, i))).multiply(soles[i]);
-      l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(Q()).invert().multiply(frame()).multiply(sole));
+      l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(Q()).invert().multiply(frame()).multiply(sole)).slerp(swung, loose);
       refresh(l.foot);
     });
   }
@@ -186,7 +267,7 @@ export function createVenusFall(THREE, root, visual) {
       else if (!now && state === 'down' || !now && was === 'down') time += delta;
       if (now) was = now;
       const target = now ? 1 : 0;
-      weight = now === 'down' ? 1 : target ? Math.min(1, weight + delta / .2) : Math.max(0, weight - delta / FADE);
+      weight = now === 'down' ? Math.min(1, weight + delta / CATCH) : target ? Math.min(1, weight + delta / .2) : Math.max(0, weight - delta / FADE);
       state = now;
       if (weight <= .001) { was = null; return false; }
 

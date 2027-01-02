@@ -1,31 +1,46 @@
 // How Venus's arms swing as she walks. Her animator moved them from the elbow alone, like a hinge, with her upper arms
-// still and held away from her. Here each arm swings from the shoulder against the opposite leg, and the rest of it
-// follows as loose things do: her elbow a little late, then her wrist, and her fingers last of all.
+// still and held away from her. Here each arm swings as a real one does, from the shoulder and against the opposite
+// leg, with her hand a little late and her fingers last of all.
 const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 const DEGREE = Math.PI / 180;
 
-// In degrees, left and then right, so that the two never quite match. `ahead` is where the middle of the swing lies.
+// Traced from a person's casual walk, whose stride is as long as hers (CMU Graphics Lab Motion Capture Database, 104_19):
+// left arm and then right, from when the opposite foot is furthest forward. Degrees, as an average and then the cosine and
+// sine of one, two and three waves to a stride.
 export const SWING = [
-  { ahead: -1, swing: 18, elbow: 17, bend: 11, out: 15, girdle: 3.5 },
-  { ahead: -1, swing: 16, elbow: 19, bend: 12, out: 17, girdle: 3 },
+  {
+    forward: [-4.8, 11.9, -13.6, -.9, -1.0, -.5, -1.5], // Her upper arm, from hanging straight down. It spends most of its time behind her.
+    out: [3.6, 5.0, -.6, -.1, -.7, .1, .2],
+    bend: [27.9, 12.1, -7.3, 2.8, -4.4, 2.1, .9], // It folds as it comes forward, and hangs almost still behind.
+    inward: [-1.9, 21.8, -12.4, -1.8, -1.3, .5, 2.5], // Which way her forearm folds: across her in front, and out behind.
+  },
+  {
+    forward: [-10.4, 14.1, -10.5, -1.0, -2.6, 0, -1.5],
+    out: [5.0, 4.7, -.7, -.3, -1.2, 0, -.1],
+    bend: [34.1, 7.9, -2.1, 1.7, -3.4, .4, .1],
+    inward: [3.4, 13.5, -5.8, -1.0, -1.3, .3, .9],
+  },
 ];
-// How late each part is, as a share of her stride.
-export const LATE = { elbow: .07, wrist: .25, finger: .3, joint: .025 };
-const INWARD = 9, ROUND = 4.5, WRIST = 8, ROLL = 7, CURL = 6;
+// Her hips are wider than that person's, so her arms hang further out to pass them. Also how much her hand and palm turn.
+const CLEAR = [10.5, 11], GIRDLE = 3, WRIST = 3.5, ROLL = 6, CURL = 5;
+// How late her hand and fingers are, as a share of her stride.
+export const LATE = { hand: .06, finger: .13, joint: .025 };
 
-// One arm, `t` strides after it was furthest forward. Degrees: forward from hanging, out from her side, bend at the elbow,
-// how far the hand trails (positive tips it forward), and how far the palm turns to face behind her.
-export function swingAt(t, { ahead, swing, elbow, bend, out }) {
-  const wave = late => Math.cos((t - late) * 2 * Math.PI);
+const wave = ([mean, ...parts], t) => parts.reduce((sum, v, i) => {
+  const angle = (i >> 1) * 2 * Math.PI * t + 2 * Math.PI * t;
+  return sum + v * (i % 2 ? Math.sin(angle) : Math.cos(angle));
+}, mean);
+
+// One arm, `t` strides after the opposite foot was furthest forward: how far it is forward, out from her side, bent at the
+// elbow and folded inward, how far her hand tips forward, and how far her palm turns to face behind her.
+export function swingAt(t, which) {
+  const { forward, out, bend, inward } = SWING[which], size = Math.hypot(forward[1], forward[2]);
+  // Where her arm is in its swing, from -1 behind her to 1 in front.
+  const reach = late => (wave(forward, t - late) - forward[0]) / size;
   return {
-    forward: ahead + swing * wave(0),
-    // It swings round her hip as it passes, and comes in a little before her.
-    out: out - 1.5 * wave(0) + ROUND * (1 - wave(LATE.elbow) ** 2),
-    bend: bend + elbow * ((1 + wave(LATE.elbow)) / 2) ** 1.35,
-    // It trails behind the swing, and droops at either end of it.
-    wrist: WRIST * (wave(LATE.wrist) - wave(LATE.elbow)),
-    roll: ROLL * wave(LATE.elbow),
-    curl: (finger, joint) => CURL * wave(LATE.finger + finger * .012 + joint * LATE.joint),
+    forward: wave(forward, t), out: CLEAR[which] + wave(out, t), bend: wave(bend, t), inward: wave(inward, t), reach: reach(0),
+    wrist: WRIST * reach(LATE.hand), roll: ROLL * reach(LATE.hand),
+    curl: (finger, joint) => CURL * reach(LATE.finger + finger * .012 + joint * LATE.joint),
   };
 }
 
@@ -90,14 +105,13 @@ export function swingArms(THREE, model, animations) {
     Array.from(times, (time, i) => {
       show(i === count ? begin : time); // It ends just as it begins.
       arms.forEach((arm, which) => {
-        const record = seen[which], { out } = arm, pose = swingAt((i % count) / count - record.peak, SWING[which]);
-        const wave = (pose.forward - SWING[which].ahead) / SWING[which].swing;
+        const record = seen[which], { out } = arm, pose = swingAt((i % count) / count - record.peak, which);
         // Her shoulder goes along with her arm.
-        face(arm.girdle, about(V(0, 1, 0), -out * SWING[which].girdle * wave).multiply(facing(arm.girdle)));
+        face(arm.girdle, about(V(0, 1, 0), -out * GIRDLE * pose.reach).multiply(facing(arm.girdle)));
         const forward = pose.forward * DEGREE, side = pose.out * DEGREE;
         const along = V(out * Math.tan(side), -Math.cos(forward), Math.sin(forward)).normalize();
-        // Her elbow hinges so that her forearm comes forward and a little across her.
-        const hinge = V(-1, 0, 0).applyQuaternion(about(V(0, 1, 0), -out * INWARD));
+        // Her elbow hinges the way her forearm folds.
+        const hinge = V(-1, 0, 0).applyQuaternion(about(V(0, 1, 0), -out * pose.inward));
         hinge.addScaledVector(along, -hinge.dot(along)).normalize();
         face(arm.upper, frame(along, hinge).multiply(frame(record.along, record.hinge).invert()));
         arm.fore.quaternion.copy(about(record.hinge, pose.bend - record.most / DEGREE)).multiply(record.fore);

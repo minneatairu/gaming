@@ -38,10 +38,14 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
     ring.wedge = CREASE;
     while (ring.wedge < .7 && armThickness(ring.wedge) > ring.radius - WIRE) ring.wedge += .005;
   }
-  // How far each ring must stay from the last.
-  const above = rings.map((_, i) => rings.slice(1, i + 1).reduce((sum, ring) => sum + ring.gap, 0));
-  const below = above.map(sum => above[count - 1] - sum);
-  let last = null;
+  // How far each ring must stay from the last one on her arm.
+  let below = [];
+  const measure = () => {
+    below = rings.map(() => 0);
+    for (let i = rings.length - 2; i >= 0; i--) below[i] = below[i + 1] + rings[i + 1].gap;
+  };
+  measure();
+  let last = null, limit = 1; // `limit` is how far down her arm the rings may come, when her other hand holds them back.
   const knocks = [];
   const place = (elbow, axis, length) => rings.forEach((ring, i) => {
     ring.along = length * HANDOFF - below[i];
@@ -79,11 +83,11 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
       ring.before = before;
     }
     // Her hand stops them at one end, and at the other each stops where her arm grows too thick for it.
-    const top = length * HANDOFF;
+    const top = length * Math.min(HANDOFF, limit);
     let foot = 0;
     const stops = rings.map(ring => foot = Math.max(length * ring.wedge, foot + (foot ? ring.gap : 0)));
     for (let pass = 0; pass < 4; pass++) {
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < rings.length; i++) {
         const ring = rings[i];
         ring.next = clamp(ring.next, Math.min(stops[i], top - below[i]), top - below[i]);
         if (!i) continue;
@@ -130,7 +134,7 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
       ring.speed = speed;
     });
     // Neighbours may cross a little, as rings of different sizes do, but knock before they swap over.
-    for (let i = 1; i < count; i++) {
+    for (let i = 1; i < rings.length; i++) {
       const a = rings[i - 1], b = rings[i], limit = (b.along - a.along) / b.radius + .24;
       const apart = b.lean.map((v, k) => v - a.lean[k]), size = Math.hypot(...apart), crowded = size > limit;
       if (crowded) {
@@ -168,10 +172,23 @@ export function createRingStack({ count = PER_ARM, random = Math.random } = {}) 
           from = at; along = way;
         }
       }
-      last = { elbow: [...elbow], axis };
+      last = { elbow: [...elbow], axis, length };
       return knocks;
     },
     reset() { last = null; },
+    hold(along = 1) { limit = along; },
+    // The ring nearest her hand comes off, and goes on again there.
+    take() { const ring = rings.pop(); measure(); return ring; },
+    give(ring) {
+      rings.push(ring);
+      measure();
+      if (!last) return;
+      ring.along = last.length * HANDOFF;
+      ring.at = last.elbow.map((v, k) => v + last.axis[k] * ring.along);
+      for (const still of [ring.speed, ring.lean, ring.sway]) still.fill(0);
+      ring.roll = 0;
+      ring.touching = ring.stacked = ring.crowded = true;
+    },
   };
 }
 
@@ -225,6 +242,8 @@ export function createBangles({ THREE, model, material, random = Math.random }) 
     // The middle of her arm, carried from the pose she was modelled in to the bone itself.
     return { bone, hand: bones[`hand${side}`], middle: new THREE.Vector3(...MIDDLE[side]).transformDirection(rest).multiplyScalar(Math.hypot(...MIDDLE[side])), stack: createRingStack({ random }) };
   });
+  arms.forEach(({ stack }, arm) => stack.rings.forEach((ring, i) => { ring.slot = arm * PER_ARM + i; }));
+  let carried = null;
   const toModel = new THREE.Matrix4(), origin = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), shift = new THREE.Vector3();
   const spot = new THREE.Vector3(), normal = new THREE.Vector3(), turn = new THREE.Quaternion(), own = new THREE.Quaternion(), size = new THREE.Vector3();
   const face = new THREE.Vector3(0, 0, 1), matrix = new THREE.Matrix4(), down = new THREE.Vector3(), rotation = new THREE.Matrix3();
@@ -238,7 +257,8 @@ export function createBangles({ THREE, model, material, random = Math.random }) 
   const flares = arm => ({
     isMesh: true, name: 'loose_rings', geometry: { attributes: { position: { count: PER_ARM * SPOTS } } },
     getVertexPosition(at, out) {
-      mesh.getMatrixAt(arm * PER_ARM + Math.floor(at / SPOTS), matrix);
+      const { rings } = arms[arm].stack;
+      mesh.getMatrixAt(rings[Math.floor(at / SPOTS) % rings.length].slot, matrix);
       centre.setFromMatrixPosition(matrix);
       normal.setFromMatrixColumn(matrix, 2).normalize();
       if (eyeKnown) out.copy(eye).sub(centre); else out.set(0, 0, 1);
@@ -281,18 +301,30 @@ export function createBangles({ THREE, model, material, random = Math.random }) 
         shift.copy(middle).transformDirection(bone.matrixWorld).multiplyScalar(middle.length());
         a.setFromMatrixPosition(bone.matrixWorld).sub(origin).divideScalar(scale).add(shift);
         b.setFromMatrixPosition(hand.matrixWorld).sub(origin).divideScalar(scale).add(shift);
-        for (const [ring, hit] of stack.update(a.toArray(), b.toArray(), delta, pull)) knocks.push([arm * PER_ARM + ring, hit]);
+        for (const [ring, hit] of stack.update(a.toArray(), b.toArray(), delta, pull)) knocks.push([stack.rings[ring].slot, hit]);
         b.sub(a).normalize();
-        stack.rings.forEach((ring, i) => {
+        stack.rings.forEach(ring => {
           spot.fromArray(ring.at).multiplyScalar(scale).add(origin).applyMatrix4(toModel);
           normal.set(b.x + ring.lean[0], b.y + ring.lean[1], b.z + ring.lean[2]).applyMatrix3(rotation).normalize();
           turn.setFromUnitVectors(face, normal).multiply(own.setFromAxisAngle(face, ring.spin));
-          mesh.setMatrixAt(arm * PER_ARM + i, matrix.compose(spot, turn, down.setScalar(ring.radius / mid)));
+          mesh.setMatrixAt(ring.slot, matrix.compose(spot, turn, down.setScalar(ring.radius / mid)));
         });
       });
+      if (carried) {
+        spot.copy(carried.at).applyMatrix4(toModel);
+        normal.copy(carried.facing).applyMatrix3(rotation).normalize();
+        mesh.setMatrixAt(carried.ring.slot, matrix.compose(spot, turn.setFromUnitVectors(face, normal), down.setScalar(carried.ring.radius / mid)));
+      }
       mesh.instanceMatrix.needsUpdate = true;
       return knocks;
     },
+    count: arm => arms[arm].stack.rings.length,
+    // Her other hand keeps the rings from coming further down her forearm than this, elbow (0) to wrist (1).
+    hold(arm, along) { arms[arm].stack.hold(along); },
+    // One bangle off an arm, carried in her fingers, and on to an arm. Places are in the world.
+    take(arm) { carried ??= { ring: arms[arm].stack.take(), at: new THREE.Vector3(), facing: new THREE.Vector3(0, 1, 0) }; },
+    carry(at, facing) { if (carried) { carried.at.copy(at); carried.facing.copy(facing); } },
+    give(arm) { if (carried) arms[arm].stack.give(carried.ring); carried = null; },
     dispose() { wire.dispose(); mesh.dispose(); mesh.removeFromParent(); },
   };
 }

@@ -7,13 +7,11 @@
 // The model had it the wrong way round, with her upper arm shorter than her forearm.
 export const BODY_HEIGHT = 1.92;
 export const UPPER_ARM = .186 * BODY_HEIGHT, FOREARM = .146 * BODY_HEIGHT;
-// And how much further out her shoulders are than she was modelled with, on each side: a little, to carry her arms.
-export const BROADER = .018;
 const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 // Bones whose distance from their parent is a length of arm. `bonel` is the twist bone in her forearm.
-const LENGTHENED = /^(?:armstretch|forearmstretch|hand|bone)[lr]$/;
+const LENGTHENED = /^(?:forearmstretch|hand|bone)[lr]$/;
 
-// Gives her upper arms and forearms human lengths and sets her shoulders further apart, leaving her hands the size they were.
+// Gives her upper arms and forearms human lengths, leaving her hands the size they were.
 // Returns her clips, adjusted to match; a model without these arms is left alone.
 export function lengthenArms(THREE, model, animations) {
   const meshes = [], bones = new Set();
@@ -27,8 +25,6 @@ export function lengthenArms(THREE, model, animations) {
   for (const side of ['l', 'r']) {
     const find = name => [...bones].find(bone => clean(bone.name) === name + side);
     const fore = FOREARM / find('hand').position.length();
-    const shoulder = find('armstretch')?.position.length();
-    if (shoulder) factors.set(find('armstretch'), 1 + BROADER / shoulder);
     factors.set(find('forearmstretch'), UPPER_ARM / find('forearmstretch').position.length());
     factors.set(find('hand'), fore);
     if (find('bone')) factors.set(find('bone'), fore);
@@ -90,8 +86,8 @@ function stretchRest(THREE, skeleton, factors) {
   };
   const inverses = [...skeleton.boneInverses];
   const moves = skeleton.bones.map((bone, i) => {
-    const [, part, side] = clean(bone.name).match(/^(shoulder|arm|forearm|bone)(?:stretch)?([lr])$/) ?? [], shift = shiftOf(bone);
-    const end = part && skeleton.bones.find(other => clean(other.name) === ({ shoulder: 'armstretch', arm: 'forearmstretch' }[part] ?? 'hand') + side);
+    const [, part, side] = clean(bone.name).match(/^(arm|forearm|bone)(?:stretch)?([lr])$/) ?? [], shift = shiftOf(bone);
+    const end = part && skeleton.bones.find(other => clean(other.name) === (part === 'arm' ? 'forearmstretch' : 'hand') + side);
     const long = end && factors.get(end);
     if (!long && !shift.lengthSq()) return null;
     const placed = new THREE.Matrix4().makeTranslation(shift.x, shift.y, shift.z).multiply(rest[i]);
