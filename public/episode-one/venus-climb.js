@@ -1,6 +1,7 @@
 // Venus's climbing poses. Her hands and feet are placed on the rim or pole itself, so they stay
 // put while her body moves past them. Distances are street metres; `scale` turns them into world units.
-import { poseFingers } from './venus-hands.js?v=lounge-v1';
+import { POINTED, ankleBend } from './venus-limbs.js?v=ankles-v1';
+import { poseFingers } from './venus-hands.js?v=ankles-v1';
 import { FOOT, FOOT_SIZE, HANDS, HAND_SIZE, HIP, TURN, createPoleRoutine } from './venus-pole.js?v=baked-v1';
 
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
@@ -41,7 +42,7 @@ export function createVenusClimb(THREE, root, visual) {
   const limbs = ['l', 'r'].map(s => ({
     thigh: get(`thighstretch${s}`), shin: get(`legstretch${s}`), foot: get(`foot${s}`),
     arm: get(`armstretch${s}`), forearm: get(`forearmstretch${s}`), hand: get(`hand${s}`), finger: get(`cmiddle1${s}`),
-    index: get(`cindex1${s}`), pinky: get(`cpinky1${s}`),
+    index: get(`cindex1${s}`), pinky: get(`cpinky1${s}`), toe: get(`toes01${s}`),
   }));
   if (!hips || !head || spine.some(b => !b) || limbs.some(l => !l.thigh || !l.shin || !l.foot || !l.arm || !l.forearm || !l.hand)) return null;
   const moved = [hips, ...spine, head, ...limbs.flatMap(l => [l.thigh, l.shin, l.foot, l.arm, l.forearm, l.hand])];
@@ -83,6 +84,7 @@ export function createVenusClimb(THREE, root, visual) {
   visual.updateWorldMatrix(true, true);
   const built = visual.getWorldQuaternion(Q()).invert();
   const soles = limbs.map(l => built.clone().multiply(l.foot.getWorldQuaternion(Q())));
+  const shins = limbs.map(l => built.clone().multiply(l.shin.getWorldQuaternion(Q())));
   const pitch = angle => Q().setFromAxisAngle(V(1, 0, 0), angle);
 
   function setBody(drop, back, lean, bend, look, twist, scale) {
@@ -101,6 +103,13 @@ export function createVenusClimb(THREE, root, visual) {
     reach(l.thigh, l.shin, l.foot, rest.lerp(target, amount), knee);
     const sole = (turned ? frame().multiply(turned) : frame()).multiply(pitch(toesDown)).multiply(soles[i]);
     l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(Q()).invert().multiply(flat.slerp(sole, amount)));
+    refresh(l.foot);
+    if (!l.toe) return;
+    // However her shin slants, her foot points no further than in line with it.
+    const { angle, across } = ankleBend(THREE, l.shin, l.foot, l.toe, shins[i]), over = POINTED - angle;
+    if (over <= 0) return;
+    const parent = l.foot.parent.getWorldQuaternion(Q()), world = l.foot.getWorldQuaternion(Q()).premultiply(Q().setFromAxisAngle(across, -over));
+    l.foot.quaternion.copy(parent.invert().multiply(world));
     refresh(l.foot);
   }
 

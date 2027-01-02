@@ -2,10 +2,10 @@ import { roofKnockLift } from './roof-knock.js';
 import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
-import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact, rimAhead } from './surface-contact.js?v=lounge-v1';
+import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact, rimAhead } from './surface-contact.js?v=ankles-v1';
 import { EDGE_SIT, edgeSitPose, footOverEdge } from './venus-edge-sit.js?v=swing-v1';
 import { CHAIR_FEET, CHAIR_SIT, chairSitPose, chairStep, createChairRest } from './venus-chair-sit.js?v=swing-v1';
-import { poseFingers } from './venus-hands.js?v=lounge-v1';
+import { poseFingers } from './venus-hands.js?v=ankles-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
 

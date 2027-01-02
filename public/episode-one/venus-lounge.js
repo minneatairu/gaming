@@ -2,16 +2,16 @@
 // knees hugged, a hand on her knee, her shoes seen to, a look back over her shoulder, or leaning back on a hand.
 //
 // Her feet go on the real surface, so she first slides back far enough to make room for them, and doesn't if there is none.
-import { createLimbs, ease, swell } from './venus-limbs.js?v=lounge-v1';
+import { POINTED, ankleBend, createLimbs, ease, swell } from './venus-limbs.js?v=ankles-v1';
 
 // `back` is how far behind the edge her hips need to be; `sink`, how far she settles once her thighs are off the surface; `time`, the least she stays so and up to how much more.
 export const LOUNGES = {
-  drape: { back: .39, sink: .05, time: [9, 7], fuss: true },
-  recline: { back: .39, sink: .05, time: [8, 6], fuss: true },
+  drape: { back: .39, sink: .05, ahead: .43, time: [9, 7], fuss: true },
+  recline: { back: .39, sink: .05, ahead: .43, time: [8, 6], fuss: true },
   knee: { back: 0, sink: 0, time: [7, 5], fuss: true },
-  hug: { back: .64, sink: .17, time: [8, 6] },
-  glance: { back: .64, sink: .17, time: [5, 3] },
-  strap: { back: .64, sink: .17, time: [4.5, 1.5] },
+  hug: { back: .64, sink: .15, ahead: .64, time: [8, 6] },
+  glance: { back: .64, sink: .15, ahead: .64, time: [5, 3] },
+  strap: { back: .64, sink: .15, ahead: .64, time: [4.5, 1.5] },
 };
 export const SETTLE = 1.5; // Seconds to get into one, and out of it.
 const WAIT = [4, 5];
@@ -40,14 +40,18 @@ export function createVenusLounge(THREE, root, visual, { random = Math.random } 
   const body = createLimbs(THREE, visual);
   if (!body) return null;
   const { V, Q, limbs, hips, at, about, reach, touch, nod, lean, facing, refresh, fromWorld, toWorld, moveHips, built, meshes, measure } = body;
-  const kept = body.keep();
-  // How high her ankles are over her soles, and how her feet stood when she was modelled, in the shoes she came in.
-  const ankle = (() => {
-    const { position } = (meshes.shoes ?? meshes.body).geometry.attributes;
-    let low = Infinity;
+  const kept = body.keep(), toes = ['toes01l', 'toes01r'].map(body.get);
+  if (toes.some(bone => !bone)) return null;
+  // Where the tip of her heel is from her ankle, as she was modelled, in the shoes she came in.
+  const heel = (() => {
+    const { position } = (meshes.shoes ?? meshes.body).geometry.attributes, foot = built(limbs[0].foot);
+    let low = Infinity, back = Infinity;
     for (let i = 0; i < position.count; i++) low = Math.min(low, position.getY(i));
-    return built(limbs[0].foot).y - low;
+    for (let i = 0; i < position.count; i++) if (position.getY(i) < low + .012) back = Math.min(back, position.getZ(i));
+    return V(0, low - foot.y, back - foot.z);
   })();
+  const ankle = -heel.y, shins = limbs.map(l => Q().setFromRotationMatrix(body.inverse(l.shin).clone().invert()));
+  const bend = n => ankleBend(THREE, limbs[n].shin, limbs[n].foot, toes[n], shins[n]).angle;
   const soles = limbs.map(l => Q().setFromRotationMatrix(body.inverse(l.foot).clone().invert()));
   let now = null, last = null, clock = 0, hold = 0, strength = 0, wait = 0, side = 0, leaving = false, hurry = 1, breath = 0;
   const pause = ([least, more]) => least + random() * more;
@@ -67,7 +71,7 @@ export function createVenusLounge(THREE, root, visual, { random = Math.random } 
   }
 
   function pose(w, t, seat) {
-    const { sat, level, edge, under } = ground(seat), s = side ? -1 : 1, i = side, other = 1 - side, { back, sink } = LOUNGES[now];
+    const { sat, level, edge, under } = ground(seat), s = side ? -1 : 1, i = side, other = 1 - side, { back, sink, ahead } = LOUNGES[now];
     const shift = ease(w, 0, .62), legs = ease(w, .22, .92), arms = ease(w, .45, 1), slow = Math.sin(breath * .9);
     const slide = back ? Math.max(0, back - (edge - sat.z)) : 0, was = limbs.map(l => at(l.foot));
     // Which way each knee already points, so that she leaves and rejoins her own pose without a snap.
@@ -76,13 +80,21 @@ export function createVenusLounge(THREE, root, visual, { random = Math.random } 
     const seated = at(hips), lip = seated.z + Math.max(back, edge - sat.z);
     // A foot goes up over the edge and down on to the roof.
     const plant = (n, x, z, turn, knee) => {
-      const l = limbs[n], m = n ? -1 : 1, top = under(seated.x + x, z), up = Math.sin(Math.PI * legs);
-      const target = was[n].lerp(V(seated.x + x, (top > level - .2 ? top : level) + ankle, z), legs);
-      target.y += .30 * up; target.z += .22 * up;
-      reach(l.thigh, l.shin, l.foot, target, bent[n].lerp(knee.normalize(), legs));
-      const flat = facing().multiply(Q().setFromAxisAngle(V(0, 1, 0), turn)).multiply(soles[n]), turned = l.foot.getWorldQuaternion(Q()).slerp(flat, legs);
-      l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(Q()).invert().multiply(turned));
-      refresh(l.foot);
+      const l = limbs[n], m = n ? -1 : 1, top = under(seated.x + x + heel.z * Math.sin(turn), z + heel.z), up = Math.sin(Math.PI * legs);
+      const from = was[n], way = bent[n].clone().lerp(knee.normalize(), legs), before = l.foot.getWorldQuaternion(Q());
+      // With her shin leaning back, she tips her shoe up on to its heel rather than bend her ankle past straight.
+      for (let pass = 0, tip = 0; pass < 7; pass++) {
+        const shoe = Q().setFromAxisAngle(V(0, 1, 0), turn).multiply(Q().setFromAxisAngle(V(1, 0, 0), -tip));
+        const target = from.clone().lerp(V(seated.x + x, (top > level - .2 ? top : level), z + heel.z).sub(heel.clone().applyQuaternion(shoe)), legs);
+        target.y += .30 * up; target.z += .22 * up;
+        reach(l.thigh, l.shin, l.foot, target, way);
+        const turned = before.clone().slerp(facing().multiply(shoe).multiply(soles[n]), legs);
+        l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(Q()).invert().multiply(turned));
+        refresh(l.foot);
+        const over = POINTED - bend(n);
+        if (over < .004 && (over > -.004 || !tip)) break;
+        tip = Math.min(.9, Math.max(0, tip + over));
+      }
     };
     // The other leg hangs clear of the edge.
     const dangle = (n, x) => {
@@ -108,7 +120,7 @@ export function createVenusLounge(THREE, root, visual, { random = Math.random } 
     if (now === 'drape' || now === 'recline') {
       const leaning = now === 'recline';
       about(hips, 0, 1, 0, s * .24 * shift);
-      plant(i, s * .24, lip - .05, s * .30, V(s * .16, 1, .35));
+      plant(i, s * .24, seated.z + ahead, s * .30, V(s * .16, 1, .35));
       dangle(other, -s * .11);
       lean((leaning ? -.16 : .02) * shift + .012 * slow * w, (leaning ? -s * .12 : s * .07) * shift, (leaning ? -s * .22 : s * .10) * shift);
       nod((leaning ? .05 : -.05) * shift, (leaning ? s * .18 : -s * .22) * shift, 0);
@@ -120,8 +132,8 @@ export function createVenusLounge(THREE, root, visual, { random = Math.random } 
       onThigh(i, i, arms, .84);
     } else {
       const looking = now === 'glance', fixing = now === 'strap';
-      plant(0, .12, lip - .13, .10, V(.22, 1, .3));
-      plant(1, -.12, lip - .13, -.10, V(-.22, 1, .3));
+      plant(0, .12, seated.z + ahead, .10, V(.22, 1, .3));
+      plant(1, -.12, seated.z + ahead, -.10, V(-.22, 1, .3));
       if (now === 'hug') {
         lean(.42 * shift + .015 * slow * w, 0, 0);
         nod(.20 * shift, -s * .05 * shift, 0);

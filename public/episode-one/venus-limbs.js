@@ -1,12 +1,23 @@
 // Venus's own hands and feet, for whatever places them by hand: her fussing, and the ways she lounges on an edge.
 // Lengths are in the model's own units (she stands 2.35 tall), in her own frame: x to her left, y up, z ahead of her.
-import { poseFingers } from './venus-hands.js?v=lounge-v1';
+import { poseFingers } from './venus-hands.js?v=ankles-v1';
 
 const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 export const ease = (n, a = 0, b = 1) => { const t = clamp((n - a) / (b - a)); return t * t * (3 - 2 * t); };
 // Up to 1 between a and b, and back down between c and d.
 export const swell = (t, a, b, c, d) => ease(t, a, b) * (1 - ease(t, c, d));
+
+// How far past straight, in radians, she lets a foot point at most (negative is past it).
+export const POINTED = -.08;
+// How far an ankle is bent: 0 with the foot in line with the shin, and less if it is pointed past that, which no ankle does.
+// `rest` is the shin's rotation as she was modelled. Turning the foot by `-angle` about `across` bends it up by as much.
+export function ankleBend(THREE, shin, foot, toe, rest) {
+  const [knee, ankle, ball] = [shin, foot, toe].map(bone => bone.getWorldPosition(new THREE.Vector3()));
+  const a = ankle.clone().sub(knee).normalize(), b = ball.sub(ankle).normalize();
+  const across = new THREE.Vector3(1, 0, 0).applyQuaternion(shin.getWorldQuaternion(new THREE.Quaternion()).multiply(rest.clone().invert()));
+  return { angle: Math.atan2(-a.clone().cross(b).dot(across), a.dot(b)), across };
+}
 
 export function createLimbs(THREE, visual) {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { ankleBend } from '../public/episode-one/venus-limbs.js';
 import { LOUNGES, chooseLounge, roomBehind } from '../public/episode-one/venus-lounge.js';
 
 const slab = (deep, slope = 0, wide = 9) => (z, x) => z <= 0 && z > -deep && Math.abs(x) < wide ? z * slope : -Infinity;
@@ -29,4 +31,16 @@ test('she never takes up the same pose twice running, or one there is no room fo
   }
   assert.equal(seen.size, Object.keys(LOUNGES).length);
   assert.equal(chooseLounge(random, 'knee', .1), null);
+});
+
+test('an ankle reads 0 in line with the shin, and below it once it points past straight, however she is turned', () => {
+  for (const turn of [0, 1.3]) for (const bend of [.6, 0, -.7]) {
+    const root = new THREE.Group(), shin = new THREE.Bone(), foot = new THREE.Bone(), toe = new THREE.Bone();
+    root.add(shin); shin.add(foot); foot.add(toe);
+    foot.position.set(0, -.6, 0);
+    toe.position.set(0, -.2 * Math.cos(bend), .2 * Math.sin(bend)); // Toes ahead of her, +z.
+    root.rotation.y = turn; shin.rotation.x = .4;
+    root.updateMatrixWorld(true);
+    assert.ok(Math.abs(ankleBend(THREE, shin, foot, toe, new THREE.Quaternion()).angle - bend) < 1e-6);
+  }
 });
