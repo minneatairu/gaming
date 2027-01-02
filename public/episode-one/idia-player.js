@@ -1,6 +1,7 @@
 import { LEAP, leapShot } from './exit-leap.js?v=exit-leap-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { createNails, lengthenArms } from './venus-arms.js?v=manicure-v1';
+import { lengthenArms } from './venus-arms.js?v=hands-v1';
+import { createNails, giveHands } from './venus-hands.js?v=hands-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
@@ -1735,6 +1736,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
     // After she is measured, so longer arms change neither her size nor how close she can stand to things.
     if (variant === 'B') animations = lengthenArms(THREE, model, animations);
+    const hands = variant === 'B' ? giveHands(THREE, model) : null;
     const shoes = [];
     let gumMesh = null;
     let gumBone = null;
@@ -1852,7 +1854,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       });
     }
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
-    if (variant === 'B') createNails(THREE, model, silverEnvMap);
+    if (hands) createNails(THREE, hands, silverEnvMap);
     // Loose rings that slide and jingle take the place of the cuff she was modelled with.
     const cuff = variant === 'B' ? jewelry.get('bracelet') : null;
     const bangles = cuff ? createBangles({ THREE, model, material: metals.get(cuff[0]) }) : null;
