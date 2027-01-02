@@ -5,10 +5,10 @@ const HOLE = { at: [-.256, 1.112, -.009], reach: .075 };
 const PUCKER = { at: [-.264, 1.145, -.066], reach: .014 };
 const NECK = { at: [.02, 1.75, -.02], reach: .14 };
 
-const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
+export const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 
 // Every corner near `at`, with those that share a place counted as one, and the triangles on them.
-function patch(geometry, { at, reach }) {
+export function patch(geometry, { at, reach }) {
   const { position } = geometry.attributes, { index } = geometry, places = new Map(), corners = [], of = new Map();
   for (let i = 0; i < position.count; i++) {
     const p = [position.getX(i), position.getY(i), position.getZ(i)];

@@ -27,5 +27,5 @@ test('a gap in the skin is found once, edge to edge, and whole skin is left alon
 
 test('only Venus is mended, once her skin is her own', () => {
   const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
-  assert.match(player, /const hands = variant === 'B' \? giveHands\(THREE, model\) : null;\s+if \(hands\) mendSkin\(THREE, hands\.body\);/);
+  assert.match(player, /const hands = variant === 'B' \? giveHands\(THREE, model\) : null;\s+if \(hands\) \{\s+mendSkin\(THREE, hands\.body\);/);
 });
