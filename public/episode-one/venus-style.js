@@ -1,4 +1,4 @@
-import { jewelryOptions, options } from './style-options.js?v=nails-v1';
+import { jewelryOptions, options } from './style-options.js?v=heels-v1';
 import { PRINT_SAMPLED } from './seamless-print.js?v=seamless-v1';
 
 const storageKey = 'bbl.venus.style.v1';
@@ -137,7 +137,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
     const variant = character?.variant;
     const supported = variant === 'B' || variant === 'Q';
     const shoeAvailable = item => item.id === defaults.shoes ||
-      (character?.shoes.length && item.models[variant]);
+      (character?.shoes.length && (item.models[variant] || character.shoeMakers?.[item.made]));
     const shoes = options.shoes.find(item => item.id === style.shoes && shoeAvailable(item)) || options.shoes[0];
     for (const button of buttons) {
       const key = button.dataset.style;
@@ -179,12 +179,20 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
       for (const shoe of character.shoes) shoe.visible = !pairs.length;
       for (const entry of assets.values()) {
         for (const { original, replacement } of entry.pairs || []) {
-          replacement.material = original.material;
+          if (!entry.made) replacement.material = original.material;
           replacement.visible = entry.pairs === pairs;
         }
       }
       preview.invalidate();
       notifyStyleChange();
+    }
+    const make = character.shoeMakers?.[shoes.made];
+    if (make) {
+      if (!assets.has(shoes.made)) {
+        const replacement = make();
+        assets.set(shoes.made, { made: true, pairs: replacement ? [{ original: character.shoes[0], replacement }] : [] });
+      }
+      return display(assets.get(shoes.made).pairs);
     }
     const url = shoes.models[variant];
     if (!url) return display();

@@ -51,7 +51,7 @@ test('style follows Biped and Quad, persists, resets and excludes upgrades', () 
   const b = metal(), q = metal(), upgrade = metal();
   const equip = (variant, item) => controller.equip({ variant, metals: new Map([[item, silver]]), prints: [], shoes: [{}] });
   equip('B', b);
-  assert.equal(button('alternate').disabled, true);
+  assert.equal(button('thong').disabled, true, 'only where they can be made');
   button('gold').onclick();
   button('cream').onclick();
   assert.equal(b.material, gold);
@@ -156,4 +156,25 @@ test('her nails take the chosen colour, are remembered, reset, and are left alon
   reset.onclick();
   assert.equal(material.color.value, NAIL_COLOR);
   assert.equal(material.metalness, 0);
+});
+
+test('made shoes are built once when chosen, keep their own finish and swap back', () => {
+  const { createVenusStyle, button, reset, readStyle } = setup();
+  const gold = {}, silver = {}, patent = {}, original = { material: silver, visible: true }, heels = { material: patent, visible: false };
+  let made = 0;
+  const controller = createVenusStyle({ Vector3: class { fromArray() {} } }, {}, { invalidate() {}, setModel() {} }, gold);
+  controller.equip({ variant: 'B', metals: new Map([[original, silver]]), prints: [], shoes: [original], shoeMakers: { thong: () => { made++; return heels; } } });
+  assert.equal(made, 0);
+  assert.equal(button('thong').disabled, false);
+  button('thong').onclick();
+  assert.deepEqual([original.visible, heels.visible, made], [false, true, 1]);
+  button('gold').onclick();
+  assert.equal(heels.material, patent);
+  assert.equal(readStyle().shoes, 'thong');
+  button('original').onclick();
+  assert.deepEqual([original.visible, heels.visible], [true, false]);
+  button('thong').onclick();
+  assert.equal(made, 1);
+  reset.onclick();
+  assert.deepEqual([original.visible, heels.visible], [true, false]);
 });

@@ -5,6 +5,7 @@ import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
 import { mendSkin } from './venus-mend.js?v=nape-v1';
 import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
 import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
+import { createThongHeels } from './venus-heels.js?v=heels-v1';
 import { giveFace, quietMouth } from './venus-face.js?v=grin-v1';
 import { seamlessPrint } from './seamless-print.js?v=seamless-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
@@ -506,7 +507,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       const baseGleam = footLight ? footLight.intensity : 0.92;
       const gleam = Math.min(1.45, Math.max(0.28, baseGleam * (1 + focus * 0.25)));
       const tint = footLight && footLight.intensity > 0.05 ? footLight : null;
-      shoeGlints.update(step, gleam, tint, camera, footLight);
+      // The sparkle belongs to her metal sandals, not to whatever she wears in their place.
+      const worn = !character.shoes?.length || character.shoes.some(shoe => shoe.visible);
+      shoeGlints.update(step, worn ? gleam : 0, tint, camera, footLight);
     }
   }
 
@@ -1955,6 +1958,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
       shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails,
+      shoeMakers: hands && shoes.length === 1 && shoes[0].isSkinnedMesh ? { thong: () => createThongHeels(THREE, hands.body, shoes[0], silverEnvMap) } : null,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,

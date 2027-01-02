@@ -576,7 +576,7 @@ test('Venus shoe star flares stay active during gameplay and Cupids receive shor
 
   // Venus shoes no longer gate behind leg/foot close-up focus.
   assert.doesNotMatch(playerSrc, /if \(focus > 0\.02\)/);
-  assert.match(playerSrc, /shoeGlints\.update\(step,\s*gleam,\s*tint,\s*camera,\s*footLight\)/);
+  assert.match(playerSrc, /shoeGlints\.update\(step,\s*worn \? gleam : 0,\s*tint,\s*camera,\s*footLight\)/);
 
   // Episode-one wires Cupid earring flares and removes R-to-Read Poster entries.
   assert.match(episodeSrc, /attachCupidEarringGlints/);

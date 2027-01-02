@@ -23,10 +23,11 @@ export const options = {
     { id: 'nails-gold', label: 'Gold chrome nails', color: '#f0b94a', chrome: true },
   ],
   shoes: [
-    { id: 'original', label: 'Original shoes', models: {} },
+    { id: 'original', label: 'Original sandals', models: {} },
+    // Made for her own feet when first chosen; see venus-heels.js.
+    { id: 'thong', label: 'Black thong heels', models: {}, made: 'thong' },
     // Supply shoe-only GLBs per rig, e.g. { B: '/shoes/b.glb', Q: '/shoes/q.glb' }.
     // Export with matching mesh names, local space, bind pose and joint order.
-    { id: 'alternate', label: 'Alternate shoes', models: {} },
   ],
 };
 
