@@ -1,14 +1,15 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createBangles } from './bangles.js?v=strap-v1';
-import { addCapri } from './venus-capri.js?v=strap-v1';
-import { VENUS_URL, wakeVenus } from './venus-model.js?v=strap-v1';
+import { createBangles } from './bangles.js?v=swing-v1';
+import { addCapri } from './venus-capri.js?v=swing-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=swing-v1';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
-import { createVenusClimb } from './venus-climb.js?v=strap-v1';
+import { createArmDrift } from './venus-arm-drift.js?v=swing-v1';
+import { createVenusClimb } from './venus-climb.js?v=swing-v1';
 import { createVenusFall } from './venus-fall.js?v=push-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=strap-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=swing-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -1075,6 +1076,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       : 1;
     const previousWalkTime = character.walk?.time;
     character.mixer.update(character.variant === 'B' && (motion.airborne || motion.climbing || (character.jumpPose?.recovering && distance < .001)) ? 0 : step * tranceScale);
+    character.armDrift?.update(step, distance > 0 && !reducedMotion() && !motion.airborne && !motion.climbing && Boolean(character.walk?.isRunning()));
     const canEmitFootsteps = ['B', 'Q'].includes(character.variant) && levitationBlend <= 0.2;
     if (canEmitFootsteps && landed) {
       const landingPressure = THREE.MathUtils.clamp(
@@ -1612,6 +1614,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     const previousWalkTime = activeWalkAction?.time;
     character.mixer.update(delta);
+    character.armDrift?.update(delta, walking && !reducedMotion());
     if (!walking && cinematicWalkFadeRemaining > 0) {
       cinematicWalkFadeRemaining = Math.max(0, cinematicWalkFadeRemaining - delta);
       if (cinematicWalkFadeRemaining === 0) character.walk?.stop();
@@ -1941,6 +1944,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const bubbleOverlay = bubbleOverlayClip ? mixer.clipAction(bubbleOverlayClip) : null;
     return {
       variant,
+      armDrift: variant === 'B' ? createArmDrift(THREE, motionVisual) : null,
       climb: variant === 'B' && playerRoot ? createVenusClimb(THREE, playerRoot, motionVisual) : null,
       fall: variant === 'B' && playerRoot ? createVenusFall(THREE, playerRoot, motionVisual) : null,
       jumpPose: variant === 'B' && playerRoot ? createVenusJumpPose(THREE, playerRoot, motionVisual) : null,
