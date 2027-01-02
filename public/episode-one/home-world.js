@@ -12,7 +12,7 @@ import { STYLES, TEMPO, createDancer, danceAt } from './home-dance.js?v=legwork-
 import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v3';
 import { createMusic } from './home-music.js?v=drums-v1';
 import { createChant } from './home-chant.js?v=chant-v1';
-import { createCompany, createOperator, shotAt } from './home-circle.js?v=styles-v1';
+import { createCompany, createOperator, shotAt } from './home-circle.js?v=low-dance-v1';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -771,7 +771,7 @@ export function createHomeWorld({
     taken = clamp(taken + (held ? 0.55 : -0.8) * delta, 0, 1);
     framing += ((dancing ? 1 : 0) - framing) * (1 - Math.exp(-delta * 1.6));
     shotTime = taken ? shotTime + delta : 0;
-    const shot = shotAt(shotTime, framing);
+    const shot = shotAt(shotTime, framing, eye?.aspect);
     if (taken) {
       // It moves with her once she dances. Until then it only feels what the others are dancing.
       const carried = operator.update(beat, danceAt(beat, { set: company.set }), 0.45 + 0.55 * ease(framing), delta);

@@ -163,13 +163,15 @@ export function createCompany({ stage, stance = { x: 0.2, z: 0 } }) {
 }
 
 // How the camera takes the ring: low behind Venus's shoulder, from inside it, so the dancers sweep past beyond her.
-// Once she dances it drops back and down, to see her feet, and turns faster.
+// Once she dances it drops back and down to knee height, looking up at her from the floor with her feet in view, and turns faster.
 const WATCH = { distance: 1.9, elevation: 0.0, side: 0.86, lens: 48, focus: 1.5, turn: 0.2 };
-const DANCE = { distance: 2.4, elevation: -0.05, side: 0.4, lens: 56, focus: 0.98, turn: 0.34 };
-/** The shot at a moment: `dancing` goes from 0 to 1. It rises and sinks slowly and passes from shoulder to shoulder. */
-export function shotAt(time, dancing = 0) {
-  const shot = Object.fromEntries(Object.keys(WATCH).map(key => [key, mix(WATCH[key], DANCE[key], ease(dancing))]));
-  shot.elevation += Math.sin(time * 0.37) * 0.09;
+const DANCE = { distance: 2.6, elevation: -0.17, side: 0.3, lens: 66, focus: 0.75, turn: 0.34 };
+const ROOM = 0.43; // The least it sees to either side as she dances, for each metre it stands away: an upright phone takes a wider lens.
+/** The shot at a moment: `dancing` goes from 0 to 1 and `aspect` is the screen's. It rises and sinks slowly and passes from shoulder to shoulder. */
+export function shotAt(time, dancing = 0, aspect = 16 / 9) {
+  const wide = Math.atan(ROOM / aspect) * 360 / Math.PI, dance = wide > DANCE.lens ? { ...DANCE, lens: wide, side: 0 } : DANCE;
+  const shot = Object.fromEntries(Object.keys(WATCH).map(key => [key, mix(WATCH[key], dance[key], ease(dancing))]));
+  shot.elevation += Math.sin(time * 0.37) * mix(0.09, 0.035, ease(dancing));
   shot.distance *= 1 + Math.sin(time * 0.29 + 1) * 0.08;
   shot.side *= Math.tanh(Math.cos(time * 0.19) * 5);
   return shot;
