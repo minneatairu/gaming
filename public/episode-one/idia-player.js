@@ -4,6 +4,7 @@ import { lengthenArms } from './venus-arms.js?v=proportions-v1';
 import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
 import { mendSkin } from './venus-mend.js?v=nape-v1';
 import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
+import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
 import { seamlessPrint } from './seamless-print.js?v=seamless-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
@@ -1743,6 +1744,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     if (hands) {
       mendSkin(THREE, hands.body, model.getObjectByName('model002'));
       shapeArmpits(THREE, hands.body);
+      polishGlasses(THREE, model.getObjectByName('glasses'));
     }
     const shoes = [];
     let gumMesh = null;
