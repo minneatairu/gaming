@@ -1,7 +1,7 @@
 // The three dancers as a company. They dance on their own floor until Venus comes close, then shuffle out into
 // a ring about her: they go some of the way round, stop for a phrase of legwork facing her, and go on. When she
 // leaves they dance back to their places. Positions are in street metres and a heading of 0 looks along +z.
-import { PHRASE, TEMPO, createSet, danceAt, stepBetween } from './home-dance.js?v=legwork-v5';
+import { PHRASE, TEMPO, danceAt, stepBetween } from './home-dance.js?v=one-dance-v1';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -28,7 +28,6 @@ const blend = (a, b, t) => Object.fromEntries(Object.keys(a).map(part => [part, 
  */
 export function createCompany({ stage, stance = { x: 0.2, z: 0 } }) {
   const centre = { x: stage.x, z: stage.z }, floor = { x: stage.x, z: stage.z, room: stage.room };
-  const set = createSet(); // What they dance, all together.
   let ringed = false, following = false, base = 0, gone = 0, radius = RING.radius, phrase = null, dancers = [], cell = null;
   const spot = ([left, ahead]) => ({ x: stage.x + left * Math.cos(stage.facing) + ahead * Math.sin(stage.facing), z: stage.z - left * Math.sin(stage.facing) + ahead * Math.cos(stage.facing) });
   const homeFoot = (one, n) => {
@@ -49,7 +48,6 @@ export function createCompany({ stage, stance = { x: 0.2, z: 0 } }) {
     return feet.map((foot, n) => { const was = one.before.feet[n], left = 1 - ease(t); return { ...foot, y: foot.y + was.y * left, pitch: foot.pitch + was.pitch * left }; });
   }
   function reset() {
-    set.reset();
     ringed = following = false;
     phrase = cell = null;
     gone = 0;
@@ -122,7 +120,7 @@ export function createCompany({ stage, stance = { x: 0.2, z: 0 } }) {
     get dancers() { return dancers; },
     /** Whether Venus stands in the ring, and where its middle is. */
     get ringed() { return ringed; },
-    centre, floor, reset, set,
+    centre, floor, reset,
     update(beat, delta, venus, { calm = false, wide = false } = {}) {
       radius = wide ? RING.wide : RING.radius; // Room for the camera when Venus dances.
       const away = Math.hypot(venus.x - stage.x, venus.z - stage.z);
@@ -150,7 +148,7 @@ export function createCompany({ stage, stance = { x: 0.2, z: 0 } }) {
           else if (one.moving && gathered(one)) { one.moving = false; one.before = { feet: one.pose.feet, beat }; }
         }
         one.shuffle = clamp(one.shuffle + (one.moving ? 1 : -1) * delta * 3, 0, 1);
-        const { feet, ...body } = danceAt(beat, { calm, set });
+        const { feet, ...body } = danceAt(beat, { calm });
         if (!ringed && !one.moving && one.resting) one.heading = stage.facing;
         one.pose = { ...(one.shuffle ? blend(body, shuffleAt(beat), ease(one.shuffle)) : body), feet: carried(one, one.moving ? tread(one, beat) : feet, beat) };
         // Her eyes are on Venus.

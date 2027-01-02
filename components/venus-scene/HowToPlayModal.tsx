@@ -24,7 +24,6 @@ const controls = [
   ['Object interaction / collect Bronze / read sign', 'E', 'X / Square (Controller)'],
   ['Leave home, back to the street', 'H', 'X / Square (Controller)'],
   ['Dance with the dancers at home', 'E', 'A / Cross (Controller)'],
-  ['Pick dance moves at home, or Auto dance', '1–6, 0', 'LB / RB (Controller)'],
   // ['Mark / Unmark Bronze', 'F', 'X (Controller)'],
   ['Open or close the map', 'M', 'View / Select (Controller)'],
   ['Pause', 'Esc', 'Pause button', 'Menu / Start (Controller)'],
