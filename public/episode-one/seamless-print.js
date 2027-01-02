@@ -2,11 +2,11 @@
 // the print starts afresh on each, so it is not used. Instead the print is projected through her from the
 // front, the side and above, in the pose she was modelled in, so it stays put on her skin as she moves.
 export const PRINT_SAMPLED = '// The print is sampled by now.';
-const REPEAT = '1.77'; // How often the print repeats in one of the model's own units.
+const REPEAT = 1.77; // How often the print repeats in one of the model's own units.
 
-export function seamlessPrint(material) {
+export function seamlessPrint(material, repeat = REPEAT) {
   const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + '-seamless-print';
+  material.customProgramCacheKey = () => key + '-seamless-print' + (repeat === REPEAT ? '' : repeat);
   material.onBeforeCompile = function (shader, renderer) {
     compile?.call(this, shader, renderer);
     shader.vertexShader = 'varying vec3 vPrintAt;\nvarying vec3 vPrintFacing;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -36,7 +36,7 @@ export function seamlessPrint(material) {
       // and none of them is cut.
       vec3 printAround() {
         printMean = dot(texture2D(map, vec2(0.5), 16.0).rgb, printLight); // Its smallest mipmap.
-        vec3 at = vPrintAt * ${REPEAT}, share = abs(normalize(vPrintFacing));
+        vec3 at = vPrintAt * ${repeat.toFixed(2)}, share = abs(normalize(vPrintFacing));
         vec3 front = printFrom(at.xy), side = printFrom(at.zy + vec2(0.31, 0.17)), above = printFrom(at.xz + vec2(0.13, 0.57));
         share.y *= 0.9;
         vec3 pull = share + 0.16 * vec3(printDark(side), printDark(above), printDark(front));

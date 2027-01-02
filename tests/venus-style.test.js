@@ -180,3 +180,18 @@ test('made shoes are built once when chosen, keep their own finish and swap back
   reset.onclick();
   assert.deepEqual([original.visible, heels.visible], [true, false]);
 });
+
+test('a made shoe with a metal heel follows the metal and keeps its other materials', () => {
+  const { createVenusStyle, button } = setup();
+  const gold = {}, silver = {}, print = {}, black = {}, original = { material: silver, visible: true };
+  const pumps = { material: [black, print, silver], visible: false, userData: { metal: 2 } };
+  const controller = createVenusStyle({ Vector3: class { fromArray() {} } }, {}, { invalidate() {}, setModel() {} }, gold);
+  controller.equip({ variant: 'B', metals: new Map([[original, silver]]), prints: [], shoes: [original], shoeMakers: { slingback: () => pumps } });
+  button('slingback').onclick();
+  assert.deepEqual(pumps.material.map(m => [black, print, silver, gold].indexOf(m)), [0, 1, 2]);
+  button('gold').onclick();
+  assert.equal(pumps.material[2], gold);
+  assert.equal(pumps.material[1], print);
+  button('silver').onclick();
+  assert.equal(pumps.material[2], silver);
+});

@@ -44,7 +44,7 @@ const between = (rows, x) => {
 // `shoes` is the pair she was modelled with, `body` her skin, and `addStraps` makes the straps of one shoe. A shoe of
 // several materials names which one each length of the heel is in, and calls `paint` before making anything else.
 export function build(THREE, body, shoes, addStraps, { sole = SOLE, heel = [[0, 40, 0]], reach = .24 } = {}) {
-  const places = [], parts = [], skinned = []; // `skinned`: how far each point is held by her skin rather than the sole.
+  const places = [], parts = [], facing = new Map(), skinned = []; // `skinned`: how far each point is held by her skin rather than the sole.
   const add = (p, strap) => { skinned.push(strap); return places.push(p) - 1; };
   const skin = footSkin(THREE, body, reach);
   let index;
@@ -142,13 +142,14 @@ export function build(THREE, body, shoes, addStraps, { sole = SOLE, heel = [[0, 
       })), held);
       return [-1, 1].map(u => frames.map(({ point, normal, across, wide }, i) => point.clone().addScaledVector(across, u * wide).addScaledVector(normal, lifts[i] + .0004)));
     };
-    if (addStraps({ side, place, edge, fit, anchor, band, cord, loft, paint, add, face: (...at) => index.push(...at), places }) === false) return null;
+    if (addStraps({ side, place, edge, fit, anchor, band, cord, loft, paint, add, facing, face: (...at) => index.push(...at), places }) === false) return null;
   }
 
   const geometry = new THREE.BufferGeometry().setFromPoints(places);
   geometry.setIndex(parts.flat());
   if (parts.length > 1) parts.reduce((start, part, which) => { geometry.addGroup(start, part.length, which); return start + part.length; }, 0);
   geometry.computeVertexNormals();
+  for (const [at, normal] of facing) geometry.attributes.normal.setXYZ(at, normal.x, normal.y, normal.z);
   hold(THREE, geometry, skinned, shoes, body);
   return geometry;
 }
