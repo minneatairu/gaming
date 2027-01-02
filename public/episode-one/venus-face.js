@@ -218,9 +218,11 @@ function smoothSkin(points, beside) {
 
 // What her mouth is doing, from how big her bubble is: chewing, blowing, and now and then a smile when it pops.
 export function createExpression(random = Math.random) {
-  let last = 0, peak = 0, smiling = 0, popped = 0, chew = 0, rest = .6, chewing = false;
+  let last = 0, peak = 0, smiling = 0, popped = 0, gasping = 0, gasped = 0, chew = 0, rest = .6, chewing = false;
   const state = {
     open: 0, purse: 0, smile: 0,
+    // Her mouth falls open at something: 1 for a real shock.
+    gasp(size = 1) { gasped = size; gasping = .25 + .5 * size; smiling = 0; },
     update(delta, bubble, still = false) {
       const step = Math.min(.05, Math.max(0, delta));
       if (!step) return state;
@@ -230,6 +232,7 @@ export function createExpression(random = Math.random) {
       const blowing = bubble > .012 && (bubble >= last || bubble > .2);
       last = bubble;
       popped = Math.max(0, popped - step);
+      gasping = Math.max(0, gasping - step);
       if (!popped) smiling = Math.max(0, smiling - step);
       // She chews a few times, then rests.
       rest -= step;
@@ -239,9 +242,10 @@ export function createExpression(random = Math.random) {
 
       const wanted = blowing ? [.16 + .12 * Math.min(1, bubble), 1, 0]
         : popped && !still ? [.45, .25, 0]
+          : gasping && !still ? [.3 + .35 * gasped, .2, 0]
           : smiling && !still ? [.07, 0, 1]
             : [still ? 0 : .2 * bite, still ? 0 : .12 * bite, 0];
-      const pace = blowing || popped ? 24 : 11;
+      const pace = blowing || popped || gasping ? 24 : 11;
       ['open', 'purse', 'smile'].forEach((name, k) => { state[name] += (wanted[k] - state[name]) * (1 - Math.exp(-step * pace)); });
       return state;
     },

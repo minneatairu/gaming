@@ -27,7 +27,7 @@ import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
 import { createHomeWorld } from '/episode-one/home-world.js?v=bliss-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=falls-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=react-v2';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-biolab-v1';
@@ -54,7 +54,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=baked-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=falls-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=react-v2';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -1986,7 +1986,7 @@ import { createSocietyDevPreview } from '/episode-one/society-dev-preview.js?v=b
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;
             const ctx = audioCtx, rate = ctx.sampleRate;
             const output = ctx.createGain();
-            output.gain.value = Math.min(1, .55 + (fall.drop || 0) * .1) * .5 / (1 + camera.position.distanceTo(point) / 90);
+            output.gain.value = Math.min(1, .55 + (fall.drop || 0) * .1) * .5 * (fall.soft ?? 1) / (1 + camera.position.distanceTo(point) / 90);
             output.connect(masterGainNode);
             const buffer = ctx.createBuffer(1, Math.floor(rate * .6), rate);
             const samples = buffer.getChannelData(0);
@@ -3370,6 +3370,13 @@ import { createSocietyDevPreview } from '/episode-one/society-dev-preview.js?v=b
             onHeelStrike: playHeelClick,
             onRoofKnock: playRoofKnock,
             onBodyFall: playBodyFall,
+            onBump: (point, hit) => {
+                if (hit.what !== 'pass') playBodyFall(point, { drop: 0, soft: .35 + .4 * hit.speed });
+                if (hit.what !== 'person') return;
+                // Whoever it was looks round at her.
+                const near = guards.filter(guard => guard.model?.visible && guard.reaction).map(guard => [guard.model.position.distanceTo(point), guard]).sort((a, b) => a[0] - b[0])[0];
+                if (near && near[0] < 14) near[1].reaction.look({ x: point.x, y: point.y + 9, z: point.z }, 1.4, .15);
+            },
             onLegSwing: playLegSwing,
             onGumSound: playGum,
             onGameplayAction: action => {
