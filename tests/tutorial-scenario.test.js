@@ -117,7 +117,7 @@ test('skip at every new stage clears all temporary resources before normal gamep
 function hookFixture() {
   const effects = [], state = [], listeners = new Map();
   const rootValues = { 'data-tutorial-active': 'true', 'data-tutorial-stage': '2', 'data-tutorial-bronze': lot.id };
-  const root = { getAttribute: key => rootValues[key] };
+  const root = { getAttribute: key => rootValues[key], matches: () => false };
   const win = { addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener() {} };
   const doc = { querySelector: () => root };
   const audioListeners = new Map();
@@ -132,7 +132,7 @@ function hookFixture() {
   vm.runInNewContext(source, { module: mod, exports: mod.exports, AbortController, WeakMap, Map, window: win, document: doc,
     URL: { createObjectURL: () => 'blob:existing-clip', revokeObjectURL() {} },
     fetch: async () => { fetches++; return { ok: true, status: 200, blob: async () => ({}) }; },
-    require: name => name === 'react' ? react : name.includes('preferences') ? { readPreferences: () => ({ captions: true }), volume: () => 1 } : { createRestitutionPaGraph() {} },
+    require: name => name === 'react' ? react : name.includes('preferences') ? { readPreferences: () => ({ captions: true }), volume: () => 1 } : { createRestitutionPaGraph() {}, getRestitutionPaBridge: () => ({ listeners: new Set() }) },
   });
   const hook = mod.exports.useAuctioneer(() => finished++, { enableOutdoorPa: true, onBroadcast: id => broadcasts.push(id) });
   hook.player.current = audio; effects.forEach(fn => fn());
@@ -172,7 +172,7 @@ test('the runtime activates only one existing CUPID and restores its state and p
   const action = () => ({ play() {}, stop() {} });
   const guard = { model: { position: new Vector3(1,2,3), rotation: { y: .4 }, visible: true },
     groundY: 2, targetPosition: new Vector3(10,2,20), state: 'resting', hasLanded: true,
-    entryDelay: 0, groupPatternTarget: false, guardResting: true, walkSpeed: 9,
+    entryDelay: 0, groupPatternTarget: false, walkSpeed: 9,
     navAgent: null, sitIdleAction: action(), walkAction: action() };
   const other = { ...guard, model: { position: new Vector3(30,2,40) } };
   const context = vm.createContext({ THREE: { Vector3 }, tutorialGuard: null, savedTutorialGuard: null,
@@ -185,12 +185,10 @@ test('the runtime activates only one existing CUPID and restores its state and p
   assert.equal(context.guards.length, 2);
   assert.equal(guard.tutorialHostile, true);
   assert.equal(other.tutorialHostile, undefined);
-  assert.equal(guard.guardResting, false);
   assert.equal(guard.groupPatternTarget, true);
   context.endTutorialThreat();
   assert.equal(guard.tutorialHostile, false);
   assert.equal(guard.state, 'resting');
-  assert.equal(guard.guardResting, true);
   assert.deepEqual(guard.model.position, new Vector3(1,2,3));
   assert.equal(context.tutorialGuard, null);
 });
@@ -268,16 +266,16 @@ test('the full four-stage tutorial completes after CUPID evasion without a scrip
   assert.equal(f.tutorial.snapshot.stage, 4);
   assert.equal(f.tutorial.snapshot.status, 'completed');
   assert.equal(f.tutorial.snapshot.startPhase, 'title');
-  assert.equal(f.tutorial.snapshot.missionReady, true);
-  assert.equal(f.tutorial.suspended, false);
+  assert.equal(f.tutorial.snapshot.missionReady, false, 'the title shows before the mission starts');
+  assert.equal(f.tutorial.suspended, true);
   assert.ok(!f.powerEvents.includes(true), 'tutorial must never cut power');
   assert.ok(!f.powerEvents.includes('off'));
   for (const name of ['stop', 'clear-marker', 'clear-practice', 'clear-threat', 'clear-pickups', 'restore-power']) {
     assert.equal(f.calls.filter(call => call[0] === name).length >= 1, true, `${name} missing after completion`);
   }
-  f.tick(1);
-  assert.equal(f.tutorial.missionDelta(1), 1);
   f.tick(40);
+  assert.equal(f.tutorial.snapshot.missionReady, true);
+  assert.equal(f.tutorial.missionDelta(1), 1);
   assert.equal(f.tutorial.snapshot.handoff, false);
   const calls = f.calls.length;
   f.scenario.dispose();

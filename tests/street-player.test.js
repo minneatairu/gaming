@@ -284,52 +284,6 @@ test('passing vehicles keep the camera steady while solid walls limit the boom',
   assert.ok(tightView.z > -.1 && tightView.distance >= 1.39);
 });
 
-test('camera occlusion modes switch live, ignore brief traffic, and recover without close-ups', () => {
-  const bus = { type: 'bus', x: 0, z: -4, a: 0, width: 1.86, length: 4.15, roofHeight: 2.2 };
-  const traffic = [];
-  const motion = fixture(traffic);
-  motion.setActorHeight(.69);
-  const baseline = motion.camera(.025);
-  traffic.push(bus);
-  const tuning = { mode: 'Dynamic Camera', minimumDistance: 72, obstructionTolerance: 8,
-    responsiveness: 55, smoothing: 60, recoverySpeed: 55 };
-  const transient = motion.camera(.025, [], tuning);
-  assert.ok(Math.abs(transient.yaw - baseline.yaw) < .2, 'a single obstructed frame should not swing the camera');
-  let adjusted = transient;
-  for (let i = 0; i < 50; i++) adjusted = motion.camera(.025, [], tuning);
-  assert.ok(adjusted.distance >= baseline.distance * .72 - .01, 'dynamic mode keeps near-full-body distance');
-  assert.ok(Math.abs(adjusted.yaw - baseline.yaw) <= .36, 'manual orbit is preserved');
-  traffic.pop();
-  let recovered = adjusted;
-  for (let i = 0; i < 65; i++) recovered = motion.camera(.025, [], tuning);
-  assert.ok(Math.abs(recovered.x - baseline.x) < .15 && Math.abs(recovered.z - baseline.z) < .15,
-    'camera eases back to the manually chosen view');
-  const hybrid = motion.camera(.025, [], { ...tuning, mode: 'Hybrid' });
-  assert.ok(hybrid.distance >= baseline.distance * .72 - .01);
-  const transparency = motion.camera(.025, [], { mode: 'Transparency' });
-  close(transparency.distance, baseline.distance);
-});
-
-test('hybrid keeps rooftop and jump framing when every narrow-space camera path is blocked', () => {
-  const roof = { type: 'keke', x: 0, z: 0, a: 0, width: 1.15, length: 2.2, roofHeight: 1.98 };
-  const motion = fixture([roof], { worldScale: 16 });
-  motion.setActorHeight(.69);
-  motion.player.ride = roof;
-  motion.player.y = 1.98;
-  const wall = [-10, 0, -2, 10, 10, -1];
-  const mode = { mode: 'Hybrid', minimumDistance: 80, obstructionTolerance: 2 };
-  let view;
-  for (let i = 0; i < 35; i++) view = motion.camera(.025, [wall], mode);
-  assert.ok(view.occlusionFallback, 'hybrid should request selective transparency when repositioning cannot frame Venus');
-  assert.ok(view.distance >= 1, 'the camera should not collapse onto the rooftop model');
-  motion.player.ride = null;
-  motion.player.y = 2;
-  motion.player.vy = 2;
-  motion.step(.025, new Set(['forward']), false, .69);
-  view = motion.camera(.025, [wall], mode);
-  assert.ok(view.distance >= 1, 'jumping beside the obstruction should keep a useful camera distance');
-});
-
 test('walking parallel right outside a solid wall keeps full camera distance without collapsing', () => {
   const houseWall = [8.1, 0, -20, 13.0, 5.0, 20];
   const motion = fixture([], { cameraObstacles: [houseWall], worldScale: 16.0 });

@@ -33,7 +33,7 @@ test('CUPID makes room before a parked vehicle pulls out', () => {
   const p = {x:3,z:4};
   for (const dwell of [10,1]) {
     traffic.predict([{...car,x:4,state:'parked',dwell}]);
-    assert.equal(traffic.steer({...p},p,.1),dwell === 1);
+    assert.equal(traffic.steer({...p},p,.1),dwell === 1 && 'traffic');
   }
   assert.ok(p.x > 3);
 });

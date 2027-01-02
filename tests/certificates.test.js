@@ -90,8 +90,7 @@ test('certificate issued date and elapsed time formatters match archival sample 
 test('gameplay no longer mounts or issues a certificate or asks for a player name', () => {
   const source = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
   assert.doesNotMatch(source, /fund-certificate|certificateDownload|\/api\/certificates|UsernameCreation|ChapterResults|requestCertificateName/);
-  assert.match(source, /bbl-completion-ready/);
-  assert.match(source, /credit\("INVEST"\)/);
+  assert.match(source, /bbl-completion-start/);
 });
 
 test('completion omits decision menus while shared pause and menu navigation remain available', async () => {

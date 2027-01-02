@@ -45,9 +45,8 @@ export default function VenusFund() {
   );
 
   const { saved, lots, percent, phase, target, progress, proceeds } = finances(fund);
-  const label = phase === "factory" ? "Factory Fund" : "BBL Fund";
+  const label = "BBL Fund";
   const dialog = useRef<HTMLDivElement>(null);
-  const chapterTwoStarted = useRef(false);
   const completionStarted = useRef(false);
   const reported = useRef({ lots: 0, proceeds: 0 });
 
@@ -64,11 +63,9 @@ export default function VenusFund() {
       unitCostUSD,
     );
     const beneficiaryCount = breakdown.totalCount;
-    const progressMessage = fund.decision === "INVEST"
-      ? `You've reached ${percent}% of your goal.`
-      : beneficiaryCount === 1
-        ? `You've funded ${percent}% of ${formatBeneficiaryPossessive(selectedBeneficiaries[0].displayName)} BBL!`
-        : `You've funded ${percent}% of SB²'s BBLs!`;
+    const progressMessage = beneficiaryCount === 1
+      ? `You've funded ${percent}% of ${formatBeneficiaryPossessive(selectedBeneficiaries[0].displayName)} BBL!`
+      : `You've funded ${percent}% of SB²'s BBLs!`;
 
     for (const sale of fund.sales.slice(previous.lots)) {
       const finalSale = sale === fund.sales[lots - 1];
@@ -76,7 +73,6 @@ export default function VenusFund() {
         detail: {
           amount: usd(sale.amount),
           amountUSD: sale.amount,
-          outcome: phase === "complete" && finalSale,
           progressMessage,
           milestones: finalSale && newlyFunded.length === 0
             ? newlyClearedMilestones.map(item => item.milestoneName)
@@ -101,7 +97,7 @@ export default function VenusFund() {
       }));
     }
 
-    if (phase === "decision" && breakdown.allFunded && !completionStarted.current) {
+    if (phase === "complete" && breakdown.allFunded && !completionStarted.current) {
       completionStarted.current = true;
       modal.dispatchEvent(new CustomEvent("bbl-completion-start", {
         detail: {
@@ -121,7 +117,6 @@ export default function VenusFund() {
     modal.dispatchEvent(new Event("fund-visibility"));
   }, [
     fund.sales,
-    fund.decision,
     lots,
     saved,
     proceeds,
@@ -132,19 +127,6 @@ export default function VenusFund() {
     selectedBeneficiaries,
     breakdown,
   ]);
-  useEffect(() => {
-    const modal = dialog.current!;
-    const advanceChapter = () => {
-      if (chapterTwoStarted.current || modal.dataset.phase !== "decision") return;
-      chapterTwoStarted.current = true;
-      // Keep the existing ledger and surplus; INVEST advances its existing reducer to Chapter II.
-      credit("INVEST");
-      modal.dispatchEvent(new CustomEvent("bbl-completion-exit", { detail: { choice: "INVEST" } }));
-    };
-    modal.addEventListener("bbl-completion-ready", advanceChapter);
-    return () => modal.removeEventListener("bbl-completion-ready", advanceChapter);
-  }, []);
-
   useEffect(() => {
     function collect(event: Event) {
       const root = document.querySelector('.episode-one');
@@ -241,15 +223,13 @@ export default function VenusFund() {
           </svg>
         </span>
       </summary>
-      {phase !== "factory" && (
-        <span
-          className="fund-beneficiary-counter"
-          data-funded={previewBreakdown.fundedCount}
-          data-total={breakdown.totalCount}
-        >
-          {displayedBeneficiarySummaryLabel}
-        </span>
-      )}
+      <span
+        className="fund-beneficiary-counter"
+        data-funded={previewBreakdown.fundedCount}
+        data-total={breakdown.totalCount}
+      >
+        {displayedBeneficiarySummaryLabel}
+      </span>
       <ol className="fund-stages fund-beneficiaries" aria-label="Selected SB² beneficiaries">
         {breakdown.beneficiaries.map((entry, index) => {
           const reached = entry.status === "fully-funded";
@@ -276,7 +256,6 @@ export default function VenusFund() {
         })}
       </ol>
     </details>
-    <div ref={dialog} id="fund-decision" data-phase={phase}
-      data-chapter={fund.decision === "INVEST" ? "2" : "1"} hidden />
+    <div ref={dialog} id="fund-decision" data-phase={phase} hidden />
   </>;
 }

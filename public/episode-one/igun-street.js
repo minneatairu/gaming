@@ -1487,7 +1487,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       cut(recess, back, z - d / 2, left, 0, h);
       cut(recess, back, right, z + d / 2, 0, h);
       cut(recess, back, left, right, height, h);
-      // Warm softly lit Quadrupedal Clinic reception vestibule (visible through frosted glazing & when doors swing open).
+      // Warm softly lit Restitution Biolab reception vestibule (visible through frosted glazing & when doors swing open).
       cut(inside, back, left, right, 0, height, '#59454E', 9);
       cut(recess, inside, left - 0.05, left + 0.02, 0.27, height, '#4C3A42', 9);
       cut(recess, inside, right - 0.02, right + 0.05, 0.27, height, '#4C3A42', 9);
@@ -3317,7 +3317,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   // Three individual elevated neon shop signs. Keep bronze display stalls open and salon artwork separate.
   // Electric blue and green down the street; only the clinic is pink.
   const neonSpecs = [
-    { message: '100% Repatriated. 100% Authentic.', side: -1, target: 11, h: .47, wrap: true, color: '#2BFF86', palette: ['#14FF6A'], speed: 20.5, phase: 0, light: 4 },
+    { message: '100% Restituted. 100% Authentic.', side: -1, target: 11, h: .47, wrap: true, color: '#2BFF86', palette: ['#14FF6A'], speed: 20.5, phase: 0, light: 4 },
     { message: 'Restitution Sale', side: 1, target: 26, h: .44, color: '#3A93FF', palette: ['#1F7DFF'], speed: 17.5, phase: 2, light: 5 },
     { message: 'Buy Back Your Heritage', side: -1, target: 46, h: .46, color: '#2FC8E8', palette: [...Array(11).fill('#1F7DFF'), ...Array(8).fill('#14FF6A')], speed: 18.5, phase: 4, light: 6 }
   ];
@@ -3448,7 +3448,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     const centerY = Math.max(h - .43, 3.18);
     // The street-facing wall runs along the building's Z dimension.
     const width = d, height = .6;
-    const spec = { message: 'Quadrupedal Clinic', color: '#FF78BC', palette: ['#FF4FA6'], pink: true, speed: 19, phase: 0, light: 7 };
+    const spec = { message: 'Restitution Biolab', color: '#FF78BC', palette: ['#FF4FA6'], pink: true, speed: 19, phase: 0, light: 7 };
     const front = x - side * .006;
     clinicSignPoint = [front - side * .04, centerY, z];
     const vertices = [];
@@ -10031,7 +10031,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       });
     };
 
-    // 1. House open entrance stoops & Quadrupedal Clinic threshold stoop.
+    // 1. House open entrance stoops & Restitution Biolab threshold stoop.
     for (let i = 0; i < houses.length; i++) {
       const h = houses[i];
       if (h.isLandmark || !h.veranda) continue;

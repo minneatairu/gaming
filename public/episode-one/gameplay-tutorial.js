@@ -90,7 +90,7 @@ export function createGameplayTutorial({ getStorage = () => globalThis.localStor
       if (evadeTime >= .5) finish('completed');
     },
     setInputMode(mode) {
-      if ((!suspended()) || !['keyboard', 'gamepad'].includes(mode) || inputMode === mode) return;
+      if ((!suspended()) || !['keyboard', 'gamepad', 'touch'].includes(mode) || inputMode === mode) return;
       inputMode = mode;
       publish();
     },
@@ -222,7 +222,7 @@ export function renderTutorialState(root, snapshot) {
           parts.unshift(mouse);
         }
         instruction.replaceChildren(...parts);
-      } else instruction.textContent = hint?.text || '';
+      } else instruction.textContent = (snapshot.inputMode === 'touch' && hint?.touchText) || hint?.text || '';
     }
     if (keycaps) {
       const keys = snapshot.stage === 2 && snapshot.announcementError && snapshot.inputMode === 'gamepad' ? [['X', 'X / Square: retry announcement']] : inline ? [] : hint?.[snapshot.inputMode] || [];
@@ -236,10 +236,10 @@ export function renderTutorialState(root, snapshot) {
 
 
 export const TUTORIAL_MOVEMENT_HINTS = Object.freeze({
-  move: { text: 'Move Venus.', keyboardText: 'Use {keys} to move Venus.', keyboard: [['W'], ['A'], ['S'], ['D']], gamepad: [['LS', 'Left stick: move Venus']] },
-  look: { text: 'Look around.', keyboardText: 'Click and drag to look around.', mouse: true, keyboard: [], gamepad: [['RS', 'Right stick: look around']] },
-  sprint: { text: 'Move faster.', keyboardText: 'Hold {keys} while moving to run.', keyboard: [['Shift', 'Shift']], gamepad: [['L3', 'Hold left stick click to sprint'], ['LS', 'Left stick: move Venus']] },
-  jump: { text: 'Jump.', keyboardText: 'Press {keys} to jump.', keyboard: [['Space', 'Space']], gamepad: [['A', 'A / Cross: jump']] },
+  move: { text: 'Move Venus.', touchText: 'Push the thumbstick to move Venus.', keyboardText: 'Use {keys} to move Venus.', keyboard: [['W'], ['A'], ['S'], ['D']], gamepad: [['LS', 'Left stick: move Venus']] },
+  look: { text: 'Look around.', touchText: 'Drag the screen to look around.', keyboardText: 'Click and drag to look around.', mouse: true, keyboard: [], gamepad: [['RS', 'Right stick: look around']] },
+  sprint: { text: 'Move faster.', touchText: 'Tap Run, then move.', keyboardText: 'Hold {keys} while moving to run.', keyboard: [['Shift', 'Shift']], gamepad: [['L3', 'Hold left stick click to sprint'], ['LS', 'Left stick: move Venus']] },
+  jump: { text: 'Jump.', touchText: 'Tap Jump.', keyboardText: 'Press {keys} to jump.', keyboard: [['Space', 'Space']], gamepad: [['A', 'A / Cross: jump']] },
   listen: { text: 'Listen to Restitution FM.', keyboard: [], gamepad: [] },
   locate: { text: 'Locate the announced Bronze.', keyboard: [], gamepad: [] },
   liquidate: { text: 'Liquidate the announced Bronze.', keyboard: [['E']], gamepad: [['X', 'X / Square: liquidate']] },

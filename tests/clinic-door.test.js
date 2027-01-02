@@ -187,7 +187,7 @@ test('playClinicDoorSound synthesizes distinct Web Audio graphs for door-open, d
   assert.equal(playClinicDoorSound(ctx, {}, 'unknown-cue'), false);
 });
 
-test('Quadrupedal Clinic cinematic plays door-open, door-bang on first entry, door-open on reveal, and door-close on exit', async () => {
+test('Restitution Biolab cinematic plays door-open, door-bang on first entry, door-open on reveal, and door-close on exit', async () => {
   const THREE = createMockThree();
   const origin = new THREE.Vector3(0, 0, 0);
   const arrival = new THREE.Vector3(10, 0, 0);
@@ -267,7 +267,6 @@ test('Quadrupedal Clinic cinematic plays door-open, door-bang on first entry, do
     lighting: { get: () => false, set() {} },
     sound: cue => cues.push(cue),
     onReady() {},
-    onRestore() {},
     config: { ...bblShots, achievement: 0.1, lapse: 0.4, silence: 0.1, reveal: 0.8, orbit: 0.8 },
   });
 
@@ -289,9 +288,8 @@ test('Quadrupedal Clinic cinematic plays door-open, door-bang on first entry, do
     `expected exact door sound sequence, got ${JSON.stringify(doorCues)}`);
   assert.ok(maxRattleSeen > 0, 'initial entry bang should drive physical door frame rattle');
 
-  // Exiting cinematic keeps the permanent door mounted and closed on the clinic building.
-  cinema.exit();
-  assert.equal(permanentDoor.group.parent, world, 'permanent Quadrupedal Clinic door must remain mounted after cinematic exit');
+  // The last shot keeps the permanent door mounted and closed on the clinic building.
+  assert.equal(permanentDoor.group.parent, world, 'permanent Restitution Biolab door must remain mounted after cinematic exit');
   assert.equal(permanentDoor.open, 0);
 
   // Verify runtime wiring in episode-one.js.

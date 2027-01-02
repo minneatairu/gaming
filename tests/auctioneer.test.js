@@ -2,7 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const ts = require('typescript');
 const items = require('../app/auctioneer/items.json');
-const { normalize } = require('../scripts/normalize-auction.cjs');
 const prices = {};
 new Function('exports', ts.transpileModule(require('node:fs').readFileSync('app/auctioneer/proceeds.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -51,8 +50,7 @@ test('auctioneer uses the configured voice and only reads known catalogue items'
     assert.equal(spoken, prices.spokenAuctionLine(item));
     assert.ok(spoken.endsWith(' dollars.'));
   }
-  const archived = items.find(i => i.currency === 'DEM_HISTORICAL_MARK');
-  assert.equal((await read(archived.price_id)).status, 422);
+  assert.equal((await read('not-in-the-catalogue')).status, 404);
   assert.equal(calls.length, 3);
 });
 
@@ -68,25 +66,14 @@ test('spoken prices preserve millions, thousands and exact whole-dollar amounts'
   }
 });
 
-test('migration is stable, derives only from source fields and preserves archive metadata', () => {
-  const rates = { USD: 1, GBP: 1.28785307, EUR: 1.07445 };
+test('every catalogue item has a whole-dollar gameplay price, and a missing one is refused', () => {
   for (const item of items) {
-    assert.deepEqual(normalize(item), item);
-    assert.deepEqual(normalize({ ...item, gameplayPriceUSD: 99999999 }), item);
-    if (item.currency === 'DEM_HISTORICAL_MARK') {
-      assert.equal(item.gameplayPriceUSD, null);
-      assert.equal(prices.hasPrice(item), false);
-      assert.throws(() => prices.pickup(item), /Missing normalized/);
-      continue;
-    }
-    const value = Math.round(item.amount * rates[item.currency]);
-    assert.equal(item.gameplayPriceUSD, value);
-    assert.equal(prices.auctionPrice(item), '$' + value.toLocaleString('en-US'));
+    assert.ok(Number.isSafeInteger(item.gameplayPriceUSD) && item.gameplayPriceUSD > 0, item.price_id);
+    assert.equal(prices.auctionPrice(item), '$' + item.gameplayPriceUSD.toLocaleString('en-US'));
   }
-  assert.equal(items.filter(prices.hasPrice).length, 68);
-  assert.equal(items.find(item => item.currency === 'EUR' && item.amount === 20640).gameplayPriceUSD, 22177);
-  assert.throws(() => normalize({ ...items[0], amount: null }), /invalid amount/);
-  assert.throws(() => normalize({ ...items[0], currency: 'XYZ' }), /Unknown currency/);
+  const unpriced = { ...items[0], gameplayPriceUSD: null };
+  assert.equal(prices.hasPrice(unpriced), false);
+  assert.throws(() => prices.pickup(unpriced), /Missing normalized/);
 });
 
 test('the HUD caption omits the price while the catalogue and pickup payload retain it', () => {
@@ -107,10 +94,8 @@ test('the HUD caption omits the price while the catalogue and pickup payload ret
       '../one/restitutionFmBronzeSelection': () => ({ createCatalogueRestitutionFmSelection: () => ({ eligible: [], ineligible: [] }) }),
       './useAuctioneer': () => ({ useAuctioneer: () => ({ playing: true, captions: true, active }) }),
       './RestitutionFmPlayer': () => ({ default: () => null }),
-      './radioHistory': () => renderModule('app/one/radioHistory.ts'),
       './restitutionFmScript': () => ({ bronzeAnnouncementScript: () => '' }),
       '../../public/episode-one/preferences': () => renderModule('public/episode-one/preferences.js'),
-      './radioWaveform': () => renderModule('app/one/radioWaveform.ts'),
       './RestitutionRadioHud': () => renderModule('app/one/RestitutionRadioHud.tsx'),
     };
     new Function('exports', 'require', ts.transpileModule(require('node:fs').readFileSync(file, 'utf8'), {
@@ -138,5 +123,5 @@ test('the HUD caption omits the price while the catalogue and pickup payload ret
   const archive = renderToStaticMarkup(React.createElement(catalogue.default));
   assert.ok(archive.includes(prices.auctionLine(items[0])));
   assert.ok(archive.includes('Original auction price · €3,500 (EUR)'));
-  assert.equal(archive.match(/USD price unavailable/g).length, 7);
+  assert.doesNotMatch(archive, /USD price unavailable/);
 });

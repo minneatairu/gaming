@@ -3,8 +3,8 @@ export const INTRO_TIMING = {
   openingDuration: 6.2,
   zoomStart: 2.2,
   zoomEnd: 6.2,
-  repatriationStart: 6.2,
-  repatriationDuration: 5.8,
+  restitutionStart: 6.2,
+  restitutionDuration: 5.8,
   venusStart: 12.0,
   venusDuration: 6.2,
   sisterhoodStart: 18.2,
@@ -20,11 +20,11 @@ export const INTRO_TIMING = {
 
 export const INTRO_SHOTS = Object.freeze([
   Object.freeze({ shot: 1, phase: 'opening', title: '2097', start: INTRO_TIMING.openingStart, duration: INTRO_TIMING.openingDuration }),
-  Object.freeze({ shot: 2, phase: 'repatriation', title: 'Repatriation', start: INTRO_TIMING.repatriationStart, duration: INTRO_TIMING.repatriationDuration }),
+  Object.freeze({ shot: 2, phase: 'restitution', title: 'Restitution', start: INTRO_TIMING.restitutionStart, duration: INTRO_TIMING.restitutionDuration }),
   Object.freeze({ shot: 3, phase: 'venus', title: 'Introduce Venus', start: INTRO_TIMING.venusStart, duration: INTRO_TIMING.venusDuration }),
   Object.freeze({ shot: 4, phase: 'sisterhood', title: 'Introduce the Sisterhood', start: INTRO_TIMING.sisterhoodStart, duration: INTRO_TIMING.sisterhoodDuration }),
   Object.freeze({ shot: 5, phase: 'ambition', title: 'Collective Ambition', start: INTRO_TIMING.ambitionStart, duration: INTRO_TIMING.ambitionDuration }),
-  Object.freeze({ shot: 6, phase: 'bronze', title: 'Unconditional Repatriation', start: INTRO_TIMING.bronzeStart, duration: INTRO_TIMING.bronzeDuration }),
+  Object.freeze({ shot: 6, phase: 'bronze', title: 'Unconditional Restitution', start: INTRO_TIMING.bronzeStart, duration: INTRO_TIMING.bronzeDuration }),
   Object.freeze({ shot: 7, phase: 'decision', title: 'FUND/HOLD Decision', start: INTRO_TIMING.decisionStart, duration: Infinity }),
 ]);
 
@@ -305,8 +305,8 @@ export function computeIntroSnapshot(time, { replay = false } = {}) {
     openingDuration,
     zoomStart,
     zoomEnd,
-    repatriationStart,
-    repatriationDuration,
+    restitutionStart,
+    restitutionDuration,
     venusStart,
     venusDuration,
     sisterhoodStart,
@@ -321,7 +321,7 @@ export function computeIntroSnapshot(time, { replay = false } = {}) {
   } = INTRO_TIMING;
 
   // Shot 1 — 2097
-  if (safeTime < repatriationStart) {
+  if (safeTime < restitutionStart) {
     const zoomRaw = clamp01((safeTime - zoomStart) / (zoomEnd - zoomStart));
     const zoomProgress = easeInOutCubic(zoomRaw);
     return {
@@ -339,16 +339,16 @@ export function computeIntroSnapshot(time, { replay = false } = {}) {
     };
   }
 
-  // Shot 2 — Repatriation (establishing Igùn Street)
+  // Shot 2 — Restitution (establishing Igùn Street)
   if (safeTime < venusStart) {
-    const local = safeTime - repatriationStart;
-    const actProgress = clamp01(local / repatriationDuration);
+    const local = safeTime - restitutionStart;
+    const actProgress = clamp01(local / restitutionDuration);
     const statementOpacity = local < 0.55
       ? smoothstep(0.15, 0.55, local)
-      : 1 - smoothstep(repatriationDuration - 0.6, repatriationDuration - 0.12, local);
+      : 1 - smoothstep(restitutionDuration - 0.6, restitutionDuration - 0.12, local);
     return {
       shot: 2,
-      phase: 'repatriation',
+      phase: 'restitution',
       subshot: 'establishing',
       time: safeTime,
       actProgress,
@@ -418,7 +418,7 @@ export function computeIntroSnapshot(time, { replay = false } = {}) {
     };
   }
 
-  // Shot 6 — Unconditional Repatriation (Benin Bronze close-up orbit)
+  // Shot 6 — Unconditional Restitution (Benin Bronze close-up orbit)
   if (safeTime < decisionStart) {
     const local = safeTime - bronzeStart;
     const actProgress = clamp01(local / bronzeDuration);
@@ -1152,8 +1152,8 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, !cameraSeeded);
   }
 
-  // Shot 2 — Repatriation: Cinematic establishing glide down Igùn Street
-  function evaluateRepatriation(snapshot, delta) {
+  // Shot 2 — Restitution: Cinematic establishing glide down Igùn Street
+  function evaluateRestitution(snapshot, delta) {
     if (bronzeMesh) bronzeMesh.visible = false;
     hideAdditionalSisterhoodActors();
 
@@ -1326,7 +1326,7 @@ export function createIntroCinematic({
     applyCamera(desiredCam, desiredTarget, delta, cut, revealFov);
   }
 
-  // Shot 6 — Unconditional Repatriation: Benin Bronze close-up & controlled orbital movement
+  // Shot 6 — Unconditional Restitution: Benin Bronze close-up & controlled orbital movement
   function evaluateBronze(snapshot, delta, cut) {
     street?.setCinematicSightline?.(null);
     ensureBronzeProp();
@@ -2339,12 +2339,12 @@ export function createIntroCinematic({
     const snap = computeIntroSnapshot(time, { replay: replayMode });
     const phaseChanged = snap.phase !== lastPhase;
     // Shot 1 -> Shot 2 glides seamlessly through the 2097 zero portal; all other shot transitions cut cleanly.
-    const hardCut = phaseChanged && !(lastPhase === 'opening' && snap.phase === 'repatriation');
+    const hardCut = phaseChanged && !(lastPhase === 'opening' && snap.phase === 'restitution');
 
     if (snap.phase === 'opening') {
       evaluateOpening(snap, delta);
-    } else if (snap.phase === 'repatriation') {
-      evaluateRepatriation(snap, delta);
+    } else if (snap.phase === 'restitution') {
+      evaluateRestitution(snap, delta);
     } else if (snap.phase === 'venus') {
       evaluateVenus(snap, delta, hardCut);
     } else if (snap.phase === 'sisterhood') {

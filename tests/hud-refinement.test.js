@@ -114,7 +114,7 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
 
   const clinic = resolveMissionObjective({ active: true, clinicReady: true });
   assert.equal(clinic.id, 'clinic');
-  assert.equal(formatObjectiveText(clinic), 'Enter the Quadrupedal Clinic.');
+  assert.equal(formatObjectiveText(clinic), 'Enter the Restitution Biolab.');
 });
 
 test('createMissionGuidance persists until objective changes, cross-fades cleanly, and highlights keywords', () => {
@@ -176,7 +176,7 @@ test('mission reminders share the top-left notification feed and subtitles retai
 
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   const notifications = fs.readFileSync('public/episode-one/notifications.js', 'utf8');
-  assert.match(runtime, /createNotifications\(sceneRoot, .*guidanceElement\)/);
+  assert.match(runtime, /createNotifications\(sceneRoot, .*guidanceElement[,)]/);
   assert.match(notifications, /feed\.append\(reminder\)/);
   assert.match(css, /\.game-notices\s*\{[^}]*left:[^;]+;[^}]*top:\s*0;/s);
   assert.doesNotMatch(css, /#mission-guidance\s*\{[^}]*(?:bottom:|position:\s*fixed)/s);

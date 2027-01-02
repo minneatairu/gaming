@@ -6,7 +6,8 @@ import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
 import { createVenusClimb } from './venus-climb.js?v=home-leopard-v1';
 import { createVenusFall } from './venus-fall.js?v=fall-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=home-leopard-v1';
-import { createPlayerGamepadInput } from './player-gamepad.js?v=new-climb-v1';
+import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
+import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
 import { createVenusProcessionPose } from './venus-procession-pose.js';
 import { createVenusSquatPose } from './venus-squat-pose.js?v=no-recline-v1';
@@ -54,7 +55,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onGameplayAction, onInputDevice, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onGameplayAction, onInputDevice, getInputDevice = () => 'keyboard', invertLook = () => false, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -68,7 +69,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const lookDistance = (a, b) => Math.hypot(Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)), b.pitch - a.pitch);
   function dragCamera(dx, dy) {
     const before = motion.lookAngles;
-    motion.drag(dx, dy);
+    motion.drag(dx, invertLook() ? -dy : dy);
     cameraTravel += lookDistance(before, motion.lookAngles);
   }
   const canvas = controls.domElement;
@@ -88,6 +89,13 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   let legSwingClock = 0;
   const roofIdle = createRoofIdleDelay();
   let seatRequested = false;
+  // Touch controls: a thumbstick for walking, with Run staying on until it is tapped again.
+  const stick = document.getElementById('idia-stick');
+  const stickHeld = new Set();
+  let stickPointer = null, runLocked = false;
+  const climbButton = directions.querySelector?.('[data-player-hold="climb"]') ?? null;
+  const sitButton = directions.querySelector?.('[data-player-action="sit"]') ?? null;
+  let shownHint = '';
   let chairSeat = null, standingFromChair = null;
   const chairPrompt = 'X · Sit in chair';
   const standPrompt = 'X · Stand up';
@@ -135,6 +143,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     gumIdleTime = 0;
     keys.clear();
+    releaseStick();
     jumpRequested = false;
     keyboardJump = false;
     mantleRequested = false;
@@ -160,15 +169,53 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       button.setAttribute('aria-pressed', String(motion.perspective === 'shoulder'));
     }
   }
-  for (const button of directions.querySelectorAll('[data-move]')) {
-    button.addEventListener('pointerdown', event => {
-      if (!playing()) return;
-      event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      keys.add(button.dataset.move);
-    });
-    const release = () => keys.delete(button.dataset.move);
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, release);
+  function releaseStick() {
+    stickPointer = null;
+    stickHeld.clear();
+    stick?.style.removeProperty('--stick-x');
+    stick?.style.removeProperty('--stick-y');
+  }
+  function pushStick(event) {
+    const box = stick.getBoundingClientRect(), reach = box.width / 2;
+    let x = (event.clientX - box.left) / reach - 1, y = (event.clientY - box.top) / reach - 1;
+    const push = Math.hypot(x, y);
+    if (push > 1) { x /= push; y /= push; }
+    stick.style.setProperty('--stick-x', x.toFixed(3));
+    stick.style.setProperty('--stick-y', y.toFixed(3));
+    stickHeld.clear();
+    for (const direction of stickDirections(x, y)) stickHeld.add(direction);
+    gumIdleTime = 0;
+  }
+  stick?.addEventListener('pointerdown', event => {
+    if (!playing() || stickPointer !== null) return;
+    event.preventDefault();
+    stick.setPointerCapture(event.pointerId);
+    stickPointer = event.pointerId;
+    pushStick(event);
+  });
+  stick?.addEventListener('pointermove', event => { if (event.pointerId === stickPointer) pushStick(event); });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    stick?.addEventListener(name, event => { if (event.pointerId === stickPointer) releaseStick(); });
+  }
+  climbButton?.addEventListener('pointerdown', event => {
+    if (!playing() || character?.variant !== 'B') return;
+    event.preventDefault();
+    climbButton.setPointerCapture(event.pointerId);
+    mantleRequested = climbKey = true;
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    climbButton?.addEventListener(name, () => { climbKey = false; });
+  }
+  /** Sit, stand, or knock for the driver. False when there is nothing here to sit on. */
+  function requestSeat() {
+    if (!character?.jumpPose || !(motion.player.ride || motion.player.stallRoof || motion.player.platform || chairSeat ||
+        (!motion.airborne && street.nearbyChair?.(motion.player.x, motion.player.z)))) return false;
+    const vehicle = motion.player.ride;
+    if (vehicle && street.canSignalDriver(vehicle) && character.jumpPose.seated &&
+        motion.sittingEdge?.handSupports && !motion.sittingEdge?.feet) {
+      if (roofKnock.press(vehicle, performance.now())) street.signalVehicleDeparture(vehicle, ROOF_DEPARTURE_DELAY);
+    } else { roofKnock.cancel(); seatRequested = true; }
+    return true;
   }
   for (const button of document.querySelectorAll('[data-player-action]')) {
     button.addEventListener('click', () => {
@@ -178,13 +225,22 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         case 'view': toggleView(); break;
         case 'center': motion.recenter(); break;
         case 'jump': if (playing()) jumpRequested = true; break;
+        case 'sit': if (playing()) requestSeat(); break;
+        case 'run':
+          runLocked = !runLocked;
+          button.setAttribute('aria-pressed', String(runLocked));
+          break;
         default: selectPlacement(placement === button.dataset.playerAction ? null : button.dataset.playerAction);
       }
     });
   }
+  const cameraZoom = bindCameraZoom(canvas, playing, motion, () => { gumIdleTime = 0; });
   canvas.addEventListener('pointerdown', event => {
+    // Two fingers zoom. One turns the view, even while another is on the thumbstick.
+    const touch = event.pointerType === 'touch';
+    if (touch && cameraZoom.fingers > 1) { drag = null; return; }
     // Either button turns the view; only the left one also picks things.
-    if (!playing() || !event.isPrimary || (event.button !== 0 && event.button !== 2)) return;
+    if (!playing() || (!touch && !event.isPrimary) || (event.button !== 0 && event.button !== 2)) return;
     motion.flick?.(0, 0);
     gumIdleTime = 0;
     canvas.setPointerCapture(event.pointerId);
@@ -208,12 +264,11 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     // Released on the move, it glides a little; held still first, it stays where it was put.
     if (playing() && !reducedMotion() && event.timeStamp - drag.at < 60) {
       const speed = Math.hypot(drag.speedX, drag.speedY), ease = .5 * controls.rotateSpeed * Math.min(1, 2200 / (speed || 1));
-      motion.flick?.(drag.speedX * ease, drag.speedY * ease);
+      motion.flick?.(drag.speedX * ease, drag.speedY * (invertLook() ? -ease : ease));
     }
     drag = null;
   });
   canvas.addEventListener('contextmenu', event => { if (playing()) event.preventDefault(); });
-  bindCameraZoom(canvas, playing, motion, () => { gumIdleTime = 0; });
   const followTarget = new THREE.Vector3();
   const cameraShift = new THREE.Vector3();
   const entranceRootPos = new THREE.Vector3();
@@ -749,16 +804,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (!event.repeat) mantleRequested = climbKey = true;
       return;
     }
-    if (event.code === 'KeyX' && character?.jumpPose && !event.defaultPrevented &&
-        (motion.player.ride || motion.player.stallRoof || motion.player.platform || chairSeat || (!motion.airborne && street.nearbyChair?.(motion.player.x, motion.player.z)))) {
+    if (event.code === 'KeyX' && !event.defaultPrevented && !event.repeat && requestSeat()) {
       event.preventDefault();
-      if (!event.repeat) {
-        const vehicle = motion.player.ride;
-        if (vehicle && street.canSignalDriver(vehicle) && character.jumpPose.seated &&
-            motion.sittingEdge?.handSupports && !motion.sittingEdge?.feet) {
-          if (roofKnock.press(vehicle, performance.now())) street.signalVehicleDeparture(vehicle, ROOF_DEPARTURE_DELAY);
-        } else { roofKnock.cancel(); seatRequested = true; }
-      }
       return;
     }
     if (event.code === 'Space') {
@@ -800,12 +847,18 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
     const held = new Set();
     for (const key of keys) held.add(movementKeys.get(key) ?? key);
+    for (const direction of stickHeld) held.add(direction);
+    if (runLocked && stickHeld.size) held.add('shift');
     const step = Math.min(delta, 0.1);
     const pad = pollGamepad(true);
     for (const action of pad.held) held.add(action);
     if (pad.active) { onInputDevice?.('gamepad'); gumIdleTime = 0; }
     if (pad.skipTutorial) onTutorialSkip?.();
     if (pad.jumped) jumpRequested = true;
+    if (pad.viewSwitched) toggleView();
+    if (pad.recentered) motion.recenter();
+    if (pad.sat) requestSeat();
+    if (pad.zoom) motion.zoom(pad.zoom * step * 1200);
     if (pad.climbed && character.variant === 'B') mantleRequested = true;
     if ((climbKey || pad.climbHeld) && character.variant === 'B') held.add('climb');
     if (pad.lookX || pad.lookY) dragCamera(pad.lookX * 183 * step, pad.lookY * 150 * step);
@@ -1086,34 +1139,44 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     } : null;
     if (player.ride && !toggleSeat && !character.jumpPose?.seated) squatPose?.braceOnRoof?.(worldSurface(motion.rideSurface));
     const sittingEdge = chairSeat ?? standingFromChair ?? (availableSeat?.distance <= .12 ? availableSeat : null);
+    // Written for the keyboard, and shown for whatever the player is holding. Null leaves the line alone.
+    let hint = null;
     if (motion.poleClimbing) {
-      status.textContent = poleActivePrompt;
+      hint = poleActivePrompt;
     } else if (motion.climbing) {
-      status.textContent = motion.hanging ? hangPrompt : '';
+      hint = motion.hanging ? hangPrompt : '';
     } else if (onRoofNow && character.jumpPose) {
-      status.textContent = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
+      hint = approachingSeat ? (availableSeat ? 'X · Cancel walk to edge' : 'Finding a clear seat · X to cancel')
         : character.jumpPose.seatSelected ? 'X · Stand up'
         : motion.canMantle ? 'X · Find a seat · ' + (motion.canClimbLedge ? ledgePrompt : descentPrompt) : 'X · Find a seat';
     } else if (onPlatformNow && !availableChair && (approachingSeat || character.jumpPose?.seated || platformSeatNear)) {
-      status.textContent = approachingSeat ? 'X · Cancel walk to edge' : character.jumpPose.seatSelected ? 'X · Stand up' : 'X · Find a seat';
+      hint = approachingSeat ? 'X · Cancel walk to edge' : character.jumpPose.seatSelected ? 'X · Stand up' : 'X · Find a seat';
     } else if (chairSeat || availableChair) {
-      status.textContent = chairSeat ? standPrompt : chairPrompt;
+      hint = chairSeat ? standPrompt : chairPrompt;
     } else if (character.variant === 'B' && motion.canMantle) {
-      status.textContent = motion.canClimbPole ? polePrompt : motion.canClimbLedge ? ledgePrompt : mantlePrompt;
-    } else if (status.textContent === mantlePrompt || status.textContent === polePrompt ||
-        status.textContent === ledgePrompt || status.textContent === poleActivePrompt || status.textContent === hangPrompt ||
-        status.textContent === chairPrompt || status.textContent === standPrompt ||
-        status.textContent.includes(descentPrompt) || status.textContent.includes(ledgePrompt) ||
-        status.textContent === 'X · Stand up' || status.textContent === 'X · Cancel walk to edge' ||
-        status.textContent.includes('Find a seat')) {
-      status.textContent = '';
+      hint = motion.canClimbPole ? polePrompt : motion.canClimbLedge ? ledgePrompt : mantlePrompt;
     }
+    const canSit = /\bX\b/.test(hint ?? '');
     if (roofKnock.active) {
-      status.textContent = 'Signaling driver';
+      hint = 'Signaling driver';
     } else if (signalVehicle && street.hasPendingDeparture(signalVehicle) && signalVehicle.v < .12) {
-      status.textContent = 'Driver signaled · Waiting for a gap';
+      hint = 'Driver signaled · Waiting for a gap';
     } else if (signalVehicle && signalVehicle.v < .12 && !toggleSeat) {
-      status.textContent += ' · X × 2 Signal driver';
+      hint = (hint ?? '') + ' · X × 2 Signal driver';
+    }
+    if (hint !== null) status.textContent = shownHint = actionText(hint, getInputDevice());
+    else if (shownHint) {
+      if (status.textContent === shownHint) status.textContent = '';
+      shownHint = '';
+    }
+    if (climbButton) {
+      climbButton.hidden = character.variant !== 'B' || Boolean(motion.cameraStaged) ||
+        !(motion.canMantle || motion.climbing || motion.airborne);
+    }
+    if (sitButton) {
+      sitButton.hidden = !canSit;
+      const label = approachingSeat ? 'Cancel' : chairSeat || character.jumpPose?.seatSelected ? 'Stand' : 'Sit';
+      if (sitButton.textContent !== label) sitButton.textContent = label;
     }
     const flipProgress = motion.flipProgress;
     const flipDirection = motion.flipDirection;
@@ -2079,10 +2142,43 @@ export function createIdleBubbleVariation(random = Math.random) {
   };
 }
 
+// Eight directions, each covering an equal slice around the thumbstick's resting middle.
+export function stickDirections(x, y) {
+  const push = Math.hypot(x, y), held = [];
+  if (push < .25) return held;
+  const slice = Math.sin(Math.PI / 8);
+  if (x / push < -slice) held.push('left');
+  if (x / push > slice) held.push('right');
+  if (y / push < -slice) held.push('forward');
+  if (y / push > slice) held.push('backward');
+  return held;
+}
+
 // Chromium and Firefox send pinch as small Ctrl-wheel deltas.
 // Safari reports a cumulative scale relative to gesturestart.
+// Fingers on a touch screen are followed directly, so every phone zooms alike.
 export function bindCameraZoom(canvas, playing, motion, onZoom) {
-  let scale = null;
+  let scale = null, spread = 0;
+  const fingers = new Map();
+  const measure = () => {
+    const [a, b] = fingers.values();
+    return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  canvas.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    spread = measure();
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!fingers.has(event.pointerId)) return;
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const next = measure();
+    if (playing() && spread && next) { motion.zoom(1000 * Math.log(spread / next)); onZoom?.(); }
+    spread = next;
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(name, event => { if (fingers.delete(event.pointerId)) spread = measure(); });
+  }
   canvas.addEventListener('wheel', event => {
     if (!playing()) return;
     event.preventDefault();
@@ -2100,10 +2196,12 @@ export function bindCameraZoom(canvas, playing, motion, onZoom) {
   canvas.addEventListener('gesturechange', event => {
     if (scale === null || !playing() || !(event.scale > 0)) return;
     event.preventDefault();
+    if (fingers.size > 1) { scale = event.scale; return; }
     // Invert the scale ratio for the camera's exponential distance control.
     motion.zoom(1000 * Math.log(scale / event.scale));
     scale = event.scale;
     onZoom?.();
   }, { passive: false });
   canvas.addEventListener('gestureend', () => { scale = null; });
+  return { get fingers() { return fingers.size; } };
 }

@@ -7,7 +7,7 @@ const CUES = Object.freeze({
     kind: 'braaam', peak: .115, duration: 1.45, subFrom: 73.42, subTo: 36.71,
     tones: [73.42, 110.0], filterStart: 180, filterPeak: 540, filterEnd: 120, air: .028,
   },
-  repatriation: {
+  restitution: {
     kind: 'swell', peak: .075, duration: 1.35, subFrom: 73.42, subTo: 55.0,
     tones: [73.42, 110.0, 146.83], filterStart: 160, filterPeak: 460, filterEnd: 130, air: .026,
   },

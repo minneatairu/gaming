@@ -23,6 +23,7 @@ export function createInteractionPromptController({
   element,
   camera,
   isViewClear = null,
+  keyLabel = key => key,
   now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
   viewport = () => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1280,
@@ -128,9 +129,10 @@ export function createInteractionPromptController({
     activeCandidate = best;
     activeId = best.id;
 
+    const key = keyLabel(best.key);
     if (keyEl) {
-      if (keyEl.textContent !== best.key) keyEl.textContent = best.key;
-      keyEl.hidden = !best.key;
+      if (keyEl.textContent !== key) keyEl.textContent = key;
+      keyEl.hidden = !key;
     }
     if (labelEl && labelEl.textContent !== best.label) labelEl.textContent = best.label;
 
@@ -160,7 +162,7 @@ export function createInteractionPromptController({
     }
 
     element.setAttribute?.('data-kind', best.kind || 'object');
-    element.setAttribute?.('aria-label', best.key ? `${best.label} (${best.key})` : best.label);
+    element.setAttribute?.('aria-label', key ? `${best.label} (${key})` : best.label);
     element.setAttribute?.('data-visible', 'true');
     if (element.style) {
       element.style.transform = `translate3d(${displayedX.toFixed(1)}px, ${displayedY.toFixed(1)}px, 0) translate(-50%, -100%)`;

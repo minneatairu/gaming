@@ -107,10 +107,9 @@ test('explicit eligible identities close on the third distinct wrong item', () =
     assert.deepEqual(session.select(lots[index].id), { kind: 'ignored' });
   }
   assert.deepEqual(session.select(lots[1].id), { kind: 'ignored' });
-  assert.equal(session.resetChances(), 3);
   assert.deepEqual(session.select(lots[0].id), { kind: 'ignored' });
   assert.deepEqual(session.select(lots[16].id), { kind: 'ignored' });
-  assert.deepEqual(session.select(lots[19].id), { kind: 'wrong', chances: 2 });
+  assert.deepEqual(session.select(lots[19].id), { kind: 'ignored' });
   const nextPool = create(lots, lots.slice(4, 20).map(lot => lot.id));
   assert.notDeepEqual(nextPool.valid, session.valid);
   assert.deepEqual(nextPool.select(lots[0].id), { kind: 'wrong', chances: 2 });

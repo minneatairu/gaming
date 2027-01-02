@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const baseConfig = {
   output: 'standalone',
+  // Keep the dev server from adding AGENTS.md to the repository.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {
@@ -17,15 +20,8 @@ const baseConfig = {
       },
     ];
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'www.dropbox.com',
-        pathname: '/scl/fi/**',
-      },
-    ],
-  },
+  // Nothing uses next/image. This also closes the public /_next/image endpoint.
+  images: { unoptimized: true },
 };
 
 export default function nextConfig(phase) {

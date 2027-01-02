@@ -56,12 +56,12 @@ test('funded gameplay starts the cinematic when the completion event was missed'
   const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
   let starts = 0;
   const context = {
-    gameOver: false, requestAnimationFrame() {}, streetAudio: null,
+    gameOver: false, storyEnded: false, restitutionPaActive: false, denialCinematic: null, missionGuidance: { hide() {} }, pollWaitingGamepad() {}, requestAnimationFrame() {}, streetAudio: null,
     bblCinematic: null, startBblCinematic() {
       starts++;
-      context.bblCinematic = { active: true, restoring: false, speed: 1, update() {} };
+      context.bblCinematic = { active: true, speed: 1, update() {} };
     },
-    fundDialog: { open: false, dataset: { phase: 'decision' } },
+    fundDialog: { open: false, dataset: { phase: 'complete' } },
     clock: { getDelta: () => 0.016 }, document: { hidden: false },
     idiaPlayer: { visibleModel: { position: {} } }, settings: { reduced: false },
     street: { advanceTraffic() {} }, renderEpisodeFrame() {},
@@ -79,7 +79,7 @@ test('the episode renders cinematic traffic without stepping any gameplay clocks
   const loop = runtime.slice(start, runtime.indexOf('\n        }', start) + 10);
   const frames = [];
   const context = {
-    gameOver: false, requestAnimationFrame() {}, streetAudio: null,
+    gameOver: false, storyEnded: false, restitutionPaActive: false, denialCinematic: null, missionGuidance: { hide() {} }, pollWaitingGamepad() {}, requestAnimationFrame() {}, streetAudio: null,
     bblCinematic: { active: true, speed: 7, update: dt => frames.push(['cinema', dt]) },
     clock: { getDelta: () => .025 },
     document: { hidden: false }, fundDialog: { open: false, dataset: { phase: 'personal' } },
@@ -151,7 +151,8 @@ test('skipping still equips quadruped Venus before acknowledging mission complet
     cinema.update(.1);
   }
   cinema.update(.1);
-  assert.deepEqual(events, ['B', 'Q', 'visible Q', 'summary']);
+  assert.deepEqual(events.slice(0, 4), ['B', 'Q', 'visible Q', 'summary']);
+  assert.ok(events.slice(4).every(event => event === 'visible Q'), 'the last shot of her holds, and the film ends once');
 });
 
 
@@ -745,7 +746,7 @@ test('Chapter I cinematic digital clock waits for overtime-lcd-pro font, advance
   }
 });
 
-test('Chapter I cinematic pauses at clinic entrance with [E] Enter Clinic prompt until player activates it', async () => {
+test('Chapter I cinematic pauses at clinic entrance with [E] Enter Biolab prompt until player activates it', async () => {
   const { createBblCinematic: create } = await import('../public/episode-one/bbl-cinematic.js');
   const { bblShots } = await import('../public/episode-one/cinematic.js');
 
@@ -858,7 +859,7 @@ test('Chapter I cinematic pauses at clinic entrance with [E] Enter Clinic prompt
   assert.equal(promptEl.getAttribute('data-cinematic-prompt'), 'true');
   assert.ok(lastCandidate, 'clinic entrance prompt candidate should be active');
   assert.equal(lastCandidate.key, 'E');
-  assert.equal(lastCandidate.label, 'Enter Clinic');
+  assert.equal(lastCandidate.label, 'Enter Biolab');
   assert.equal(lastCandidate.id, 'clinic-entrance');
   assert.equal(poses.at(-1).walking, false, 'Venus automatic walking must stop at clinic entrance');
 
@@ -869,7 +870,7 @@ test('Chapter I cinematic pauses at clinic entrance with [E] Enter Clinic prompt
   assert.equal(poses.at(-1).walking, false);
   assert.ok(poses.at(-1).pos.distanceTo(waitingStartPos) < 0.01, 'Venus remains stationary while waiting');
 
-  // Activating Enter Clinic via the reusable prompt trigger hides the prompt and resumes entering.
+  // Activating Enter Biolab via the reusable prompt trigger hides the prompt and resumes entering.
   const hidesBefore = promptHiddenCount;
   assert.equal(lastCandidate.onTrigger(), true);
   assert.equal(cinema.awaitingEntrance, false);
@@ -883,7 +884,7 @@ test('Chapter I cinematic pauses at clinic entrance with [E] Enter Clinic prompt
   assert.ok(poses.at(-1).pos.x > arrival.x + 1, 'Venus moves past arrival toward the clinic doorway');
 });
 
-test('Chapter I digital clock and completion results display cinematically over the scene without card borders or stat dividers', () => {
+test('Chapter I digital clock displays cinematically over the scene', () => {
   const layout = readFileSync('app/layout.tsx', 'utf8');
   assert.match(layout, /https:\/\/use\.typekit\.net\/lfo3wly\.css/);
 
@@ -891,10 +892,6 @@ test('Chapter I digital clock and completion results display cinematically over 
   assert.match(markup, /id="bbl-clock"/);
   assert.match(markup, /data-clock-readout/);
   assert.doesNotMatch(markup, /data-hour-hand|data-minute-hand|bbl-time-title|24 HOURS LATER/i);
-
-  const resultsMarkup = readFileSync('app/one/ChapterResults.tsx', 'utf8');
-  assert.doesNotMatch(resultsMarkup, /data-panel-surface="glass"/);
-  assert.doesNotMatch(resultsMarkup, /chapter-results-rule/);
 
   const css = readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /font-family:\s*"overtime-lcd-pro",\s*sans-serif/);
@@ -904,23 +901,6 @@ test('Chapter I digital clock and completion results display cinematically over 
   assert.match(css, /#bbl-clock\s*\{[^}]*background:\s*transparent/s);
   assert.doesNotMatch(css, /#bbl-clock\s*\{[^}]*background:\s*#000/s);
   assert.match(css, /#fund-decision\[data-cinematic-overlay\]::backdrop\s*\{[^}]*background:\s*transparent/s);
-  assert.match(css, /\.chapter-results\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent/s);
-  assert.match(css, /\.chapter-results-eyebrow,\s*\.chapter-question-eyebrow\s*\{[^}]*color:\s*var\(--episode-title-color,\s*#10b981\);/s);
-  assert.match(css, /\.chapter-results-eyebrow\s*\{[^}]*text-shadow:\s*none;/s);
-  assert.match(css, /\.chapter-results-title\s*\{[^}]*text-shadow:\s*none;/s);
-  assert.match(css, /\.chapter-results-row\s+dt\s*\{[^}]*text-shadow:\s*none;/s);
-  assert.match(css, /\.chapter-results-row\s+dd\s*\{[^}]*text-shadow:\s*none;/s);
-  assert.match(css, /\.chapter-results-row--proceeds\s+dd\s*\{[^}]*color:\s*#fffff0;[^}]*text-shadow:\s*none;/s);
-  assert.match(css, /\.chapter-results-row--proceeds\[data-settled="true"\]\s+dd\s*\{[^}]*text-shadow:\s*none;/s);
-  assert.match(css, /\.chapter-results-time\s*\{[^}]*font-family:\s*inherit;/s);
-  assert.match(css, /\.chapter-results-option\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;/s);
-  assert.match(css, /\.chapter-results-option\[data-selected="true"\]\s*\{[^}]*color:\s*#fed959;/s);
-  assert.match(css, /\.chapter-results-option\[data-selected="false"\]\s*\{[^}]*color:\s*#faf4e8;/s);
-  assert.match(css, /\.chapter-results-chevron\s*\{[^}]*right:\s*calc\(100%\s*\+\s*0\.5rem\);[^}]*color:\s*#fed959;/s);
-  assert.match(css, /\.chapter-question-prompt\s*\{[^}]*color:\s*var\(--episode-title-color,\s*#10b981\);[^}]*-webkit-text-stroke:\s*1\.2px\s+#000;[^}]*paint-order:\s*stroke\s+fill;[^}]*var\(--episode-title-shadow\);/s);
-  assert.match(css, /\.title-screen-meta\s*\{[^}]*inset:\s*auto\s+max\(16px,\s*env\(safe-area-inset-right\)\)\s+max\(18px,\s*env\(safe-area-inset-bottom\)\)\s+max\(16px,\s*env\(safe-area-inset-left\)\);/s);
-  assert.match(css, /\.chapter-results-row\s*\{[^}]*border:\s*0;/s);
-  assert.doesNotMatch(css, /\.chapter-results-rule\s*\{/);
   assert.match(css, /\.world-prompt\[data-cinematic-prompt="true"\],\s*\.world-prompt\[data-kind="clinic"\]\s*\{[^}]*font-size:\s*clamp\(1\.38rem/s);
   assert.match(css, /\.world-prompt\[data-kind="clinic"\]\s+\.world-prompt-key\s*\{[^}]*min-width:\s*42px;[^}]*height:\s*42px;/s);
 });

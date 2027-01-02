@@ -23,15 +23,12 @@ const catalogue = require('../app/auctioneer/items.json');
 const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
   '@/lib/sisterhood': sisterhood,
 });
-const usernameMod = loadTs('app/one/username.ts');
 const missionBriefing = loadTs('app/one/MissionBriefing.tsx', {
   '@/components/GameButton': { default: () => null },
   '@/lib/sisterhood': sisterhood,
   './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
   './funding': funding,
   './SisterhoodMissionContext': { useFundingTarget: () => funding.goal, useSisterhoodMission: () => null },
-  './PlayerUsername': { usePlayerUsername: () => null },
-  './username': usernameMod,
   './SisterhoodPortrait': sisterhoodPortrait,
   './missionHints': loadTs('app/one/missionHints.ts'),
 });
@@ -230,26 +227,22 @@ test('funding ledger, scaled tiers, receipts, completion, and briefing counter w
       assert.equal(funding.finances(fund).saved, tier.target);
     }
     const done = funding.finances(fund);
-    assert.equal(done.phase, 'decision');
+    assert.equal(done.phase, 'complete');
     assert.equal(done.personal, fundingTargetUSD);
     assert.equal(done.personalGoal, fundingTargetUSD);
     assert.equal(done.balance, 0);
     assert.equal(fund.receipts.flat().reduce((sum, row) => sum + row.amount, 0), fundingTargetUSD);
 
-    // Single sale with surplus carries exact surplus into Chapter II factory target
+    // Single sale with surplus keeps its exact surplus
     const surplus = 5000.5;
     const overfunded = funding.creditFund(
       funding.createEmptyFund(fundingTargetUSD),
       sale(`bulk-${beneficiaryCount}`, fundingTargetUSD + surplus),
     );
     const overfin = funding.finances(overfunded);
-    assert.equal(overfin.phase, 'decision');
+    assert.equal(overfin.phase, 'complete');
     assert.equal(overfin.personal, fundingTargetUSD);
     assert.equal(overfin.balance, surplus);
-    const investing = funding.creditFund(overfunded, 'INVEST');
-    assert.equal(funding.finances(investing).phase, 'factory');
-    assert.equal(funding.finances(investing).target, funding.factoryGoal);
-    assert.equal(funding.finances(investing).progress, surplus);
 
     // SET_TARGET synchronizes target without mutating when identical
     const synced = funding.creditFund(funding.emptyFund, { type: 'SET_TARGET', target: fundingTargetUSD });
@@ -323,7 +316,7 @@ test('playthrough state persists across chapter restarts, resets on clear, and s
 
 test('all seven funding targets are mathematically achievable using documented historical Bronze prices', () => {
   const priced = catalogue.filter(proceeds.hasPrice);
-  assert.equal(priced.length, 68, 'historical priced catalogue count must remain untouched');
+  assert.equal(priced.length, catalogue.length, 'every catalogue item needs a gameplay price');
 
   for (const { beneficiaryCount, fundingTargetUSD } of sisterhood.getPossibleFundingTargets()) {
     const report = sisterhood.verifyMissionAchievability(fundingTargetUSD, priced);

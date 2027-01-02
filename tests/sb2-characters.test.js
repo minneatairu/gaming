@@ -860,8 +860,9 @@ test('Sisterhood walk smoothing eliminates single-frame knee IK snaps, closes lo
 test('SB² duplicates trigger Venus heel-click sound in exact sync with their walk animation footsteps and stay silent when idle or deactivated', async () => {
   const { THREE, SkeletonUtils, makeMockRig } = createMockTHREE();
   const masterRig = makeMockRig('B');
-  // Set a known 1.0s walk clip duration (footfalls at t = 0.0s and t = 0.5s).
+  // A 1.0s walk clip; rigs without foot bones step at t = 0.0s and t = 0.5s.
   masterRig.animations[0].duration = 1.0;
+  masterRig.scene.traverse(node => { node.name = node.name.replace(/(Left|Right)Foot$/, '$1Ankle'); });
 
   const assetStore = createSharedCharacterAssetStore({
     loader: { async loadAsync() { return masterRig; } },

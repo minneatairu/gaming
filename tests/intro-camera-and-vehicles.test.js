@@ -155,7 +155,7 @@ test('following collector vehicles start ahead of Venus inside Igùn Street clea
     const Math = Object.create(globalThis.Math);
     Math.random = () => roll;
     const PI = Math.PI, rand = () => 1, laneOffset = 1.38;
-    ${source.slice(source.indexOf('function makeV('), source.indexOf('const plateAspect ='))}
+    ${source.slice(source.indexOf('function makeV('), source.indexOf('const plateFace ='))}
     return { collectionVehicle, cashVehicle, bays };
   `);
 
@@ -187,6 +187,7 @@ test('following collector vehicles start ahead of Venus inside Igùn Street clea
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   const angle = n => Math.atan2(Math.sin(n), Math.cos(n));
   const follow = new Function('collectionVehicle', 'player', 'C', 'PI', 'angle', `
+    const departureSignals = new Map(), ${source.match(/collectionCurbOffset = [\d.]+;/)[0]}
     ${source.slice(source.indexOf('function makePath'), source.indexOf('function startRoute'))}
     ${source.slice(source.indexOf('function collectionVehiclePath'), source.indexOf('function collectionVehicleRoof'))}
     function freePath() { return true; }

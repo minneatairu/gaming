@@ -26,7 +26,7 @@ Stage 3 reveals the minimap and a temporary marker, using the existing pickup an
 
 Stage 4 relocates one existing CUPID to a clear nearby walkway and uses its normal navigation, walking animation and physical contact to approach Venus. Other CUPIDs remain passive and encirclement is disabled. Evasion requires accepted, non-riding movement and sustained separation. The selected CUPID's original position and behavior are restored after success or skip.
 
-Successful evasion completes `TUTORIAL 4/4`. Cleanup removes temporary markers, practice transactions and CUPID behavior, restores the full HUD and immediately starts regular gameplay while freestanding CHAPTER I / THE LIQUIDATION typography briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties, CUPID behavior and randomized NEPA schedule activate as the title appears. The scene, player position and camera remain intact.
+Successful evasion completes `TUTORIAL 4/4`. Cleanup removes temporary markers, practice transactions and CUPID behavior, restores the full HUD and immediately starts regular gameplay while the freestanding title The Liquidation briefly fades in and out. Completion, skipping and returning-player entry share this title. The mission timer, auction playback, penalties, CUPID behavior and randomized NEPA schedule activate as the title appears. The scene, player position and camera remain intact.
 
 There is no NEPA exercise or scripted outage in the tutorial. Normal gameplay retains the existing power system, outage effects, radio reactions and night vision. Replay restores the saved power state and remaining NEPA interval when it ends.
 
@@ -36,7 +36,7 @@ The runtime `replayGameplayTutorial()` entry point owns replay setup and cleanup
 
 `createTutorialScenario` coordinates these existing services and owns cleanup. Skipping aborts pending narration, invalidates stale completion callbacks, removes markers and practice pickups, resets the preview and temporary audio, restores lighting and CUPID state, and allows regular pickups to be recreated from the unchanged auction list.
 
-Keyboard/mouse hints use existing WASD, mouse click-and-drag, Shift and Space (arrow movement remains available; E is reserved for object interaction) controls. Standard gamepads feed the same locomotion methods: left stick/D-pad to move, right stick to look, L3 while moving to sprint, A/Cross to jump, X/Square to liquidate or retry a failed announcement, and View/Select to skip (even while the minimap is revealed). Device changes update hints without resetting exercise progress. Deadzones, button edges and pause seeding prevent drift or repeated jumps/skips.
+Keyboard/mouse hints use existing WASD, mouse click-and-drag, Shift and Space (arrow movement remains available; E is reserved for object interaction) controls. Standard gamepads feed the same locomotion methods: left stick to move (D-pad up switches the camera and D-pad down sits), right stick to look, L3 while moving to sprint, A/Cross to jump, X/Square to liquidate or retry a failed announcement, and View/Select to skip (even while the minimap is revealed). Device changes update hints without resetting exercise progress. Deadzones, button edges and pause seeding prevent drift or repeated jumps/skips.
 
 ## Validation
 

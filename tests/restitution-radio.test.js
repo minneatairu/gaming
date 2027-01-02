@@ -1,4 +1,3 @@
-import * as radioHistory from '../app/one/radioHistory.ts';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
@@ -7,14 +6,6 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import {
-  barScaleForLevel,
-  computeSpeechRms,
-  RADIO_BAR_COUNT,
-  RESTING_BAR_SCALE,
-  sampleVocalBars,
-  stepBarLevels,
-} from '../app/one/radioWaveform.ts';
 
 const css = readFileSync(new URL('../app/one/episode-one.css', import.meta.url), 'utf8');
 const useAuctioneerSource = readFileSync(new URL('../app/auctioneer/useAuctioneer.ts', import.meta.url), 'utf8');
@@ -22,57 +13,6 @@ const auctionItemSource = readFileSync(new URL('../app/one/AuctionItem.tsx', imp
 const radioHudSource = readFileSync(new URL('../app/one/RestitutionRadioHud.tsx', import.meta.url), 'utf8');
 const episodeScript = readFileSync(new URL('../public/episode-one.js', import.meta.url), 'utf8');
 const notificationsScript = readFileSync(new URL('../public/episode-one/notifications.js', import.meta.url), 'utf8');
-
-describe('Restitution FM — real audio waveform DSP', () => {
-  it('returns flat zero levels during silence or speech pauses (no simulated motion)', () => {
-    const silentFreq = new Uint8Array(128).fill(0);
-    const silentTime = new Uint8Array(256).fill(128);
-    assert.equal(computeSpeechRms(silentTime), 0);
-
-    const bars = sampleVocalBars(silentFreq, silentTime);
-    assert.equal(bars.length, RADIO_BAR_COUNT);
-    assert.ok(bars.every(level => level === 0));
-    assert.equal(barScaleForLevel(bars[0]), RESTING_BAR_SCALE);
-  });
-
-  it('responds proportionally to real vocal speech amplitude and frequency energy', () => {
-    const quietTime = new Uint8Array(256);
-    const loudTime = new Uint8Array(256);
-    for (let i = 0; i < 256; i++) {
-      quietTime[i] = Math.round(128 + Math.sin(i * 0.4) * 8);
-      loudTime[i] = Math.round(128 + Math.sin(i * 0.4) * 56);
-    }
-
-    const freq = new Uint8Array(128).fill(0);
-    // Populate human vocal spectrum bins (~200 Hz to 3.2 kHz at 48 kHz / 256 FFT)
-    for (let b = 1; b <= 20; b++) {
-      freq[b] = 175;
-    }
-
-    const quietBars = sampleVocalBars(freq, quietTime);
-    const loudBars = sampleVocalBars(freq, loudTime);
-
-    const quietAvg = quietBars.reduce((sum, v) => sum + v, 0) / quietBars.length;
-    const loudAvg = loudBars.reduce((sum, v) => sum + v, 0) / loudBars.length;
-
-    assert.ok(quietAvg > 0, 'quiet speech should register above zero');
-    assert.ok(loudAvg > quietAvg * 1.5, 'louder speech should produce taller waveform bars');
-    assert.ok(loudBars.every(v => v >= 0 && v <= 1), 'bar levels stay normalized within [0, 1]');
-  });
-
-  it('decays smoothly to a settled flat resting state when the presenter stops speaking', () => {
-    let levels = new Array(RADIO_BAR_COUNT).fill(0.8);
-    let settled = false;
-    for (let step = 0; step < 30; step++) {
-      const result = stepBarLevels(levels, new Array(RADIO_BAR_COUNT).fill(0), false, 0.033);
-      levels = result.levels;
-      settled = result.settled;
-      if (settled) break;
-    }
-    assert.equal(settled, true, 'inactive waveform should settle so rAF suspends');
-    assert.ok(levels.every(v => v === 0), 'settled levels should return cleanly to zero');
-  });
-});
 
 describe('Restitution FM — Web Audio AnalyserNode and NEPA sync wiring', () => {
   it('connects the existing auctioneer HTMLAudioElement to a dedicated AnalyserNode without extra API requests', () => {
@@ -100,7 +40,7 @@ describe('Restitution FM — Web Audio AnalyserNode and NEPA sync wiring', () =>
     assert.match(episodeScript, /new Event\('venus-audio-settings'\)/);
 
     assert.match(auctionItemSource, /window\.addEventListener\('venus-power-change', handlePowerChange\)/);
-    assert.match(auctionItemSource, /if \(blackout\) stop\?\.\(\)/);
+    assert.match(auctionItemSource, /if \(blackout\) \{ if \(fmEnabled\) player\.current\?\.pause\(\); else stop\?\.\(\); \}/);
     assert.match(auctionItemSource, /<RestitutionRadioHud/);
     assert.match(auctionItemSource, /data-auction-caption=""/);
     assert.match(notificationsScript, /#restitution-radio-hud/);
@@ -117,12 +57,12 @@ describe('Restitution FM — Web Audio AnalyserNode and NEPA sync wiring', () =>
 });
 
 describe('Restitution FM — borderless HUD styling and visibility rules', () => {
-  it('places the borderless radio HUD above the minimap with left alignment and a fixed eight-pixel gap with a compact single-line signal', () => {
+  it('places the borderless radio HUD above the minimap with left alignment and a fixed two-pixel gap with a compact single-line signal', () => {
     const hudBlock = css.match(/#restitution-radio-hud\s*\{[^}]*\}/);
     assert.ok(hudBlock, 'expected #restitution-radio-hud CSS block');
     assert.match(hudBlock[0], /position:\s*absolute/);
     assert.match(hudBlock[0], /left:\s*0/);
-    assert.match(hudBlock[0], /bottom:\s*calc\(100% \+ 8px\)/);
+    assert.match(hudBlock[0], /bottom:\s*calc\(100% \+ 2px\)/);
     assert.match(hudBlock[0], /width:\s*100%/);
     assert.match(hudBlock[0], /align-items:\s*center/);
     assert.match(auctionItemSource, /setRadioHost\(document\.getElementById\('episode-stats'\)\)/);
@@ -162,7 +102,7 @@ describe('Restitution FM — borderless HUD styling and visibility rules', () =>
 it('renders one centered signal dot and three symmetric arc pairs, including during speech pauses', () => {
   const mod = { exports: {} };
   const code = ts.transpileModule(radioHudSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(code, { module: mod, exports: mod.exports, require: name => name === './radioHistory' ? radioHistory : name.includes('preferences') ? { readPreferences: () => ({ auctioneer: 100 }), savePreferences() {} } : createRequire(import.meta.url)(name) });
+  vm.runInNewContext(code, { module: mod, exports: mod.exports, require: name => name.includes('preferences') ? { readPreferences: () => ({ auctioneer: 100 }), savePreferences() {} } : createRequire(import.meta.url)(name) });
   const render = props => renderToStaticMarkup(React.createElement(mod.exports.default, props));
   const analyser = { getByteFrequencyData() { throw Error('signal must not sample speech'); } };
   for (const speaking of [true, false]) {

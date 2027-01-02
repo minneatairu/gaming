@@ -54,7 +54,7 @@ test('the clinic sign is pink and the one at home red; the rest are electric blu
   assert.equal(specs.length, 6);
   for (const spec of specs) {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(spec.match(/color: '(#[0-9A-F]{6})'/i)[1].slice(i, i + 2), 16));
-    const clinic = spec.startsWith('Quadrupedal Clinic');
+    const clinic = spec.startsWith('Restitution Biolab');
     assert.equal(/pink: true/.test(spec.slice(0, 160)), clinic);
     assert.equal(/home: true/.test(spec.slice(0, 160)), spec.startsWith('Welcome Home Leopards!'));
     if (spec.startsWith('Welcome Home')) assert.ok(r > 240 && g < 60 && b < 60); else if (clinic) assert.ok(r > g && r > b); else assert.ok(r < g && r < b);

@@ -1,7 +1,7 @@
-import { bblShots, createCinematic } from './cinematic.js';
+import { bblShots, createCinematic } from './cinematic.js?v=restitution-biolab-v1';
 
 export function createBblCinematic({ THREE, root, world, camera, controls, street, player, ground,
-  companion, cashArrival, lighting, sound, onReady, onRestore, reduced, interactionPrompt = null, clinicDoor: externalDoor = null, config = bblShots }) {
+  companion, cashArrival, lighting, sound, onReady, reduced, interactionPrompt = null, clinicDoor: externalDoor = null, config = bblShots }) {
   const overlay = root.querySelector('#bbl-cinematic');
   const promptElement = root.querySelector?.('#world-interaction-prompt') ?? null;
   const shot = id => overlay.querySelector('#bbl-' + id);
@@ -21,7 +21,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   const CLOCK_FONT_TIMEOUT = 2.5;
   const CLOCK_HOLD_SECONDS = 0.75;
   const DAY_SECONDS = 24 * 60 * 60;
-  let active = false, started = false, restoring = 0, summary = false;
+  let active = false, started = false, summary = false;
   let mutedLevel = 1, speed = 1, tickAt, savedPower, lastPower, cast, origin, clinic;
   let route, cameraStart, targetStart, waitingSpot, yaw, quadReady, bipedReady, requestPending, skipRequested;
   let cameraHeading = 0, cameraReach = 1, trackingSide = 1, walkShot = -1;
@@ -450,7 +450,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     pose(vector(clinic.inside), Math.PI * clinic.side / 2, 0, false);
   }
 
-  function hero(t, dt) {
+  function hero(t, dt, back = 0) {
     const p = vector(clinic.reveal);
     p.y = ground + street.elevation(p);
     pose(p, -clinic.side * Math.PI / 2, dt);
@@ -460,9 +460,11 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     }
     const angle = -config.orbitAngle * 0.4 + config.orbitAngle * ease(t);
     const head = headPosition(p, 0.68);
-    const focus = mix(p.clone().add(new THREE.Vector3(0, player.height * 0.48, 0)), head, 0.55);
-    const desired = focus.clone().add(new THREE.Vector3(-clinic.side * Math.cos(angle) * config.orbitRadius, 2.5,
-      config.orbitRadius * Math.sin(angle)));
+    // Held behind the closing menu, the shot draws back to her whole figure and sets it above the words.
+    const radius = config.orbitRadius * (1 + back * (config.heldReach - 1));
+    const focus = mix(p.clone().add(new THREE.Vector3(0, player.height * (0.48 - 0.14 * back), 0)), head, 0.55 * (1 - back));
+    const desired = focus.clone().add(new THREE.Vector3(-clinic.side * Math.cos(angle) * radius, 2.5 + 5 * back,
+      radius * Math.sin(angle)));
     aim(focus, desired, dt);
   }
 
@@ -495,7 +497,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
         id: 'clinic-entrance',
         kind: 'clinic',
         key: 'E',
-        label: 'Enter Clinic',
+        label: 'Enter Biolab',
         position: clinicPromptAnchor(),
         distance: 0,
         range: 999,
@@ -507,7 +509,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
   }
 
   function confirmEntrance() {
-    if (!awaitingEntrance || enterConfirmed || summary || restoring) return false;
+    if (!awaitingEntrance || enterConfirmed || summary) return false;
     enterConfirmed = true;
     awaitingEntrance = false;
     hideEntrancePrompt();
@@ -681,7 +683,7 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
     } },
     { duration: 0, enter: complete },
   ]);
-  let enterRoute, returnShot, clinicDoor;
+  let enterRoute, clinicDoor, heldAt = 1, heldBack = 0;
   function applyDoorPose() {
     if (!clinicDoor) return;
     const rattle = doorRattleTime > 0
@@ -799,10 +801,18 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       if (reduced()) skipToReveal();
     },
     update(dt) {
-      if (summary || restoring) return;
+      if (summary) {
+        // The last shot holds behind the closing menu, with Venus and the street still moving.
+        heldBack = Math.min(1, heldBack + dt / config.heldPull);
+        hero(heldAt, dt, ease(heldBack));
+        return;
+      }
       if (skipRequested) {
         if (quadReady && !requestPending) {
-          hero(0.8, 0);
+          heldAt = 0.8;
+          heldBack = 1;
+          setDoor(0);
+          hero(heldAt, 0, heldBack);
           complete();
         } else if (!requestPending && skip.textContent !== 'Retry Reveal') skipToReveal();
         return;
@@ -817,57 +827,9 @@ export function createBblCinematic({ THREE, root, world, camera, controls, stree
       else if (clinicCupidLeaving) stepClinicCupidLeave(dt);
       cast?.mixer?.update(dt);
     },
-    exit() {
-      if (!active || restoring) return;
-      awaitingEntrance = false;
-      hideEntrancePrompt();
-      restoring = config.returnDuration;
-      delete root.dataset.bblCinematic;
-      cast?.model.removeFromParent();
-      doorRattleTime = 0;
-      if (ownedClinicDoor && clinicDoor) {
-        clinicDoor.removeFromParent?.();
-        clinicDoor.children?.[0]?.geometry?.dispose?.();
-        clinicDoor.children?.[0]?.material?.dispose?.();
-      } else {
-        setDoor(0);
-      }
-      setPower(savedPower);
-      const { x, z } = street.local(clinic.reveal);
-      player.relocate({ x, z, heading: Math.PI + clinic.side * Math.PI / 2 });
-      const from = camera.position.clone(), fromTarget = controls.target.clone(), fov = camera.fov;
-      player.followCamera(0.1);
-      returnShot = { from, fromTarget, fov, to: camera.position.clone(), target: controls.target.clone(),
-        nextFov: camera.fov };
-      camera.position.copy(from);
-      controls.target.copy(fromTarget);
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-      camera.lookAt(fromTarget);
-      onRestore();
-    },
-    restore(dt) {
-      restoring = Math.max(0, restoring - dt);
-      const t = reduced() ? 1 : ease(1 - restoring / config.returnDuration);
-      const { from, fromTarget, fov, to, target, nextFov } = returnShot;
-      const position = mix(from, to, t);
-      const anchor = vector(clinic.reveal).add(new THREE.Vector3(0, player.height * 0.55, 0));
-      const fraction = street.cinematicCamera(anchor, position);
-      camera.position.copy(mix(anchor, position, clamp(fraction, 0.28, 1)));
-      camera.position.y = Math.max(camera.position.y, minCameraY(camera.position));
-      controls.target.copy(mix(fromTarget, target, t));
-      camera.fov = THREE.MathUtils.lerp(fov, nextFov, t);
-      camera.updateProjectionMatrix();
-      camera.lookAt(controls.target);
-      if (restoring) return;
-      overlay.hidden = true;
-      for (const element of root.querySelectorAll(filmHud)) element.inert = false;
-      active = false;
-    },
     confirmEntrance,
     get awaitingEntrance() { return awaitingEntrance; },
     get active() { return active; },
-    get restoring() { return restoring > 0; },
     get speed() { return speed; },
     get ambience() { return mutedLevel; },
   };

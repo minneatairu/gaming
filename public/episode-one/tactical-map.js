@@ -191,9 +191,9 @@ export function buildTacticalDirectory(geometry, snapshot = {}, waypoint = null)
 
   const clinic = geometry?.clinic
     ? {
-        id: 'quadrupedal-clinic',
+        id: 'restitution-biolab',
         kind: 'clinic',
-        name: 'Quadrupedal Clinic',
+        name: 'Restitution Biolab',
         x: geometry.clinic.x,
         z: geometry.clinic.z,
         side: geometry.clinic.side,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-function createPauseTestHarness({ withAnimation = true } = {}) {
+function createPauseTestHarness() {
   const menuNavSource = fs.readFileSync('public/episode-one/menu-navigation.js', 'utf8')
     .replace(/^export\s+/gm, '');
   const source = fs.readFileSync('public/episode-one/settings.js', 'utf8')
@@ -11,9 +11,7 @@ function createPauseTestHarness({ withAnimation = true } = {}) {
     .replace('export function setupSettings', 'function setupSettings');
 
   let now = 1000;
-  let nextTimerId = 1;
   let nextRafId = 1;
-  const timers = new Map();
   const rafs = new Map();
   const soundEvents = [];
   const gamepads = [];
@@ -61,6 +59,7 @@ function createPauseTestHarness({ withAnimation = true } = {}) {
       focused: false,
       onclick: null,
       focus() { this.focused = true; },
+      click() { this.dispatch('click'); },
       setAttribute(k, v) { attrs.set(k, String(v)); },
       getAttribute(k) { return attrs.get(k) ?? null; },
       removeAttribute(k) { attrs.delete(k); },
@@ -82,57 +81,31 @@ function createPauseTestHarness({ withAnimation = true } = {}) {
   }
 
   const body = makeElement('body');
-  const infoModal = {
+  const buttons = ['resume-game', 'restart-chapter', 'return-to-title', 'pause-about'].map(makeElement);
+  const byId = Object.fromEntries(buttons.map(button => ['#' + button.id, button]));
+  const sections = {};
+  const makeDialog = id => Object.assign(makeElement(id), {
     open: false,
-    _listeners: [],
-    showModal() { this.open = true; },
-    close() { this.open = false; this._listeners.forEach(fn => fn()); },
-    addEventListener(type, fn) { if (type === 'close') this._listeners.push(fn); },
-  };
-  const introReplay = { open: false, addEventListener() {} };
-  const pauseBtn = { onclick: null };
-  const settingsBtn = { onclick: null };
-  const actions = { hidden: false };
-  const options = { hidden: true };
-  const title = { textContent: 'PAUSED' };
-  const buttons = {
-    '#resume-game': makeElement('resume-game'),
-    '#restart-chapter': makeElement('restart-chapter'),
-    '#pause-about': makeElement('pause-about'),
-    '#return-to-title': makeElement('return-to-title'),
-    '#settings-back': makeElement('settings-back'),
-    '#settings-reset': makeElement('settings-reset'),
-    '[aria-selected=true]': makeElement('tab-Audio'),
-  };
-  const fullscreen = { name: 'fullscreen', type: 'checkbox', checked: false, disabled: false, onchange: null };
-  const dialogEl = makeElement('scene-settings');
-  const dialog = Object.assign(dialogEl, {
-    open: false,
-    oncancel: null,
+    dataset: {},
     showModal() { this.open = true; },
     close() { this.open = false; },
-    querySelector(sel) {
-      if (sel === '#pause-actions') return actions;
-      if (sel === '#settings-options') return options;
-      if (sel === '[role=status]') return { textContent: '' };
-      if (sel === '[name=fullscreen]') return fullscreen;
-      if (sel === 'h2') return title;
-      return buttons[sel] ?? null;
-    },
-    querySelectorAll() { return []; },
   });
+  const pause = Object.assign(makeDialog('simple-pause-menu'), {
+    querySelector: selector => byId[selector] ?? null,
+    querySelectorAll: () => buttons,
+  });
+  const menu = Object.assign(makeDialog('scene-settings'), {
+    querySelector: selector => sections[selector] ??= makeElement(selector),
+    querySelectorAll: () => [],
+  });
+  const pauseBtn = makeElement('pause-play-btn');
+  const windowEvents = [];
 
   const pauseLog = [];
   let restarted = false;
   let returnedToTitle = false;
   let closedCount = 0;
 
-  const setTimeoutFn = (fn, ms) => {
-    const id = nextTimerId++;
-    timers.set(id, { fn, at: now + ms });
-    return id;
-  };
-  const clearTimeoutFn = id => timers.delete(id);
   const rafFn = fn => {
     const id = nextRafId++;
     rafs.set(id, fn);
@@ -147,35 +120,23 @@ function createPauseTestHarness({ withAnimation = true } = {}) {
     AudioContext: FakeAudioContext,
     performance: { now: () => now },
     navigator: { getGamepads: () => gamepads },
-    setTimeout: setTimeoutFn,
-    clearTimeout: clearTimeoutFn,
-    requestAnimationFrame: withAnimation ? rafFn : undefined,
-    cancelAnimationFrame: withAnimation ? cancelRafFn : undefined,
-    window: withAnimation ? {
-      requestAnimationFrame: rafFn,
-      cancelAnimationFrame: cancelRafFn,
-      matchMedia: () => ({ matches: false }),
-    } : undefined,
+    requestAnimationFrame: rafFn,
+    cancelAnimationFrame: cancelRafFn,
+    CustomEvent, Event,
+    readPreferences: () => ({}),
+    window: { addEventListener() {}, dispatchEvent(event) { windowEvents.push(event); } },
     document: {
       body,
       fullscreenElement: null,
       fullscreenEnabled: true,
       addEventListener() {},
       querySelector() { return { focus() {} }; },
-      getElementById(id) {
-        if (id === 'scene-settings') return dialog;
-        if (id === 'info-modal') return infoModal;
-        if (id === 'intro-replay') return introReplay;
-        if (id === 'pause-play-btn') return pauseBtn;
-        if (id === 'settings-btn') return settingsBtn;
-        return null;
-      },
+      getElementById: id => ({ 'scene-settings': menu, 'simple-pause-menu': pause, 'pause-play-btn': pauseBtn })[id] ?? null,
     },
   };
 
   vm.runInNewContext(`${menuNavSource}\n${source}`, ctx);
   const api = ctx.setupSettings({ reduced: false }, () => {}, paused => pauseLog.push(paused), {
-    onOpenAbout: () => infoModal.showModal(),
     onRestartChapter: () => { restarted = true; },
     onReturnToTitle: () => { returnedToTitle = true; },
     onPauseClosed: () => { closedCount++; },
@@ -188,135 +149,66 @@ function createPauseTestHarness({ withAnimation = true } = {}) {
     for (const [, fn] of pending) fn(now);
   }
 
-  function advanceTime(ms) {
-    now += ms;
-    for (const [id, entry] of [...timers.entries()]) {
-      if (entry.at <= now) {
-        timers.delete(id);
-        entry.fn();
-      }
-    }
-  }
-
+  const selected = () => buttons.filter(b => b.getAttribute('data-selected') === 'true').map(b => b.id);
   return {
-    api,
-    body,
-    dialog,
-    title,
-    actions,
-    options,
-    buttons,
-    pauseBtn,
-    settingsBtn,
-    infoModal,
-    pauseLog,
-    soundEvents,
-    gamepads,
-    stepRaf,
-    advanceTime,
+    api, body, pause, menu, pauseBtn, pauseLog, soundEvents, gamepads, stepRaf, selected,
+    press: key => pause.dispatch('keydown', { key }),
+    click: id => byId['#' + id].dispatch('click'),
+    hover: id => byId['#' + id].dispatch('pointerenter', { pointerType: 'mouse' }),
     get restarted() { return restarted; },
     get returnedToTitle() { return returnedToTitle; },
     get closedCount() { return closedCount; },
   };
 }
 
-test('native pause menu markup and CSS remove glass/pill chrome, apply warm ivory & emerald chevron, and hide all gameplay HUD', () => {
+test('pause menu lists its actions in order and hides the gameplay HUD while open', () => {
   const markup = fs.readFileSync('components/venus-scene/GameSettings.tsx', 'utf8');
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
-  const buttonSounds = fs.readFileSync('components/ButtonSounds.tsx', 'utf8');
+  const pauseBlock = markup.slice(markup.indexOf('<dialog id="simple-pause-menu"'), markup.indexOf('</dialog>'));
+  assert.deepEqual([...pauseBlock.matchAll(/<GameMenuOption id="([^"]+)"/g)].map(m => m[1]),
+    ['resume-game', 'restart-chapter', 'return-to-title', 'pause-about']);
 
-  const pauseBlock = markup.split('<div id="pause-actions">')[1].split('</div>')[0];
-  assert.doesNotMatch(pauseBlock, /<GameButton/);
-  assert.doesNotMatch(pauseBlock, /pause-menu-secondary/);
-  assert.match(markup, /<h2 id="settings-title">PAUSED<\/h2>/);
-  assert.match(pauseBlock, /className="pause-menu-option"/);
-  assert.match(pauseBlock, /data-custom-sound="true"/);
-  assert.match(buttonSounds, /\[data-custom-sound="true"\]/);
-
-  // Freestanding full-screen subtle dark overlay without glass container or border
-  assert.match(css, /#scene-settings\[data-mode="pause"\]\s*\{[^}]*border:\s*0;[^}]*border-radius:\s*0;[^}]*box-shadow:\s*none;[^}]*backdrop-filter:\s*none;[^}]*color:\s*#f5eddf;[^}]*transition:\s*opacity/s);
-  assert.match(css, /#scene-settings\[data-mode="pause"\]\[data-open-state="open"\]\s*\{[^}]*opacity:\s*1;/s);
-  assert.match(css, /#scene-settings\[data-mode="pause"\]\[data-open-state="closing"\]\s*\{[^}]*opacity:\s*0;/s);
-
-  // Left-aligned vertical options within centered shell, warm ivory unselected, emerald selected + chevron
-  assert.match(css, /#scene-settings\[data-mode="pause"\] \.pause-menu-shell\s*\{[^}]*align-items:\s*flex-start;/s);
-  assert.match(css, /#scene-settings\[data-mode="pause"\] \.pause-menu-option\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*color:\s*#f5eddf;[^}]*-webkit-text-stroke:\s*0;/s);
-  assert.match(css, /#scene-settings\[data-mode="pause"\] \.pause-menu-option\[data-selected="true"\]\s*\{[^}]*color:\s*#10b981;/s);
-  assert.match(css, /#scene-settings\[data-mode="pause"\] \.pause-option-chevron\s*\{[^}]*color:\s*#10b981;[^}]*opacity:\s*0;/s);
-  assert.match(css, /#scene-settings\[data-mode="pause"\] \.pause-menu-option\[data-selected="true"\] \.pause-option-chevron\s*\{[^}]*opacity:\s*1;/s);
-
-  // Temporarily hides all gameplay HUD elements while paused
   const hudHideRule = css.match(/body\[data-pause-menu="open"\]\s*:is\(([\s\S]*?)\)\s*\{[^}]*visibility:\s*hidden\s*!important;/);
   assert.ok(hudHideRule, 'expected body[data-pause-menu="open"] HUD hide rule');
-  for (const selector of [
-    '#episode-hud',
-    '#episode-stats',
-    '#episode-timecode',
-    '#powerups-hud',
-    '#mission-guidance',
-    '.venus-fund',
-    '.auction-item',
-    '[data-auction-caption]',
-    '#restitution-radio-hud',
-    '#controls-container',
-  ]) {
+  for (const selector of ['#episode-hud', '#episode-stats', '#episode-timecode', '#powerups-hud', '#mission-guidance',
+    '.venus-fund', '.auction-item', '[data-auction-caption]', '#restitution-radio-hud', '#controls-container']) {
     assert.ok(hudHideRule[1].includes(selector), `expected ${selector} hidden while paused`);
   }
 });
 
-test('pause menu selects Resume by default, fades open/closed, hides and restores HUD, and supports keyboard, mouse, and audio cues', () => {
-  const h = createPauseTestHarness({ withAnimation: true });
-
-  // Open pause menu
-  h.pauseBtn.onclick();
-  assert.equal(h.dialog.open, true);
-  assert.equal(h.dialog.getAttribute('data-mode'), 'pause');
-  assert.equal(h.dialog.getAttribute('data-open-state'), 'opening');
-  assert.equal(h.title.textContent, 'PAUSED');
+test('pause menu selects Resume by default and supports keyboard, mouse and sound cues', () => {
+  const h = createPauseTestHarness();
+  h.pauseBtn.dispatch('click');
+  assert.equal(h.pause.open, true);
   assert.equal(h.body.getAttribute('data-pause-menu'), 'open');
-  assert.equal(h.buttons['#resume-game'].getAttribute('data-selected'), 'true');
-  assert.equal(h.buttons['#restart-chapter'].getAttribute('data-selected'), null);
-  assert.equal(h.pauseLog.at(-1), true);
+  assert.deepEqual(h.selected(), ['resume-game']);
+  assert.deepEqual(h.pauseLog, [true]);
 
-  // Brief fade-in settles on next animation frame
-  h.stepRaf(16);
-  assert.equal(h.dialog.getAttribute('data-open-state'), 'open');
-
-  // ArrowDown moves to Restart Chapter with selection sound
-  const soundsBeforeNav = h.soundEvents.length;
-  h.dialog.dispatch('keydown', { key: 'ArrowDown' });
-  assert.equal(h.buttons['#restart-chapter'].getAttribute('data-selected'), 'true');
-  assert.equal(h.buttons['#resume-game'].getAttribute('data-selected'), null);
-  assert.ok(h.soundEvents.length > soundsBeforeNav, 'expected selection sound on keyboard navigation');
+  h.press('ArrowDown');
+  assert.deepEqual(h.selected(), ['restart-chapter']);
   assert.equal(h.soundEvents.at(-1).type, 'triangle');
+  h.hover('pause-about');
+  assert.deepEqual(h.selected(), ['pause-about']);
+  h.press('ArrowDown');
+  assert.deepEqual(h.selected(), ['resume-game'], 'the list wraps');
 
-  // Mouse hover over Return to Title selects it and plays selection sound
-  const soundsBeforeHover = h.soundEvents.length;
-  h.buttons['#return-to-title'].dispatch('pointerenter', { pointerType: 'mouse' });
-  assert.equal(h.buttons['#return-to-title'].getAttribute('data-selected'), 'true');
-  assert.ok(h.soundEvents.length > soundsBeforeHover, 'expected selection sound on mouse hover');
-
-  // ArrowDown wraps back to Resume
-  h.dialog.dispatch('keydown', { key: 'ArrowDown' });
-  assert.equal(h.buttons['#resume-game'].getAttribute('data-selected'), 'true');
-
-  // Escape starts brief fade-out, restores HUD, plays confirmation sound, and unpauses after fade
-  const soundsBeforeEscape = h.soundEvents.length;
-  h.dialog.dispatch('keydown', { key: 'Escape', repeat: false });
-  assert.ok(h.soundEvents.length > soundsBeforeEscape, 'expected confirmation sound on Escape resume');
+  h.press('Escape');
   assert.equal(h.soundEvents.at(-1).type, 'sine');
+  assert.equal(h.pause.open, false);
   assert.equal(h.body.getAttribute('data-pause-menu'), null, 'HUD must restore when resuming');
-  assert.equal(h.dialog.getAttribute('data-open-state'), 'closing');
-  assert.equal(h.dialog.open, true, 'dialog stays visible briefly during fade-out');
-
-  h.advanceTime(170);
-  assert.equal(h.dialog.open, false);
-  assert.equal(h.pauseLog.at(-1), false);
+  assert.deepEqual(h.pauseLog, [true, false]);
   assert.equal(h.closedCount, 1);
+
+  h.api.openPause();
+  h.click('restart-chapter');
+  assert.equal(h.restarted, true);
+  h.api.openPause();
+  h.click('return-to-title');
+  assert.equal(h.returnedToTitle, true);
 });
 
-test('pause menu supports controller D-pad/stick navigation, A confirmation, and B/Start resume', () => {
-  const h = createPauseTestHarness({ withAnimation: true });
+test('pause menu supports a controller, and About returns to it without resuming', () => {
+  const h = createPauseTestHarness();
   const pad = {
     connected: true,
     axes: [0, 0, 0, 0],
@@ -324,43 +216,37 @@ test('pause menu supports controller D-pad/stick navigation, A confirmation, and
   };
   h.gamepads[0] = pad;
 
-  // Open pause menu while Start (9) is held -> must not immediately close
+  // Start is still held from opening the menu -> must not immediately close it.
   pad.buttons[9].pressed = true;
   h.api.openPause();
-  h.stepRaf(16);
-  assert.equal(h.dialog.open, true);
-  assert.equal(h.buttons['#resume-game'].getAttribute('data-selected'), 'true');
+  h.stepRaf(300);
+  assert.equal(h.pause.open, true);
 
-  // Release Start and press D-Pad Down -> moves to Restart Chapter
   pad.buttons[9].pressed = false;
-  pad.buttons[13].pressed = true;
+  pad.buttons[12].pressed = true;
   h.stepRaf(20);
-  assert.equal(h.buttons['#restart-chapter'].getAttribute('data-selected'), 'true');
-
-  // Release D-Pad Down, push left stick down -> moves to About
-  pad.buttons[13].pressed = false;
-  h.stepRaf(20);
-  pad.axes[1] = 0.85;
-  h.stepRaf(20);
-  assert.equal(h.buttons['#pause-about'].getAttribute('data-selected'), 'true');
-
-  // Release stick, wait past confirm guard, press A (0) -> opens About while staying paused
-  pad.axes[1] = 0;
+  assert.deepEqual(h.selected(), ['pause-about'], 'D-pad up wraps to the last action');
+  pad.buttons[12].pressed = false;
   h.stepRaf(200);
   pad.buttons[0].pressed = true;
   h.stepRaf(16);
-  assert.equal(h.infoModal.open, true);
-  assert.equal(h.pauseLog.includes(false), false);
+  assert.equal(h.pause.open, false);
+  assert.equal(h.menu.open, true);
+  assert.equal(h.menu.dataset.section, 'ABOUT');
 
-  // Close About -> returns to pause menu; press B (1) after guard -> resumes gameplay
   pad.buttons[0].pressed = false;
-  h.infoModal.close();
-  h.stepRaf(260);
+  h.stepRaf(300);
   pad.buttons[1].pressed = true;
   h.stepRaf(16);
-  assert.equal(h.dialog.getAttribute('data-open-state'), 'closing');
-  h.advanceTime(170);
-  assert.equal(h.dialog.open, false);
+  assert.equal(h.menu.open, false);
+  assert.equal(h.pause.open, true);
+  assert.equal(h.pauseLog.includes(false), false, 'the game stays paused throughout');
+
+  pad.buttons[1].pressed = false;
+  h.stepRaf(300);
+  pad.buttons[1].pressed = true;
+  h.stepRaf(16);
+  assert.equal(h.pause.open, false);
   assert.equal(h.pauseLog.at(-1), false);
 });
 

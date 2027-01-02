@@ -8,7 +8,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
   let walkedTime = 0;
   let noAuctionTime = 0;
   let searchTime = 0;
-  let quadTime = 0;
   let lastTipAt = -Infinity;
   let announcedLot = null;
   let collectedCount = 0;
@@ -59,7 +58,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
       nearVehicle: nearVehicle && !skills.has('boardVehicle'),
       variant,
       canSprint: !skills.has('sprint'),
-      canDoubleHop: variant === 'Q' && !skills.has('doubleHop'),
     });
   }
 
@@ -159,10 +157,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
       noAuctionTime += dt;
     }
 
-    if (variant === 'Q' && !skills.has('doubleHop')) {
-      quadTime += dt;
-    }
-
     if (pendingFollowUp && now() >= pendingFollowUp.at) {
       const next = pendingFollowUp;
       pendingFollowUp = null;
@@ -181,12 +175,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     // 2. Upgrade is unlocked and waiting to be equipped.
     if (hasUnlock && !upgradeActive && !skills.has('equipUpgrade') && walkedTime >= 6) {
       suggest('equip-upgrade', 'You have a power-up ready — activate it on the right (or press 1–3).');
-      return;
-    }
-
-    // 3. Quadruped Venus mid-air double-hop tip in Chapter 2.
-    if (variant === 'Q' && !skills.has('doubleHop') && (skills.has('jump') || quadTime >= 10)) {
-      suggest('quad-double-hop', 'Quadruped tip: press Space again in mid-air for a double-hop flip.');
       return;
     }
 
@@ -216,7 +204,6 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
     idleTime = 0;
     noAuctionTime = 0;
     searchTime = 0;
-    quadTime = 0;
     pendingFollowUp = null;
   }
 

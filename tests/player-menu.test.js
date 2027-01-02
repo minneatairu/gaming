@@ -62,12 +62,12 @@ function setup(storage = new Map(), extraOptions = {}) {
     showModal() { this.open = true; },
   };
 
-  const windowListeners = {};
+  const windowListeners = {}, opened = [];
   const gamepads = [];
   const create = vm.runInNewContext(fs.readFileSync('public/episode-one/player-menu.js', 'utf8')
     .replace('export ', '') + '\ncreatePlayerMenu', {
-    AbortController,
-    window: { addEventListener(name, fn) { windowListeners[name] = fn; } },
+    AbortController, CustomEvent,
+    window: { addEventListener(name, fn) { windowListeners[name] = fn; }, dispatchEvent(event) { opened.push(event); } },
     navigator: { getGamepads: () => gamepads },
     document: {
       getElementById: id => id === 'players-btn' ? trigger : id === 'powerups-hud' ? hud : dialog,
@@ -96,7 +96,7 @@ function setup(storage = new Map(), extraOptions = {}) {
   const clickSlot = (key, detail = 1) => hud.click({ detail, target: { closest: () => slots[key] } });
   return {
     travel, trigger, dialog, dialogButtons, hud, slots, slotTimers, slotStatuses,
-    played, changes, unlocks, preview, player, windowListeners, gamepads,
+    played, changes, unlocks, opened, preview, player, windowListeners, gamepads,
     get pauseCalls() { return pauseCalls; },
     clickDialog, clickSlot,
   };
@@ -283,6 +283,8 @@ test('Profile modal focuses on Venus customizer, shows live preview on open/clos
 
   // Opening Profile modal shows live style preview without tabs.
   env.trigger.open();
+  assert.deepEqual(env.opened.map(e => [e.type, e.detail.section]), [['venus-unified-open', 'PROFILE']]);
+  env.windowListeners['venus-unified-section']({ detail: { section: 'PROFILE' } });
   assert.deepEqual(env.preview, [true]);
   assert.equal(env.dialogButtons.B.hidden, false);
   assert.equal(env.dialogButtons.Q.hidden, true);
@@ -290,7 +292,7 @@ test('Profile modal focuses on Venus customizer, shows live preview on open/clos
   let pending;
   env.player.switchPlayer = (_, signal) => new Promise(() => { pending = signal; });
   const pendingSwitch = env.clickDialog('B');
-  env.dialog.close();
+  env.windowListeners['venus-unified-close']();
   assert.equal(pending.aborted, true);
   assert.deepEqual(env.preview, [true, false]);
   void pendingSwitch;

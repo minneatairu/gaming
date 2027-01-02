@@ -132,7 +132,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=dance-panel-v6';
+    const baseUrl = '/episode-one.js?v=ending-fixes-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -461,7 +461,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     window.addEventListener('venus-tutorial-change', tutorial);
     window.addEventListener('venus-fm-announced', announced);
     window.addEventListener('venus-game-over', gameOver);
-    window.addEventListener('venus-chapter-intro', gameOver);
     if (document.querySelector('.episode-one')?.getAttribute('data-gameplay-ready') === 'true') ready();
     return () => {
       fundDialog.removeEventListener('bronze-sold', fundingProgress);
@@ -469,7 +468,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       window.removeEventListener('venus-tutorial-change', tutorial);
       window.removeEventListener('venus-fm-announced', announced);
       window.removeEventListener('venus-game-over', gameOver);
-      window.removeEventListener('venus-chapter-intro', gameOver);
       disconnect?.();
     };
   }, [fmDirector, preparing]);
@@ -661,6 +659,22 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [showingHold]);
 
+  async function recordDecision(choice: 'FUND' | 'HOLD') {
+    const key = 'bbl-intro-visitor';
+    const visitor = localStorage.getItem(key) || crypto.randomUUID();
+    localStorage.setItem(key, visitor);
+    const response = await fetch('/api/decision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visitor, choice }),
+      signal: AbortSignal.timeout(choice === 'FUND' ? 4000 : 12000),
+    });
+    if (!response.ok) throw new Error('Decision unavailable');
+    const data = await response.json();
+    if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
+    return data;
+  }
+
   async function decide(choice: 'FUND' | 'HOLD') {
     if (submitting.current || entering || nextScreen) return;
     if (choice === 'FUND' && readPreferences().fullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
@@ -670,22 +684,17 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     setPending(true);
     setFailed(false);
     try {
-      const key = 'bbl-intro-visitor';
-      const visitor = localStorage.getItem(key) || crypto.randomUUID();
-      localStorage.setItem(key, visitor);
-      const response = await fetch('/api/decision', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitor, choice }),
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!response.ok) throw new Error('Decision unavailable');
-      const data = await response.json();
-      if (!Number.isSafeInteger(data.hold)) throw new Error('Invalid count');
+      let data: { hold?: number; fund?: number | null } = {};
+      try {
+        data = await recordDecision(choice);
+      } catch (error) {
+        // HOLD shows the recorded total. FUND only feeds a counter, so an outage must not block the game.
+        if (choice === 'HOLD') throw error;
+      }
       if (choice === 'HOLD') {
         clearMissionFromStorage();
         setMission(null);
-        setHold(data.hold);
+        setHold(data.hold!);
         setScreen('hold');
       } else {
         const devOverride = typeof window !== 'undefined'
@@ -697,7 +706,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         soldLotIdsRef.current.clear();
         cupidCollectedLotIdsRef.current.clear();
         setMission(nextMission);
-        setSupporters(Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
+        setSupporters(typeof data.fund === 'number' && Number.isSafeInteger(data.fund) && data.fund >= 0 ? data.fund : null);
         const enabled = readPreferences().fmGameplay;
         setFmSessionEnabled(enabled);
         createBronzeSession(nextMission.fundingTargetUSD, enabled);

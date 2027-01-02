@@ -10,7 +10,7 @@ const { createStreetPlayer } = load('street-player', 'createStreetPlayer');
 const { createCupidEncirclement } = load('cupid-encirclement', 'createCupidEncirclement');
 
 test('Venus and CUPID character heights remain preserved as the world-scale reference', () => {
-  const idiaSource = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  const idiaSource = fs.readFileSync('public/episode-one/architecture-scale.js', 'utf8');
   const episodeSource = fs.readFileSync('public/episode-one.js', 'utf8');
 
   assert.match(idiaSource, /export const PLAYER_HEIGHT = 11;/, 'Venus(B) standing height must stay 11 world units');
@@ -55,20 +55,11 @@ test('Igùn Street uses full-scale 16.0 world scale with towering buildings, ful
     `checkerboard tile (${tileWorldSize.toFixed(2)} wu) should form a bold, readable floor pattern`,
   );
 
-  // 2. Plastic chairs stay ergonomic while slightly enlarged for clear presence next to Venus.
-  const chairMatch = streetSource.match(/const chairScale = ([0-9.]+);/);
-  assert.ok(chairMatch, 'chairScale must be defined');
-  const chairScale = Number(chairMatch[1]);
-  const chairBackWorld = 0.78 * chairScale * scale;
-  const chairSeatWorld = 0.40 * chairScale * scale;
-  assert.ok(
-    chairBackWorld >= 6.4 && chairBackWorld <= 7.8,
-    `plastic chair back (${chairBackWorld.toFixed(2)} wu) should remain human-scale (~0.6-0.7x Venus)`,
-  );
-  assert.ok(
-    chairSeatWorld >= 3.2 && chairSeatWorld <= 4.1,
-    `plastic chair seat (${chairSeatWorld.toFixed(2)} wu) should remain ergonomic relative to Venus`,
-  );
+  // 2. The raised plastic chairs keep their seats below Venus's standing height.
+  const chairMatch = streetSource.match(/chairHeightScale = ([0-9.]+), chairLegLift = ([0-9.]+);/);
+  assert.ok(chairMatch, 'chair height must be defined');
+  const chairSeatWorld = (0.40 * Number(chairMatch[1]) + Number(chairMatch[2])) * scale;
+  assert.ok(chairSeatWorld < venusB, `plastic chair seat (${chairSeatWorld.toFixed(2)} wu) should stay below Venus`);
 
   // 3. Vehicles (Danfo buses & keke napep) read as full-size passenger vehicles towering over Venus.
   const busHeightWorld = 2.2 * scale;

@@ -7,8 +7,6 @@ function load(name) {
   return new Function(source.replace('export function', 'return function'))();
 }
 const createStreetNavigation = load('street-navigation');
-const moveEscort = load('escort');
-const separateCupids = load('cupid-collisions');
 const scale = 6.5;
 const world = (x, z) => ({ x: x * scale, z: (-11 - z) * scale });
 const street = createStreetNavigation(
@@ -66,26 +64,6 @@ test('Recast floor and patrol targets span the street and exclude solid geometry
       if (mode === 'nearby') assert.ok(p.z < -950);
     }
   }
-});
-
-test('escort follows Venus across the full street and separation keeps both Cupids there', () => {
-  const leader = { position: world(0, -11) };
-  const p = { x: 0, z: 21 };
-  const guard = { model: { position: p, rotation: { y: 0 }, visible: true }, radius: 3.4, state: 'walking' };
-  for (let i = 1; i <= 3200; i++) {
-    leader.position.z = -i * 0.325;
-    guard.targetPosition = street.waypoint(p, { x: 0, z: leader.position.z + 21 });
-    moveEscort(guard, leader, [], 0.05);
-    assert.ok(street.canWalk(p));
-  }
-  // Damped follow motion settles onto the trail after Venus stops.
-  assert.ok(p.z < -1015);
-  for (let i = 0; i < 40; i++) moveEscort(guard, leader, [], 0.05);
-  assert.ok(Math.abs(p.z - leader.position.z - 21) < 0.05);
-  const other = { model: { position: { ...p }, visible: true }, radius: 3.4, state: 'walking' };
-  separateCupids([guard, other], guard, 0.05);
-  assert.ok(p.z < -1000 && other.model.position.z < -1000);
-  assert.ok(Math.hypot(p.x - other.model.position.x, p.z - other.model.position.z) >= 9.8);
 });
 
 test('a parked vehicle produces a detour and moving away from contact stays possible', () => {

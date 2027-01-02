@@ -29,10 +29,6 @@ const sisterhoodContext = loadTs('app/one/SisterhoodMissionContext.tsx', {
 const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
   '@/lib/sisterhood': sisterhood,
 });
-const usernameMod = loadTs('app/one/username.ts');
-const playerUsernameMod = loadTs('app/one/PlayerUsername.tsx', {
-  './username': usernameMod,
-});
 const gameButton = loadTs('components/GameButton.tsx', {});
 const missionBriefingMod = loadTs('app/one/MissionBriefing.tsx', {
   '@/components/GameButton': gameButton,
@@ -40,8 +36,6 @@ const missionBriefingMod = loadTs('app/one/MissionBriefing.tsx', {
   './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
   './funding': funding,
   './SisterhoodMissionContext': sisterhoodContext,
-  './PlayerUsername': playerUsernameMod,
-  './username': usernameMod,
   './SisterhoodPortrait': sisterhoodPortrait,
   './missionHints': loadTs('app/one/missionHints.ts'),
 });
@@ -56,7 +50,6 @@ function renderShot(mission, props = {}) {
         cinematic: true,
         reduced: true,
         playerCount: 42,
-        onSkip: () => {},
         mission,
         ...props,
       }),
@@ -98,7 +91,6 @@ test('single funding mission shows the exact objective and only the selected ben
 
     const rowHtml = html.slice(html.indexOf('<ol class="fund-mission-names"'), html.indexOf('</ol>'));
     assert.doesNotMatch(rowHtml, /<button|<input|tabindex/i, 'names must be non-interactive');
-    assert.match(html, /class="intro-skip-control fund-skip-control"[^>]*>Skip<\/button>/);
   }
 });
 
@@ -133,7 +125,6 @@ test('support count follows the portraits and retains singular, plural, unavaila
     assert.doesNotMatch(html, /fund-shot9|Today, you are funding|To fund .*’s BBL|supports? SB²’s BBLs/);
   }
   assert.doesNotMatch(renderShot(mission, { playerCount: null }), /fund-mission-support/);
-  assert.doesNotMatch(renderShot(mission, { fadingOut: true }), /fund-skip-control/);
 });
 
 test('single-shot timing reveals the mission, characters and support count before one completion', () => {
@@ -160,226 +151,3 @@ test('the unified mission uses bottom-centered subtitle styling and pins support
   assert.doesNotMatch(css, /\.fund-shot8-count/);
 });
 
-test('Skipping the unified mission preserves beneficiaries and target and proceeds to the gameplay handoff', async () => {
-  const decisions = [];
-  const gamePlays = [];
-  let beginEpisodeCalls = 0;
-  let startMissionBriefingCalls = 0;
-  let visitor;
-  let assignedUsername = null;
-
-  const state = [];
-  let cursor = 0;
-  const effects = [];
-  const hooks = {
-    useCallback: cb => cb,
-    useId: () => ':fund:',
-    useMemo: fn => fn(),
-    useLayoutEffect(fn) { effects.push(fn); },
-    useRef: initial => state[cursor++] ??= { current: initial ?? null },
-    useEffect(fn) { effects.push(fn); },
-    useState(initial) {
-      const idx = cursor++;
-      if (!(idx in state)) state[idx] = initial;
-      return [state[idx], value => { state[idx] = typeof value === 'function' ? value(state[idx]) : value; }];
-    },
-  };
-  const inertHooks = {
-    useCallback: cb => cb,
-    useId: () => ':inert:',
-    useMemo: fn => fn(),
-    useLayoutEffect() {},
-    useRef: initial => ({ current: initial ?? null }),
-    useEffect() {},
-    useState: initial => [initial, () => {}],
-  };
-
-  const preferencesModule = loadTs('public/episode-one/preferences.js', {});
-  const menuNavigationModule = loadTs('public/episode-one/menu-navigation.js', {});
-  const introCinematicModule = loadTs('public/episode-one/intro-cinematic.js', {});
-  const loadingScreenAssetsModule = loadTs('app/one/loadingScreenAssets.ts', {});
-  const titleStartModule = loadTs('app/one/titleStart.ts', {});
-  const scheduledTimeouts = [];
-  const Entry = loadTs('app/one/EpisodeEntry.tsx', {
-    react: hooks,
-    '@/components/GameButton': gameButton,
-    '@/components/GameMenu': loadTs('components/GameMenu.tsx', {
-      react: inertHooks,
-      '../public/episode-one/preferences': preferencesModule,
-      '../public/episode-one/menu-navigation': menuNavigationModule,
-    }),
-    '@/components/venus-scene/HowToPlayModal': { default: () => null },
-    '@/components/venus-scene/SceneInfoModal': { default: () => null },
-    '@/lib/title-theme': loadTs('lib/title-theme.ts', {}),
-    '@/lib/sisterhood': sisterhood,
-    '../../public/episode-one/character-shadow': loadTs('public/episode-one/character-shadow.js', {}),
-    '../../public/episode-one/intro-cinematic': introCinematicModule,
-    '../../public/episode-one/preferences': preferencesModule,
-    './titleStart': titleStartModule,
-    './loadingScreenAssets': loadingScreenAssetsModule,
-    './LoadingScreen': loadTs('app/one/LoadingScreen.tsx', {
-      react: inertHooks,
-      './loadingScreenAssets': loadingScreenAssetsModule,
-    }),
-    './IntroCinematicOverlay': loadTs('app/one/IntroCinematicOverlay.tsx', {
-      react: inertHooks,
-      '../../public/episode-one/preferences': preferencesModule,
-      '../../public/episode-one/intro-cinematic': introCinematicModule,
-    }),
-    './CinematicLetterbox': loadTs('app/one/CinematicLetterbox.tsx', {}),
-    './Runway': { default: () => null },
-    './SisterhoodMissionContext': sisterhoodContext,
-    './MissionBriefing': loadTs('app/one/MissionBriefing.tsx', {
-      react: inertHooks,
-      '@/components/GameButton': gameButton,
-      '@/lib/sisterhood': sisterhood,
-      './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
-      './funding': funding,
-      './SisterhoodMissionContext': {
-        SisterhoodMissionContext: sisterhoodContext.SisterhoodMissionContext,
-        useSisterhoodMission: () => null,
-        useFundingTarget: () => funding.goal,
-      },
-      './PlayerUsername': {
-        PlayerUsernameContext: React.createContext(null),
-        usePlayerUsername: () => assignedUsername,
-      },
-      './username': usernameMod,
-      './SisterhoodPortrait': sisterhoodPortrait,
-      './missionHints': loadTs('app/one/missionHints.ts'),
-    }),
-    './AuctionItem': { AuctionContext: React.createContext([]) },
-    './PlayerUsername': { PlayerUsernameContext: React.createContext(null) },
-    './username': {
-      pickUsernamePrompt: () => 'Your alias is Unconditional + the last thing you ate.',
-      readStoredUsername: () => assignedUsername,
-      saveUsername: value => (assignedUsername = value),
-    },
-    './UsernameCreation': { default: ({ onConfirm }) => React.createElement('button', { type: 'button', onClick: () => onConfirm('Unconditional_Guava') }, 'CONTINUE') },
-    './restitutionFmBronzeSelection': { createRestitutionFmBronzeSelection: () => ({ eligible: [], ineligible: [] }) },
-    '../auctioneer/items.json': { default: require('../app/auctioneer/items.json') },
-    '../auctioneer/proceeds': loadTs('app/auctioneer/proceeds.ts', {}),
-  }, {
-    window: {
-      location: { hash: '' },
-      setTimeout: (fn, delay) => {
-        const entry = { fn, delay, cleared: false };
-        scheduledTimeouts.push(entry);
-        return scheduledTimeouts.length;
-      },
-      clearTimeout(id) {
-        if (scheduledTimeouts[id - 1]) scheduledTimeouts[id - 1].cleared = true;
-      },
-      requestAnimationFrame: fn => { fn(0); return 1; },
-      cancelAnimationFrame() {},
-      addEventListener() {},
-      removeEventListener() {},
-    },
-    document: { getElementById: () => null, fullscreenEnabled: false },
-    AbortController,
-    AbortSignal,
-    crypto: require('node:crypto'),
-    localStorage: {
-      getItem: key => (key === 'bbl-intro-visitor' ? visitor : null),
-      setItem: (key, val) => { if (key === 'bbl-intro-visitor') visitor = val; },
-    },
-    fetch: async (url, options) => {
-      if (url === '/api/game-plays') {
-        gamePlays.push(JSON.parse(options.body));
-        return { ok: true, json: async () => ({ plays: 1 }) };
-      }
-      decisions.push(JSON.parse(options.body));
-      return { ok: true, json: async () => ({ hold: 5, fund: 9 }) };
-    },
-  }).default;
-
-  function render() {
-    cursor = 0;
-    effects.length = 0;
-    return Entry({ children: React.createElement('main') }).props.children;
-  }
-  function textOf(node) {
-    if (typeof node === 'string' || typeof node === 'number') return String(node);
-    if (Array.isArray(node)) return node.map(textOf).join('');
-    if (React.isValidElement(node)) return textOf(node.props.children);
-    return '';
-  }
-  function findButton(label, element) {
-    if (!React.isValidElement(element)) return;
-    if ((element.type === 'button' || element.type === gameButton.default) && (element.props['aria-label'] ?? textOf(element.props.children)).trim() === label) {
-      return element.props.onClick;
-    }
-    if (typeof element.type === 'function') return findButton(label, element.type(element.props));
-    for (const child of React.Children.toArray(element.props.children)) {
-      const click = findButton(label, child);
-      if (click) return click;
-    }
-  }
-
-  render();
-  // Seed mock preparedScene ref so Skip can immediately hand off to gameplay
-  const sceneApi = {
-    beginEpisode() { beginEpisodeCalls += 1; },
-    startMissionBriefing() { startMissionBriefingCalls += 1; },
-    beginGameplayHandoff: async () => {},
-    skipIntroCinematic() {},
-  };
-  for (const slot of state) {
-    if (slot && typeof slot === 'object' && 'current' in slot && slot.current === null) {
-      // Find preparedScene ref by checking later after Play
-    }
-  }
-
-  // Start prompt -> loading screen -> cinematic -> Skip intro -> FUND -> Shot 8
-  const [, initialSection] = render();
-  findButton('PRESS ANY KEY TO START', initialSection)();
-  const [, loadingSection] = render();
-  assert.equal(loadingSection.props['data-loading'], 'true');
-  const screenIdx = state.indexOf('loading');
-  assert.notEqual(screenIdx, -1, 'loading state must be active after start prompt');
-  state[screenIdx] = 'cinematic';
-  const [, cinematicSection] = render();
-  findButton('Skip', cinematicSection)();
-  await findButton('FUND', render()[1])();
-  assert.equal(assignedUsername, null, 'FUND does not create a player name');
-  assert.equal(assignedUsername, null);
-
-  const [shot8Scene, shot8Section] = render();
-  const initialBeneficiaries = shot8Scene.props['data-mission-beneficiaries'];
-  const initialTarget = shot8Scene.props['data-funding-target'];
-  assert.ok(initialBeneficiaries, 'FUND must assign beneficiaries');
-  assert.equal(shot8Section.props['data-briefing-shot'], '8', 'FUND must start Shot 8 before the mission briefing');
-  assert.equal(startMissionBriefingCalls, 0, 'Shot 8 dark backdrop must not prematurely start Shot 9 3D orbit');
-  assert.equal(decisions.length, 1, 'FUND must submit exactly one decision');
-
-  // Inject resolved scene promise into preparedScene ref (the first null ref after Play sets preparing=true)
-  const preparedRef = state.find(slot => slot && typeof slot === 'object' && 'current' in slot && slot.current === null);
-  // Locate the exact preparedScene ref by inspecting all refs and attaching our resolved api to all scene-promise refs cleanly
-  const scenePromise = Promise.resolve(sceneApi);
-  for (const slot of state) {
-    if (slot && typeof slot === 'object' && 'current' in slot && slot.current === null) {
-      // Only overwrite null refs used by scene loader? Better: run effects first won't fetch /episode-one.js in vm
-    }
-  }
-  assert.ok(preparedRef !== undefined);
-
-  // Click Skip during Shot 8
-  const skipBtn = findButton('Skip', shot8Section);
-  assert.ok(skipBtn, 'Skip button must be rendered in Shot 8');
-  skipBtn();
-
-  // Clicking Skip a second time must be a no-op
-  skipBtn();
-
-  const [afterSkipScene, afterSkipSection] = render();
-  assert.equal(afterSkipScene.props['data-mission-beneficiaries'], initialBeneficiaries, 'Skip must never rerandomize beneficiaries');
-  assert.equal(afterSkipScene.props['data-funding-target'], initialTarget, 'Skip must never alter funding target');
-  assert.equal(assignedUsername, null, 'Shot 8 skip must not create a player name');
-  assert.equal(afterSkipSection.props['data-briefing-shot'], '8', 'no redundant second mission screen');
-  assert.equal(afterSkipSection.props['data-briefing-phase'], 'handoff');
-  assert.equal(afterSkipSection.props['data-bbl-cinematic'], undefined, 'letterboxing retracts for the gameplay handoff');
-  assert.equal(decisions.length, 1, 'Skip must never register an additional FUND decision');
-  assert.equal(beginEpisodeCalls, 0);
-  void scenePromise;
-  void gamePlays;
-});

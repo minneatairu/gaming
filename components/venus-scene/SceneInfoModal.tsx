@@ -10,17 +10,17 @@ const sections = [
   { id: 'overview', tab: 'The Game', heading: 'The Home Leopards',
     text: null },
   { id: 'society', tab: 'The Society', heading: 'Society of the Home Leopards',
-    text: 'Founded by Venus, the Society of the Home Leopards is a collective of five non-royal Benin women seeking to acquire powers traditionally associated with royalty. Through a specialized BBL procedure at the Quadrupedal Clinic, members seek to activate their quadrupedal superpowers by incorporating genetic material derived from the Oba’s second form, a leopard, and the warrior Queen Idia.' },
+    text: 'Founded by Venus, the Society of the Home Leopards is a collective of five non-royal Benin women seeking to acquire powers traditionally associated with royalty. Through a specialized BBL procedure at the Restitution Biolab, members seek to activate their quadrupedal superpowers by incorporating genetic material derived from the Oba’s second form, a leopard, and the warrior Queen Idia.' },
   { id: 'location', tab: 'The Location', heading: 'Igùn Street',
     text: null },
-  { id: 'history', tab: 'The History', heading: 'Repatriation',
+  { id: 'history', tab: 'The History', heading: 'Restitution',
     text: 'The return of the Benin Bronzes raises questions about ownership, custodianship and their future.' },
   { id: 'diary', tab: 'Artist Diary', heading: 'Artist Diary', text: null },
   { id: 'glossary', tab: 'Glossary', heading: 'Glossary', text: null },
 ];
 
 const glossary = [
-  ['RB²', 'Repatriated Benin Bronzes'],
+  ['RB²', 'Restituted Benin Bronzes'],
   ['CUPID', 'Cyber Unit for Pinpointing my Items of Desire'],
   ['NEPA', 'Colloquial Nigerian reference to electricity supply'],
   ['Odeshi', 'Protective power associated with invulnerability, adapted in the game as invisibility'],
@@ -61,11 +61,11 @@ export function AboutContent({ onReplay, embedded = false, idPrefix }: { onRepla
           {index === active && (id === 'diary' ? <ArtistDiary /> : <article className={s.editorialArticle}>
             <h2>{heading}</h2>
             {id === 'overview' ? <>
-              <p>Set in Benin City in 2097, <em>The Home Leopards</em> imagines a future in which the Benin Bronzes have been unconditionally repatriated. The Society of the Home Leopards sees the returned objects as a financial resource through which its members can fund their quadrupedal transformation.</p>
-              <p>Playing as Venus, you must acquire and liquidate the repatriated Benin Bronzes while evading the CUPIDs.</p>
+              <p>Set in Benin City in 2097, <em>The Home Leopards</em> imagines a future in which the Benin Bronzes have been unconditionally restituted. The Society of the Home Leopards sees the returned objects as a financial resource through which its members can fund their quadrupedal transformation.</p>
+              <p>Playing as Venus, you must acquire and liquidate the restituted Benin Bronzes while evading the CUPIDs.</p>
             </> : id === 'location' ? <>
               <p>Igùn Street, located in Benin City, Nigeria, is home to the hereditary guild of Benin bronze casters, whose practice spans centuries. Generations of casters have produced works for the royal court, including many of the objects looted during the British invasion of 1897.</p>
-              <p>In <em>The Home Leopards</em>, the repatriated Benin Bronzes are housed on Igùn Street, reimagined as a bustling commercial district in 2097.</p>
+              <p>In <em>The Home Leopards</em>, the restituted Benin Bronzes are housed on Igùn Street, reimagined as a bustling commercial district in 2097.</p>
               <IgunStreetIRL />
             </> : id === 'glossary' ? <dl className={s.glossary}>
               {glossary.map(([term, meaning]) => <div key={term}>

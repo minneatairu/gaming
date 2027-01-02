@@ -4,6 +4,7 @@ import { hints } from './missionHints';
 // import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
 import EpisodeHud from "./EpisodeHud";
+import StoryEnding from './StoryEnding';
 import VenusFund from "./VenusFund";
 import AuctionItem from "./AuctionItem";
 import PowerupsHud from "./PowerupsHud";
@@ -29,25 +30,20 @@ export default function EpisodeExperience() {
         <button id="skip-gameplay-tutorial" type="button">SKIP TUTORIAL <kbd id="gameplay-tutorial-skip-hint" hidden>View</kbd></button>
       </div>
       <h1 id="mission-start" role="status" aria-live="polite" aria-atomic="true" hidden>
-        <span className="mission-chapter-number">CHAPTER I</span>
-        <span className="mission-chapter-name">The Liquidation</span>
-      </h1>
-      <h1 id="chapter-two-title" role="status" aria-live="polite" aria-atomic="true" hidden>
-        <span className="mission-chapter-number">CHAPTER II</span>
-        <span className="mission-chapter-name">The Industrialization</span>
+        <span className="mission-title-name">The Liquidation</span>
       </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
-        {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
-          <GameButton size="icon" type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</GameButton>
-        ))}
-        <GameButton size="icon" type="button" data-move="ShiftLeft">Run</GameButton>
+        <div id="idia-stick" role="img" aria-label="Thumbstick: push to move Venus"><span /></div>
+        <GameButton size="icon" type="button" data-player-action="run" aria-pressed="false">Run</GameButton>
         <GameButton size="icon" type="button" data-player-action="jump">Jump</GameButton>
         <GameButton size="icon" type="button" data-player-action="view" aria-label="Over the shoulder" aria-pressed="false">View</GameButton>
         <GameButton size="icon" type="button" data-player-action="center" aria-label="Recenter camera">Center</GameButton>
+        <GameButton size="icon" type="button" data-player-hold="climb" hidden>Climb</GameButton>
+        <GameButton size="icon" type="button" data-player-action="sit" hidden>Sit</GameButton>
       </div>
       <InteractionPrompt />
-      <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="R" hidden>Read</GameButton>
-      <dialog id="street-reading" aria-label="Street sign" aria-keyshortcuts="R Escape">
+      <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="E" hidden>Read</GameButton>
+      <dialog id="street-reading" aria-label="Street sign" aria-keyshortcuts="E Escape">
         {/* The game displays the original poster texture for the selected sign. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img alt="" hidden />
@@ -67,15 +63,15 @@ export default function EpisodeExperience() {
             <span className="rb2-bars" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
             <span>RB² Proximity</span>
           </div>
-          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, bronzes, stalls, entrance arch, Restitution FM, and Quadrupedal Clinic">
+          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, bronzes, stalls, entrance arch, Restitution FM, and Restitution Biolab">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
-            <button type="button" id="episode-map-clinic" aria-label="Go to Quadrupedal Clinic" title="Go to Quadrupedal Clinic" hidden>
+            <button type="button" id="episode-map-clinic" aria-label="Go to Restitution Biolab" title="Go to Restitution Biolab" hidden>
               <span className="episode-map-clinic-icon" aria-hidden="true">
                 <svg viewBox="0 0 16 16" fill="none">
                   <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
                 </svg>
               </span>
-              <span className="episode-map-clinic-label">Quadrupedal Clinic</span>
+              <span className="episode-map-clinic-label">Restitution Biolab</span>
             </button>
             <button type="button" id="episode-map-radio" aria-label="Go to Restitution FM" title="Go to Restitution FM" hidden>
               <span className="episode-map-radio-icon" aria-hidden="true">
@@ -108,13 +104,13 @@ export default function EpisodeExperience() {
             ))}
           </div>
         </aside>
-        <div id="episode-timecode" data-tutorial-hud="mission-clock" role="timer" aria-label="Chapter I time remaining">10:00</div>
+        <div id="episode-timecode" data-tutorial-hud="mission-clock" role="timer" aria-label="Time remaining">10:00</div>
         <PowerupsHud />
         <MissionGuidance />
         <VenusFund />
         <p className="game-disclaimer">
           <span>The Home Leopards is a commentary</span>{' '}
-          <span>on anti-repatriation discourse.</span>
+          <span>on anti-restitution discourse.</span>
         </p>
         <AuctionItem />
       </div>
@@ -151,7 +147,7 @@ export default function EpisodeExperience() {
           </button>
         </div>
       </dialog>
-
+      <StoryEnding />
     </main>
   );
 }

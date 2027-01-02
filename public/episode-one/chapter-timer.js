@@ -1,4 +1,4 @@
-// Change this value to tune Chapter I during playtesting; timer behavior stays unchanged.
+// Change this value to tune the time limit during playtesting; timer behavior stays unchanged.
 export const CHAPTER_ONE_TIME_LIMIT_SECONDS = 10 * 60;
 
 export function createChapterTimer({ durationSeconds = CHAPTER_ONE_TIME_LIMIT_SECONDS } = {}) {
@@ -34,5 +34,5 @@ export function renderChapterTimer(element, timer) {
   element.textContent = formatChapterTime(timer.remaining);
   element.dataset.urgency = timer.remaining <= 10 ? 'critical' : timer.remaining <= 60 ? 'warning' : 'normal';
   element.dataset.running = String(timer.state === 'running');
-  element.setAttribute('aria-label', 'Chapter I time remaining');
+  element.setAttribute('aria-label', 'Time remaining');
 }

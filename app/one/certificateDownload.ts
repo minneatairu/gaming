@@ -264,7 +264,7 @@ export async function renderCertificateBlob(data: CertificateData): Promise<Blob
   ctx.textAlign = "center";
   ctx.fillStyle = "#261b12";
   ctx.font = `400 44px ${blackletter}`;
-  ctx.fillText("Bureau of Unconditional Repatriation", width / 2, 168);
+  ctx.fillText("Bureau of Unconditional Restitution", width / 2, 168);
 
   ctx.fillStyle = "#654e35";
   ctx.font = `italic 600 26px ${serif}`;
