@@ -1167,37 +1167,52 @@ body[data-episode-screenshot="true"] :is(
 #idia-directions { display: none; }
 @media (pointer: coarse) {
     #idia-directions:not([hidden]) {
-        display: grid;
-        grid-template-columns: repeat(3, 3rem);
+        display: block;
         position: fixed;
-        left: calc(56px + env(safe-area-inset-left, 0px));
-        bottom: 1rem;
+        left: calc(1.5rem + env(safe-area-inset-left, 0px));
+        bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
         z-index: 100;
+        --button-text-size: .8rem;
+        --button-text-spacing: 0;
+        --button-text-stroke: 1px;
         touch-action: none;
     }
-    #idia-directions button {
-        height: 3rem;
-        background: #180f0dcc;
-        color: #f4e6d0;
-        border: 1px solid currentColor;
+    #idia-directions button[hidden] { display: none; }
+    #idia-stick {
+        width: 7.5rem;
+        height: 7.5rem;
+        display: grid;
+        place-items: center;
+        border: 1px solid #f4e6d0aa;
         border-radius: 50%;
-        font-size: 1.5rem;
+        background: #180f0d80;
+        touch-action: none;
         user-select: none;
+        -webkit-user-select: none;
     }
-    #idia-directions button:nth-child(n+5) {
+    #idia-stick span {
+        width: 3rem;
+        height: 3rem;
+        border: 1px solid #000;
+        border-radius: 50%;
+        background: #10b981;
+        transform: translate(calc(var(--stick-x, 0) * 2.25rem), calc(var(--stick-y, 0) * 2.25rem));
+        pointer-events: none;
+    }
+    #idia-directions button {
+        user-select: none;
+        -webkit-user-select: none;
         position: fixed;
         right: calc(1rem + env(safe-area-inset-right, 0px));
-        bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+        bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
         width: 3.25rem;
         height: 3.25rem;
-        font-size: .8rem;
     }
-    #idia-directions button:is([data-move="ShiftLeft"], [data-player-action="view"]) {
+    #idia-directions button:is([data-player-action="run"], [data-player-action="view"], [data-player-action="sit"]) {
         right: calc(4.6rem + env(safe-area-inset-right, 0px));
     }
-    #idia-directions button:is([data-player-action="view"], [data-player-action="center"]) { bottom: calc(8.35rem + env(safe-area-inset-bottom, 0px)); }
-    #idia-directions button:first-child { grid-column: 2; }
-    #idia-directions button:nth-child(2) { grid-column: 1; }
+    #idia-directions button:is([data-player-action="view"], [data-player-action="center"]) { bottom: calc(8.85rem + env(safe-area-inset-bottom, 0px)); }
+    #idia-directions button:is([data-player-hold="climb"], [data-player-action="sit"]) { bottom: calc(12.45rem + env(safe-area-inset-bottom, 0px)); }
 }
 .episode-entry-exiting {
     animation: episode-entry-exit 380ms ease-out both;
@@ -7867,5 +7882,38 @@ body:has(#info-modal[open], #how-to-play-modal[open]) :is(
             linear-gradient(to bottom, rgba(191, 171, 141, 0) 48%, rgba(191, 171, 141, 0.16) 72%, rgba(31, 31, 31, 0.3) 100%),
             linear-gradient(to bottom, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0.46));
         box-shadow: inset 0 0 84px rgba(0, 0, 0, 0.82), inset 0 0 180px rgba(0, 0, 0, 0.46), inset 0 28px 76px rgba(0, 0, 0, 0.62), inset 0 -34px 92px rgba(0, 0, 0, 0.68);
+    }
+}
+
+/* On a touch screen the lower corners belong to the thumbs: the thumbstick on the left and the buttons
+   on the right. The map moves up out of the way, and held sideways the power-ups sit between them. */
+@media (pointer: coarse) {
+    #episode-stats {
+        top: calc(3rem + env(safe-area-inset-top, 0px));
+        bottom: auto;
+        width: min(8.5rem, 30vw);
+    }
+    #episode-scene-map { max-height: min(12.5rem, calc(100dvh - 15.25rem)); }
+    .episode-one > .game-notices {
+        left: calc(min(8.5rem, 30vw) + 24px + env(safe-area-inset-left, 0px));
+        width: min(23rem, calc(70vw - 36px));
+    }
+    #powerups-hud { top: 42%; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+    #powerups-hud {
+        top: auto;
+        right: auto;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        left: 50%;
+        transform: translateX(-50%);
+        flex-direction: row;
+    }
+    .powerup-slot-wrap .powerup-tooltip {
+        top: auto;
+        right: auto;
+        bottom: calc(100% + 10px);
+        left: 50%;
+        transform: translateX(-50%);
     }
 }

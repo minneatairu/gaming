@@ -1,7 +1,7 @@
 import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=final-ten-ticks-v1';
 import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=tutorial-settings-walk-v1';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=controls-v1';
 import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
@@ -13,7 +13,8 @@ import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-s
 import { createCinematicLook } from '/episode-one/cinematic-look.js?v=soft-shadows-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY, motorcycles, setMotorcycleReflections } from '/episode-one/briefing-motorcycle.js?v=home-leopard-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
-import { createNotifications } from '/episode-one/notifications.js?v=notification-feed-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=controls-v1';
+import { hintText, keyLabel } from '/episode-one/input-labels.js?v=controls-v1';
 import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=blue-signs-v1';
 import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=notification-feed-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
@@ -34,8 +35,8 @@ import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
-import { readPreferences, volume } from '/episode-one/preferences.js?v=no-breath-v1';
-import { setupSettings } from '/episode-one/settings.js?v=no-breath-v1';
+import { readPreferences, volume } from '/episode-one/preferences.js?v=controls-v1';
+import { setupSettings } from '/episode-one/settings.js?v=controls-v1';
 import { separateCupids } from '/episode-one/cupid-collisions.js?v=street';
 import { createFundPickups } from '/episode-one/fund-pickups.js?v=cardinal-bronzes-v1';
 import { createHighValueExtraction, isHighValueRB2 } from '/episode-one/high-value-extraction.js?v=extraction-recovery-v1';
@@ -54,14 +55,14 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=compact-panel-v2';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=dance-panel-v6';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=controls-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
     buildCupidEarringGlintSlots,
     getSharedPetiteStarGlintTextures,
 } from '/episode-one/idia-metal-glints.js?v=flare-occlusion-v1';
-import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=phase-2b';
+import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=controls-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=necklace-model002-v1';
 import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sisters-v1';
@@ -328,10 +329,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         window.addEventListener('pagehide', () => { if (tutorial.suspended && tutorial.snapshot.replaying) tutorial.dismiss(); else tutorialScenario?.dispose(); });
         window.addEventListener('venus-replay-tutorial', () => requestAnimationFrame(() => replayGameplayTutorial()));
         document.addEventListener('visibilitychange', () => { if (tutorial.suspended) clock.getDelta(); });
-        window.addEventListener('keydown', () => tutorial.setInputMode('keyboard'), { capture: true });
-        container.addEventListener('pointerdown', () => tutorial.setInputMode('keyboard'), { passive: true });
+        let gameplayInputMode = 'keyboard';
+        const setInputDevice = device => { gameplayInputMode = device; tutorial.setInputMode(device); };
+        const pointerDevice = event => event.pointerType === 'touch' ? 'touch' : 'keyboard';
+        window.addEventListener('keydown', () => setInputDevice('keyboard'), { capture: true });
+        window.addEventListener('pointerdown', event => setInputDevice(pointerDevice(event)), { capture: true, passive: true });
         container.addEventListener('pointermove', event => {
-            if (event.buttons) tutorial.setInputMode('keyboard');
+            if (event.buttons) setInputDevice(pointerDevice(event));
         }, { passive: true });
         let selectedIdia;
         let alternatePlayer;
@@ -515,8 +519,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const starredBronzes = createStarredBronzesStore();
         let bronzeLayerVisible = true;
         let starredLayerVisible = true;
-        let gameplayInputMode = 'keyboard';
-        let prevMarkPadPressed = false;
+        let prevMarkPadPressed = false, prevBackPadPressed = false;
 
         function clearWaypointForBronze(bronzeId, fallbackLocalPos = null) {
             if (!activeCustomWaypoint || typeof tacticalMap?.clearWaypoint !== 'function') return;
@@ -776,7 +779,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const pickupAmount = document.getElementById('bronze-pickup-amount');
         let pickupAmountTimer;
         const guidanceElement = document.getElementById('mission-guidance');
-        const notices = createNotifications(sceneRoot, () => settings.reduced, guidanceElement);
+        const notices = createNotifications(sceneRoot, () => settings.reduced, guidanceElement, text => hintText(text, gameplayInputMode));
         const { notify } = notices;
         const missionGuidance = createMissionGuidance(guidanceElement, {
             reduced: () => settings.reduced,
@@ -799,7 +802,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         document.getElementById('idia-directions')?.addEventListener('pointerdown', event => {
             const btn = event.target?.closest?.('button');
             if (!btn) return;
-            if (btn.dataset.move === 'ShiftLeft') behaviorCoach.record('sprint');
+            if (btn.dataset.playerAction === 'run') behaviorCoach.record('sprint');
             if (btn.dataset.playerAction === 'jump') {
                 if (idiaPlayer?.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
                 behaviorCoach.record('jump');
@@ -3392,7 +3395,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 tutorial.observe(action);
             },
             onTutorialSkip: () => sceneRoot.querySelector('#skip-gameplay-tutorial')?.click(),
-            onInputDevice: mode => { gameplayInputMode = mode; tutorial.setInputMode(mode); },
+            onInputDevice: setInputDevice,
+            getInputDevice: () => gameplayInputMode,
+            invertLook: () => settings.invertLook,
             onTravel: distance => { if (!tutorial.suspended && !exploring && !homeWorld?.inside) recordTravel(distance); },
             canMove: () => !extractionRecognition && !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
@@ -3589,6 +3594,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             THREE,
             element: document.getElementById('world-interaction-prompt'),
             camera,
+            keyLabel: key => keyLabel(key, gameplayInputMode),
             isViewClear: (from, point, subject) => street.inspectionViewClear(from, point, subject),
         });
         const extraInteractionProviders = [];
@@ -3657,7 +3663,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (extractionReady) {
                 const passenger = extractionReadiness.snapshot().passengerPosition;
                 candidates.push({
-                    id: 'extraction-ready', kind: 'extraction', key: gameplayInputMode === 'gamepad' ? 'X' : 'E',
+                    id: 'extraction-ready', kind: 'extraction', key: 'E',
                     label: 'THROW RB²', position: passenger,
                     distance: Math.hypot(passenger.x - actorPos.x, passenger.z - actorPos.z),
                     range: extractionReadiness.config.horizontal,
@@ -3673,7 +3679,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (droppedBronze) {
                 candidates.push({
                     id: 'dropped-high-value-rb2', kind: 'bronze',
-                    key: gameplayInputMode === 'gamepad' ? 'X' : 'E', label: 'Collect RB²',
+                    key: 'E', label: 'Collect RB²',
                     position: droppedBronze, distance: actorPos.distanceTo(droppedBronze),
                     range: 11.5, alreadyCleared: false, priority: 1.4,
                     onTrigger: () => movingHandover.recollect(),
@@ -3693,7 +3699,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 candidates.push({
                     id: `sign-${sign.title}`,
                     kind: 'inscription',
-                    key: 'R',
+                    key: 'E',
                     label: 'Read Inscription',
                     position: { x: wx, y: wy, z: wz },
                     distance: Math.hypot(wx - actorPos.x, wz - actorPos.z),
@@ -3719,7 +3725,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     candidates.push({
                         id: `bronze-${item.id}`,
                         kind: 'bronze',
-                        key: tutorial.suspended && gameplayInputMode === 'gamepad' ? 'X' : 'E',
+                        key: 'E',
                         label: 'Liquidate',
                         name: item.lot.name,
                         nameLabel: item.nameLabel,
@@ -3851,10 +3857,11 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (event.repeat || event.defaultPrevented ||
                 event.altKey || event.ctrlKey || event.metaKey ||
                 event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-            gameplayInputMode = 'keyboard';
             if (event.code === 'KeyE') {
-                const activePrompt = interactionPrompts.getActive();
-                if ((activePrompt?.key === 'E' || activePrompt?.kind === 'extraction' || activePrompt?.id === 'dropped-high-value-rb2' || (tutorial.suspended && activePrompt?.kind === 'bronze')) && interactionPrompts.triggerActive()) {
+                if (readingDialog.open) {
+                    event.preventDefault();
+                    readingDialog.close();
+                } else if (interactionPrompts.getActive()?.key === 'E' && interactionPrompts.triggerActive()) {
                     event.preventDefault();
                 }
                 return;
@@ -3867,19 +3874,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             //     }
             //     return;
             // }
-            if (event.code !== 'KeyR') return;
-            if (readingDialog.open) {
-                event.preventDefault();
-                readingDialog.close();
-            } else {
-                const activePrompt = interactionPrompts.getActive();
-                if (activePrompt?.key === 'R' && interactionPrompts.triggerActive()) {
-                    event.preventDefault();
-                } else if (openReadableSign()) {
-                    behaviorCoach.record('readSign');
-                    event.preventDefault();
-                }
-            }
         }, { capture: true });
         readingDialog.addEventListener('click', () => readingDialog.close());
         readingDialog.addEventListener('cancel', event => {
@@ -4284,6 +4278,18 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             settingsController.openPause();
         }, true);
 
+        // The clinic door and an open sign both wait for the player while the street stands still.
+        function pollWaitingGamepad() {
+            const pads = [...(globalThis.navigator?.getGamepads?.() ?? [])].filter(pad => pad?.connected);
+            const confirm = pads.some(pad => pad.buttons?.[2]?.pressed), back = pads.some(pad => pad.buttons?.[1]?.pressed);
+            const confirmed = confirm && !prevMarkPadPressed, backed = back && !prevBackPadPressed;
+            prevMarkPadPressed = confirm;
+            prevBackPadPressed = back;
+            if (confirm || back) setInputDevice('gamepad');
+            if (readingDialog.open) { if (confirmed || backed) readingDialog.close(); }
+            else if (confirmed && bblCinematic?.awaitingEntrance) bblCinematic.confirmEntrance();
+        }
+
         let prevDancePadPressed = false;
         let prevStylePadPressed = 0;
         function pollTacticalMapGamepadTrigger() {
@@ -4338,7 +4344,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (markJustPressed && tutorial.suspended && tutorial.snapshot.stage === 3) { interactionPrompts.triggerActive(); return; }
             if (markJustPressed && !tacticalMap.isOpen && readingActor()) {
                 const activePrompt = interactionPrompts.getActive();
-                if (activePrompt?.kind === 'extraction' || activePrompt?.id === 'dropped-high-value-rb2') {
+                if (activePrompt?.key === 'E') {
                     interactionPrompts.triggerActive();
                     return;
                 }
@@ -5387,7 +5393,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
             if (coach && delta > 0) {
                 const distanceFromGate = Math.hypot(position.x, position.z);
-                const nearReadableSign = Boolean(interactionPrompts.getActive()?.key === 'R');
+                const nearReadableSign = Boolean(interactionPrompts.getActive()?.kind === 'inscription');
                 coach.update({
                     dt: delta,
                     active: Boolean(idiaPlayer.active && !idiaPlayer.presenting),
@@ -5485,6 +5491,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     bblCinematic.restore(delta);
                     if (!bblCinematic.active) resumeChapterTwoGameplay();
                 } else if (!fundDialog.open) {
+                    if (bblCinematic.awaitingEntrance) pollWaitingGamepad();
                     bblCinematic.update(delta);
                     street.advanceTraffic(delta * bblCinematic.speed, idiaPlayer.visibleModel?.position,
                         [], false, settings.reduced, true);
@@ -5529,6 +5536,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (isPaused || document.hidden || isInfoModalOpen()) {
                 if (readPrompt) readPrompt.hidden = true;
                 interactionPrompts.hide();
+                if (readingDialog.open) pollWaitingGamepad();
                 if ((readingDialog.open || inspectionDialog.open) && !document.hidden) updatePopulation(guards);
                 idiaPlayer.update(0);
                 updateIdiaProgress();

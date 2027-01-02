@@ -176,7 +176,7 @@ test('mission reminders share the top-left notification feed and subtitles retai
 
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   const notifications = fs.readFileSync('public/episode-one/notifications.js', 'utf8');
-  assert.match(runtime, /createNotifications\(sceneRoot, .*guidanceElement\)/);
+  assert.match(runtime, /createNotifications\(sceneRoot, .*guidanceElement[,)]/);
   assert.match(notifications, /feed\.append\(reminder\)/);
   assert.match(css, /\.game-notices\s*\{[^}]*left:[^;]+;[^}]*top:\s*0;/s);
   assert.doesNotMatch(css, /#mission-guidance\s*\{[^}]*(?:bottom:|position:\s*fixed)/s);

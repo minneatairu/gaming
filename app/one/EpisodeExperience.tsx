@@ -37,17 +37,17 @@ export default function EpisodeExperience() {
         <span className="mission-chapter-name">The Industrialization</span>
       </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
-        {['Up', 'Left', 'Down', 'Right'].map((direction, i) => (
-          <GameButton size="icon" type="button" key={direction} data-move={`Arrow${direction}`} aria-label={direction}>{'↑←↓→'[i]}</GameButton>
-        ))}
-        <GameButton size="icon" type="button" data-move="ShiftLeft">Run</GameButton>
+        <div id="idia-stick" role="img" aria-label="Thumbstick: push to move Venus"><span /></div>
+        <GameButton size="icon" type="button" data-player-action="run" aria-pressed="false">Run</GameButton>
         <GameButton size="icon" type="button" data-player-action="jump">Jump</GameButton>
         <GameButton size="icon" type="button" data-player-action="view" aria-label="Over the shoulder" aria-pressed="false">View</GameButton>
         <GameButton size="icon" type="button" data-player-action="center" aria-label="Recenter camera">Center</GameButton>
+        <GameButton size="icon" type="button" data-player-hold="climb" hidden>Climb</GameButton>
+        <GameButton size="icon" type="button" data-player-action="sit" hidden>Sit</GameButton>
       </div>
       <InteractionPrompt />
-      <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="R" hidden>Read</GameButton>
-      <dialog id="street-reading" aria-label="Street sign" aria-keyshortcuts="R Escape">
+      <GameButton id="street-read-prompt" type="button" size="small" aria-keyshortcuts="E" hidden>Read</GameButton>
+      <dialog id="street-reading" aria-label="Street sign" aria-keyshortcuts="E Escape">
         {/* The game displays the original poster texture for the selected sign. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img alt="" hidden />

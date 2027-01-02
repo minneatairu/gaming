@@ -159,6 +159,7 @@ export default function GameSettings({ titleOnly = false }: { titleOnly?: boolea
                   <select name="cameraDistance" defaultValue="Medium">{['Near','Medium','Far'].map(d => <option key={d}>{d}</option>)}</select>
                 </label>
                 {slider('sensitivity', 'Camera sensitivity', 10, 200)}
+                {toggle('invertLook', 'Invert vertical look')}
                 {toggle('captions', 'Restitution FM captions')}
                 {toggle('hints', 'Contextual hints')}
                 {toggle('reduced', 'Reduced motion')}

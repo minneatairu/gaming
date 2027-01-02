@@ -96,7 +96,7 @@ const SUPERSEDE_TYPES = new Set([
   'cupidCollected',
 ]);
 
-export function createNotifications(root, reduced, reminder = null) {
+export function createNotifications(root, reduced, reminder = null, label = text => text) {
   const feed = document.createElement('div');
   feed.className = 'game-notices';
   feed.setAttribute('role', 'log');
@@ -176,6 +176,7 @@ export function createNotifications(root, reduced, reminder = null) {
   }
 
   function showStatsHint(text) {
+    text = label(text);
     if (statsHint?.textContent === text || (!statsHint && !text)) return;
     statsHint?.remove();
     statsHint = null;
@@ -215,6 +216,8 @@ export function createNotifications(root, reduced, reminder = null) {
       }
     }
     if (!text) return;
+    text = label(text);
+    body = label(body);
     if (type === 'on' || type === 'off') {
       for (const existing of [...active]) {
         if (existing.type === 'on' || existing.type === 'off') remove(existing);

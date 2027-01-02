@@ -8,26 +8,27 @@ import s from './SceneInfoModal.module.css';
 const tabs = ['How to Play', 'Controls', 'Power-ups'];
 
 const controls = [
-  ['Movement', 'WASD', '↑ ↓ ← →'],
-  ['Run', 'Hold Shift'],
-  ['Low jump', 'Space'],
+  ['Movement', 'WASD', '↑ ↓ ← →', 'Left stick'],
+  ['Run', 'Hold Shift', 'Hold L3 (Controller)'],
+  ['Low jump', 'Space', 'A / Cross (Controller)'],
   ['Climb a bus, keke, pole or roof (hold in mid-air to catch an edge)', 'G', 'B / Circle (Controller)'],
   ['Front flip', 'Press Space again in the air'],
   ['Backflip', 'Hold S or ↓ and press Space again in the air'],
-  ['Sit in a street chair / stand up', 'X'],
-  ['Walk to a clear bus or keke roof edge and sit / return to squat', 'X'],
+  ['Sit in a street chair / stand up', 'X', 'D-pad down (Controller)'],
+  ['Walk to a clear bus or keke roof edge and sit / return to squat', 'X', 'D-pad down (Controller)'],
   ['Quadruped hop / mid-air flip', 'Space', 'Space again in the air'],
   ['Activate power-ups', '1 / 2 / 3', 'Click or tap HUD', 'LB / RB / Y'],
-  ['Switch camera', 'V'],
-  ['Recenter camera', 'R'],
+  ['Switch camera', 'V', 'D-pad up (Controller)'],
+  ['Recenter camera', 'R', 'R3 (Controller)'],
   ['Look around', 'Click and drag', 'Right stick'],
-  ['Zoom', 'Scroll'],
-  ['Object interaction / collect Bronze', 'E', 'X / Square (Controller)'],
+  ['Zoom', 'Scroll', 'Pinch', 'LT / RT (Controller)'],
+  ['Object interaction / collect Bronze / read sign', 'E', 'X / Square (Controller)'],
   ['Leave home, back to the street', 'H', 'X / Square (Controller)'],
   ['Dance with the dancers at home', 'E', 'A / Cross (Controller)'],
   ['Pick dance moves at home, or Auto dance', '1–6, 0', 'LB / RB (Controller)'],
   // ['Mark / Unmark Bronze', 'F', 'X (Controller)'],
-  ['Pause', 'Pause button'],
+  ['Open or close the map', 'M', 'View / Select (Controller)'],
+  ['Pause', 'Esc', 'Pause button', 'Menu / Start (Controller)'],
 ];
 
 const steps = [
