@@ -2,6 +2,7 @@ import { LEAP, leapShot } from './exit-leap.js?v=exit-leap-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { lengthenArms } from './venus-arms.js?v=proportions-v1';
 import { createNails, giveHands } from './venus-hands.js?v=hands-v1';
+import { mendSkin } from './venus-mend.js?v=thigh-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
@@ -1737,6 +1738,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     // After she is measured, so longer arms change neither her size nor how close she can stand to things.
     if (variant === 'B') animations = lengthenArms(THREE, model, animations);
     const hands = variant === 'B' ? giveHands(THREE, model) : null;
+    if (hands) mendSkin(THREE, hands.body);
     const shoes = [];
     let gumMesh = null;
     let gumBone = null;
