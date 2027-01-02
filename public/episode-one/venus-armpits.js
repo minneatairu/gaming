@@ -1,10 +1,11 @@
 // Venus was modelled with her arms fused to her ribs far below where an armpit sits, and with her ribs partly
 // held by her arms, so raising an arm drew a web of skin out from her side.
 // Places are in the pose she was modelled in, with `x` measured outward from the middle of her body.
+import { BROADER } from './venus-arms.js?v=strap-v1';
 import { patch, ramp } from './venus-mend.js?v=nape-v1';
 
 const MIDDLE = .021;
-const CREASE = { x: .157, y: 1.462, z: -.045 }; // Where her arm meets her side.
+const CREASE = { x: .157 + BROADER / 2, y: 1.462, z: -.045 }; // Where her arm meets her side.
 const RAISE = .08; // Brings it to a human height, a little under a tenth of her height below her shoulder joint.
 const SOFTEN = 10; // Passes that even out how the skin is shared.
 const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
@@ -52,7 +53,7 @@ function shapeArmpit(THREE, { geometry, skeleton }, side) {
   const places = corners.map(([i]) => [position.getX(i), position.getY(i), position.getZ(i)]);
   const loose = places.map(([px, y, z], corner) => {
     const x = (px - MIDDLE) * out, near = ramp(.085, .04, Math.hypot(x - CREASE.x, (y - pit) * .8)) * ramp(.11, .06, z);
-    const along = (x - .172) * .311 + (1.64 - y) * .95, under = (.172 - x) * .95 + (1.64 - y) * .311; // From her shoulder joint.
+    const along = (x - .172 - BROADER) * .311 + (1.64 - y) * .95, under = (.172 + BROADER - x) * .95 + (1.64 - y) * .311; // From her shoulder joint.
     return Math.max(near, armHolds[corner] > .5 ? ramp(.03, .05, under) * ramp(.32, .26, along) : 0);
   });
   const relax = (amount, shares) => {

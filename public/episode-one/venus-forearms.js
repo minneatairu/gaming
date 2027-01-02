@@ -4,9 +4,10 @@
 // The joints themselves, and every animation of them, stay as they were.
 //
 // Lengths are in the model's own units, measured along her arm from the elbow: her shoulder is behind it, her wrist ahead.
-import { clean, extend, ramp, reskin } from './venus-hands.js?v=bliss-v1';
+import { clean, extend, ramp, reskin } from './venus-hands.js?v=strap-v1';
+import { muscle } from './venus-muscle.js?v=strap-v1';
 
-export const START = -.155; // Where her own skin hands over, below her armpit.
+export const START = -.200; // Where her own skin hands over, below her armpit.
 const AROUND = 40, EVERY = .006, BEND = .052;
 export const TWISTS = [{ at: .42, share: .4 }, { at: .84, share: .8 }]; // How far down her forearm, and how much of her hand's turn.
 // Half her arm's width across the elbow's hinge, and half its depth.
@@ -105,7 +106,7 @@ export function rebuildArms(THREE, hands) {
     const designed = ({ s }, angle) => {
       const at = angle - lay * ramp(.05, long - .02, s), w = size(s, 1), d = size(s, 2);
       const back = Math.max(0, -Math.sin(angle)), outer = Math.max(0, Math.cos(angle));
-      return 1 / Math.hypot(Math.cos(at) / w, Math.sin(at) / d) + .0035 * back ** 6 * Math.exp(-(((s + .004) / .020) ** 2)) + .0030 * outer ** 3 * Math.exp(-(((s - .055) / .045) ** 2));
+      return 1 / Math.hypot(Math.cos(at) / w, Math.sin(at) / d) + muscle(s, angle) + .0035 * back ** 6 * Math.exp(-(((s + .004) / .020) ** 2)) + .0030 * outer ** 3 * Math.exp(-(((s - .055) / .045) ** 2));
     };
     const out = ({ wide, deep }, angle) => wide.clone().multiplyScalar(Math.cos(angle)).addScaledVector(deep, Math.sin(angle));
     // Out from the middle of her wrist to the skin of her new hand.
@@ -131,20 +132,21 @@ export function rebuildArms(THREE, hands) {
     const own = [], { index } = geometry;
     for (let t = 0; t < index.count; t += 3) {
       const corners = [0, 1, 2].map(k => index.getX(t + k));
-      if (corners.every(i => reach[i] > 10 - .28 && reach[i] < 10)) own.push(corners.map(i => V().fromBufferAttribute(position, i)));
+      if (corners.every(i => reach[i] > 10 - .32 && reach[i] < 10)) own.push(corners.map(i => V().fromBufferAttribute(position, i)));
     }
-    const ray = new THREE.Ray(), hit = V(), stations = [-.065, -.04, -.015, .01, .05, .10].map(v => START + v);
+    const ray = new THREE.Ray(), hit = V(), stations = [-.065, -.045, -.025, -.005, .015, .05, .10].map(v => START + v);
     const found = stations.map(s => {
       const ring = ringAt(s);
       let radii = Array.from({ length: AROUND }, (_, j) => {
         ray.set(ring.middle, out(ring, j / AROUND * Math.PI * 2));
         let far = Infinity;
         for (const [a, b, c] of own) if (ray.intersectTriangle(a, b, c, false, hit)) far = Math.min(far, hit.distanceTo(ring.middle));
-        return far < .11 ? far : designed(ring, j / AROUND * Math.PI * 2);
+        return far < .13 ? far : designed(ring, j / AROUND * Math.PI * 2);
       });
-      for (let pass = 0; pass < 5; pass++) radii = radii.map((r, j) => (radii[(j + AROUND - 1) % AROUND] + 2 * r + radii[(j + 1) % AROUND]) / 4);
+      for (let pass = 0; pass < 14; pass++) radii = radii.map((r, j) => (radii[(j + AROUND - 1) % AROUND] + 2 * r + radii[(j + 1) % AROUND]) / 4);
       return radii;
     });
+    for (let pass = 0; pass < 3; pass++) for (let k = 1; k < found.length - 1; k++) found[k] = found[k].map((r, j) => (found[k - 1][j] + 2 * r + found[k + 1][j]) / 4);
     const measured = (s, angle) => {
       const at = ((angle / (Math.PI * 2)) % 1 + 1) % 1 * AROUND, j = Math.floor(at), f = at - j;
       let k = 0;
@@ -153,7 +155,7 @@ export function rebuildArms(THREE, hands) {
       return mix(take(found[k]), take(found[k + 1]), t);
     };
     const radius = (ring, angle) => {
-      const { s } = ring, skin = ramp(START + .11, START - .01, s), palm = ramp(long - .075, long - .025, s);
+      const { s } = ring, skin = ramp(START + .09, START - .01, s), palm = ramp(long - .075, long - .025, s);
       let r = designed(ring, angle);
       if (skin) r = mix(r, measured(s, angle), skin);
       if (palm) r = mix(r, sculpted(ring, angle), palm);

@@ -1,14 +1,14 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createBangles } from './bangles.js?v=baked-v1';
-import { addCapri } from './venus-capri.js?v=bliss-v1';
-import { VENUS_URL, wakeVenus } from './venus-model.js?v=swing-v2';
+import { createBangles } from './bangles.js?v=strap-v1';
+import { addCapri } from './venus-capri.js?v=strap-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=strap-v1';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
-import { createVenusClimb } from './venus-climb.js?v=bliss-v1';
+import { createVenusClimb } from './venus-climb.js?v=strap-v1';
 import { createVenusFall } from './venus-fall.js?v=push-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=bliss-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=strap-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -998,6 +998,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       (street.entranceZ - player.z) * street.scale);
     root.rotation.y = Math.PI - player.a;
     const chairTransition = chairSeat ?? standingFromChair;
+    const chairFrom = chairTransition && root.position.clone();
     if (chairTransition) {
       // Move the whole visual rig onto the seat as the pose blends in. Otherwise
       // the pelvis bone stretches across the standing approach gap and twists the body.
@@ -1206,7 +1207,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         playedKnock = true;
         onRoofKnock?.(root.localToWorld(point), strike);
       },
-      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, reducedMotion: reducedMotion(), flipProgress, flipDirection, gapLeap: motion.gapLeap, landingStyle, landingMode, landingLead, previousFootHeight, departedRoof: (wasRiding || wasOnStallRoof) && !onRoofNow, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, surface: worldSurface(sittingEdge.surfaceAt), target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), handFronts: sittingEdge.handFronts?.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), lip: sittingEdge.lip ? roofPointToWorld(sittingEdge.lip) : null, foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: Boolean(motion.climbing), airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, momentum: momentum && { x: momentum.x, z: -momentum.z }, soft: Boolean(player.stallRoof), groundBelow: motion.airborne ? motion.supportHeightBelow?.() ?? null : null, landingSurface: landed && motion.supportHeightBelow ? worldSurface((x, z) => motion.supportHeightBelow(x, z)) : null, height: motion.footHeight(), riding: onRoofNow, vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
+      groundIdle: !entranceCamera && !reducedMotion() && levitationBlend < .01, reducedMotion: reducedMotion(), flipProgress, flipDirection, gapLeap: motion.gapLeap, landingStyle, landingMode, landingLead, previousFootHeight, departedRoof: (wasRiding || wasOnStallRoof) && !onRoofNow, toggleSeat, vault: motion.vaulting ? { ...motion.vaulting, target: new THREE.Vector3(motion.vaulting.handTarget.x * street.scale, groundLevel + motion.vaulting.handTarget.y * street.scale, (street.entranceZ - motion.vaulting.handTarget.z) * street.scale) } : null, seat: sittingEdge ? { ...sittingEdge, from: chairFrom, surface: worldSurface(sittingEdge.surfaceAt), target: roofPointToWorld(sittingEdge), handSupports: sittingEdge.handSupports.map(roofPointToWorld), handFronts: sittingEdge.handFronts?.map(roofPointToWorld), feet: sittingEdge.feet?.map(roofPointToWorld), lip: sittingEdge.lip ? roofPointToWorld(sittingEdge.lip) : null, foldedSupport: sittingEdge.foldedSupport ? roofPointToWorld(sittingEdge.foldedSupport) : null, yaw: Math.PI - sittingEdge.yaw } : null, delta: step, climb: Boolean(motion.climbing), airborne: motion.airborne, jumped: hopped, landed, impactVelocity, surfaceRelativeSpeed, momentum: momentum && { x: momentum.x, z: -momentum.z }, soft: Boolean(player.stallRoof), groundBelow: motion.airborne ? motion.supportHeightBelow?.() ?? null : null, landingSurface: landed && motion.supportHeightBelow ? worldSurface((x, z) => motion.supportHeightBelow(x, z)) : null, height: motion.footHeight(), riding: onRoofNow, vehicle: player.ride, vy: player.vy, speed: distance / Math.max(step, .001), reverse: player.reverse });
     if (character.jumpPose?.swingingLegs && !reducedMotion()) {
       legSwingClock += step;
       if (legSwingClock >= .72) {

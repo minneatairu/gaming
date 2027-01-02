@@ -23,15 +23,15 @@ test('five bangles hang at her hand and fall silent when she stands still', () =
   assert.equal(run(stack, DOWN, 3), 0);
 });
 
-test('they run back toward her elbow when she lifts her hand', () => {
+test('they run back up her forearm when she lifts her hand', () => {
   const stack = createRingStack({ random: seeded() });
   run(stack, DOWN, 1);
   const hanging = stack.rings[0].along;
   run(stack, [[0, 1.4, 0], [.02, 1.67, .02]], 2);
   assert.ok(stack.rings[0].along < hanging - .05);
-  // Each stops only where her arm is too thick for it, so they end up strung out along it.
-  assert.ok(stack.rings[0].along < .27 * .2, 'the loosest reaches her elbow');
-  assert.ok(stack.rings.at(-1).along < .27 * .5 && stack.rings.at(-1).along > .27 * .25);
+  // Each stops where the muscle of her forearm is too thick for it, so they end up strung out along it.
+  assert.ok(stack.rings[0].along < .27 * .55, 'the loosest gets about half way up');
+  assert.ok(stack.rings.at(-1).along < .27 * .75 && stack.rings.at(-1).along > stack.rings[0].along + .02);
   for (const ring of stack.rings) assert.ok(armThickness(ring.along / .2715) <= ring.radius);
 });
 
@@ -43,7 +43,7 @@ test('they stay put on a level arm and slide as soon as it slopes', () => {
   run(stack, reach(0), 1);
   assert.ok(Math.abs(stack.rings[0].along - level) < .002);
   run(stack, reach(.5), .5);
-  assert.ok(stack.rings[0].along < level - .1, `${level} to ${stack.rings[0].along}`);
+  assert.ok(stack.rings[0].along < level - .07, `${level} to ${stack.rings[0].along}`);
 });
 
 test('a swinging arm makes them knock, and a hard swing more than a soft one', () => {

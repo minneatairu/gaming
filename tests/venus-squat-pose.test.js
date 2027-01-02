@@ -526,7 +526,7 @@ test('Venus can sit on a stationary chair and blend back out without a vehicle',
   assert.equal(pose.seated, false);
 });
 
-test('Venus sits on a chair with her legs uncrossed, whichever way round its foot spots are listed', () => {
+test('Venus sits on a chair with her feet on the floor at first, whichever way round its foot spots are listed', () => {
   for (const flip of [1, -1]) {
     const { root, character, bones } = buildVenusBipedRig();
     const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
@@ -535,7 +535,7 @@ test('Venus sits on a chair with her legs uncrossed, whichever way round its foo
       feet: [new Vector3(-.14 * flip, 0, .25), new Vector3(.14 * flip, 0, .25)],
       handSupports: [new Vector3(-.38 * flip, .87, .02), new Vector3(.38 * flip, .87, .02)],
     };
-    for (let frame = 0; frame < 85; frame++) {
+    for (let frame = 0; frame < 52; frame++) {
       pose.restore();
       pose.apply({ delta: .04, speed: 0, seat, toggleSeat: frame === 0 });
     }
@@ -571,7 +571,7 @@ test('on a chair her hands lie along the armrests with the fingers uncurled', ()
     handFronts: [new Vector3(-.38, .85, .3), new Vector3(.38, .85, .3)],
   };
   const curled = fingers[0][0].quaternion.clone();
-  for (let frame = 0; frame < 85; frame++) {
+  for (let frame = 0; frame < 52; frame++) {
     pose.restore();
     pose.apply({ delta: .04, speed: 0, seat, toggleSeat: frame === 0 });
   }
@@ -585,6 +585,36 @@ test('on a chair her hands lie along the armrests with the fingers uncurled', ()
   }
   pose.restore();
   assert.deepEqual(fingers[0][0].quaternion, curled);
+});
+
+test('once she has settled in a chair she crosses her legs, and puts both feet down before she gets up', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual);
+  const seat = {
+    chair: true, yaw: 0, target: new Vector3(0, .57, -.15), lip: new Vector3(0, .57, .12),
+    feet: [new Vector3(-.14, 0, .25), new Vector3(.14, 0, .25)],
+    handSupports: [new Vector3(-.38, .87, .02), new Vector3(.38, .87, .02)],
+  };
+  const at = bone => bone.getWorldPosition(new Vector3());
+  const run = (seconds, options = {}) => {
+    for (let frame = 0; frame < seconds * 50; frame++) {
+      pose.restore();
+      pose.apply({ delta: .02, speed: 0, seat, toggleSeat: false, ...options });
+    }
+    root.updateMatrixWorld(true);
+  };
+  pose.apply({ delta: .02, speed: 0, seat, toggleSeat: true });
+  run(5);
+  const [low, high] = [at(bones.footL), at(bones.footR)].sort((a, b) => a.y - b.y);
+  assert.ok(high.y > low.y + .05, 'one foot hangs');
+  const [hipL, hipR] = [at(bones.thighL), at(bones.thighR)], [kneeL, kneeR] = [at(bones.shinL), at(bones.shinR)];
+  assert.ok(Math.abs(kneeL.x - kneeR.x) < Math.abs(hipL.x - hipR.x), 'her knees come together');
+  run(.3, { standFromSeat: true });
+  assert.ok(pose.seatedBlend > .99, 'she is still down while she uncrosses');
+  run(.2, { standFromSeat: true });
+  assert.ok(Math.abs(at(bones.footL).y - at(bones.footR).y) < .03, 'both feet are down');
+  run(2, { standFromSeat: true });
+  assert.equal(pose.seated, false);
 });
 
 test('a landing answers its force, staggers her feet and lets her run straight on', () => {
@@ -847,6 +877,42 @@ test('a known surface brings the hips, palms and heels into real contact with it
     assert.ok(y(hand) > 0 && y(hand) < .08, `an out-of-reach palm target is pulled in until it touches (${y(hand).toFixed(3)})`);
   }
   assert.ok(y(bones.footL) < -.3, 'legs hang over the open edge');
+});
+
+test('she gets down onto a ledge and back up one leg at a time, leaning on a hand', () => {
+  const surface = (_x, z) => z <= 0 ? 0 : -Infinity;
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .5 });
+  const seat = { yaw: 0, target: new Vector3(), surface,
+    handSupports: [new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3)] };
+  const at = bone => bone.getWorldPosition(new Vector3());
+  const move = toggleSeat => {
+    const frames = [];
+    for (let i = 0; i < 90; i++) {
+      pose.restore();
+      pose.apply({ delta: .02, speed: 0, riding: true, vehicle: { x: 0, z: 0, a: 0 }, seat, toggleSeat: toggleSeat && i === 0 });
+      root.updateMatrixWorld();
+      frames.push({ p: pose.seatedBlend, lead: at(bones.footL), trail: at(bones.footR), kneeL: at(bones.shinL), kneeR: at(bones.shinR),
+        hips: at(bones.hips), neck: at(bones.neck), hand: at(bones.handL) });
+    }
+    return frames;
+  };
+  const standing = [at(bones.footL), at(bones.footR)];
+  const check = frames => {
+    const moving = frames.filter(f => f.p > .02 && f.p < .98);
+    for (const f of moving) {
+      assert.ok(f.lead.y < standing[0].y + .2 && f.trail.y < standing[1].y + .2, `no foot hops up (${f.p.toFixed(2)})`);
+      assert.ok(f.kneeR.z > f.hips.z && f.kneeL.z > f.hips.z, `her knees stay in front of her (${f.p.toFixed(2)})`);
+    }
+    assert.ok(moving.some(f => f.lead.y < -.05 && f.trail.y > 0), 'one foot is over the edge while the other still stands');
+    assert.ok(moving.every(f => !(f.trail.y < -.05 && f.lead.y > 0)), 'and always the same one');
+    assert.ok(Math.max(...moving.map(f => f.neck.z - f.hips.z)) > .15, 'she leans forward over her feet');
+    assert.ok(moving.some(f => f.hand.y < .1 && f.hips.y > .2), 'a hand is down before her hips are');
+  };
+  check(move(true));
+  assert.equal(pose.seatedBlend, 1);
+  check(move(true));
+  assert.equal(pose.seatedBlend, 0);
 });
 
 test('on a vehicle roof she sits upright, sways with the braking, and a knock lifts one hand', () => {

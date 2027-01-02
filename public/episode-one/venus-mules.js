@@ -1,7 +1,7 @@
 // Leopard mules for Venus, the pair that comes with her capri set: a pointed oval sole, one broad strap over the base
 // of her toes with a flat bow folded across it, and a slim black heel. See venus-heels.js.
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
-import { SOLE, build, stretch } from './venus-heels.js?v=baked-v1';
+import { SOLE, build, stretch } from './venus-heels.js?v=strap-v1';
 
 // Rows are as in SOLE.
 const OVAL = [
