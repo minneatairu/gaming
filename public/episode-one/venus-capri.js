@@ -1,6 +1,6 @@
 // Venus's capri set: a long-sleeved top with a high neck, and leggings that stop below her knee. It is drawn on her
 // skin where the print already is, leaving her hands, shins and feet in the same bronze as her face.
-import { clean } from './venus-hands.js?v=capri-v1';
+import { clean } from './venus-hands.js?v=hands-v1';
 
 const HEM = .665, WAIST = 1.335, BAND = .042; // Heights in the model's own units: below her knee, and the waistband's top and depth.
 const COLLAR = 1.772; // Of the high neck, in front; it is higher behind.

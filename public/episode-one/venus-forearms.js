@@ -4,7 +4,7 @@
 // The joints themselves, and every animation of them, stay as they were.
 //
 // Lengths are in the model's own units, measured along her arm from the elbow: her shoulder is behind it, her wrist ahead.
-import { clean, extend, ramp, reskin } from './venus-hands.js?v=capri-v1';
+import { clean, extend, ramp, reskin } from './venus-hands.js?v=hands-v1';
 
 export const START = -.155; // Where her own skin hands over, below her armpit.
 const AROUND = 40, EVERY = .006, BEND = .052;

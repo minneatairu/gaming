@@ -2,7 +2,7 @@
 // ball of her foot and under one heel, and sunk through it elsewhere. The underside of each is pressed flat onto it,
 // less and less further up, so the tops of her feet and toes stay as they were. Her skin there then bends exactly as
 // the shoe does. Her sisters share her model; only her own copy is changed.
-import { MIDDLE, SOLE, along, footSkin, soleHold } from './venus-heels.js?v=capri-v1';
+import { MIDDLE, SOLE, along, footSkin, soleHold } from './venus-heels.js?v=hands-v1';
 
 const SINK = .0008, MOST = .030; // How far her weight presses in, and the widest gap that is closed.
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };

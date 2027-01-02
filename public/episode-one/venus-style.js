@@ -1,5 +1,5 @@
-import { finishes, jewelryOptions, options } from './style-options.js?v=capri-v1';
-import { PRINT_SAMPLED } from './seamless-print.js?v=capri-v1';
+import { finishes, jewelryOptions, options } from './style-options.js?v=hands-v1';
+import { PRINT_SAMPLED } from './seamless-print.js?v=hands-v1';
 
 const storageKey = 'bbl.venus.style.v1';
 const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));

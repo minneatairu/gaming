@@ -242,8 +242,11 @@ export function holdFingers(fingers) {
 }
 
 const NAMES = ['index', 'middle', 'ring', 'pinky', 'thumb'];
-// How far each joint is curled, knuckle first, and how far the fingers are spread. For her thumb: in over her palm, then its two joints.
+// How far each joint is curled, knuckle first, and how far the fingers are spread. For her thumb: in over her palm, then its two joints;
+// `near` is how far it then swings in beside her first finger.
 export const POSES = {
+  // Hanging at her sides: fingers together, each a little more curled than the one before.
+  loose: { index: [9, 15, 7], middle: [13, 18, 8], ring: [17, 20, 9], pinky: [20, 21, 10], thumb: [6, 2, 8], spread: .3, near: 15 },
   flat: { index: [2, 3, 2], middle: [2, 3, 2], ring: [2, 4, 2], pinky: [2, 4, 2], thumb: [-4, 0, 2], spread: 1.25 },
   ledge: { index: [34, 26, 12], middle: [34, 28, 12], ring: [36, 28, 12], pinky: [38, 28, 12], thumb: [4, 8, 10], spread: 1 },
   grip: { index: [52, 62, 30], middle: [56, 64, 30], ring: [58, 64, 30], pinky: [60, 62, 28], thumb: [26, 26, 24], spread: .4 },
@@ -265,8 +268,8 @@ function setFingers(THREE, skeleton, inverses, hand, side, fingers) {
     const rest = bone.quaternion.clone();
     bone.userData.finger = {
       rest, which, joint: i,
-      poses: Object.fromEntries(Object.entries(POSES).map(([pose, { [name]: curl, spread }]) => {
-        const fan = i || name === 'thumb' ? 0 : FINGERS[name].fan * (spread - 1) * turn * -mirror;
+      poses: Object.fromEntries(Object.entries(POSES).map(([pose, { [name]: curl, spread, near = 0 }]) => {
+        const fan = i ? 0 : name === 'thumb' ? near * turn * mirror : FINGERS[name].fan * (spread - 1) * turn * -mirror;
         const made = new THREE.Quaternion().setFromAxisAngle(Z, fan).multiply(rest).multiply(new THREE.Quaternion().setFromAxisAngle(X, -(curl[i] - REST[name][i]) * turn));
         return [pose, made];
       })),
@@ -281,6 +284,33 @@ export function poseFingers(hand, pose, weight) {
   hand?.traverse?.(bone => { if (bone.userData?.finger) bone.quaternion.slerp(bone.userData.finger.poses[pose], Math.min(1, weight)); });
 }
 
+// How her arms hang, in degrees added to her clips, left and then right so that the two never match exactly: her right arm
+// comes in toward her side, and each hand drops from the wrist, turns its palm a little behind her, and bends in.
+const HANG = [{ arm: 0, drop: 6, turn: 26, bend: -2 }, { arm: 4, drop: 4, turn: 33, bend: -9 }];
+function hangArms(THREE, body, clip) {
+  const turn = Math.PI / 180, axis = (x, y, z, angle) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), angle * turn);
+  HANG.forEach((hang, which) => {
+    const side = which ? 'r' : 'l', mirror = which ? -1 : 1, { bones, boneInverses } = body.skeleton;
+    const find = name => bones.findIndex(bone => clean(bone.name) === name + side), arm = find('armstretch');
+    const before = new THREE.Quaternion(), after = axis(0, 1, 0, hang.turn * mirror).multiply(axis(0, 0, 1, hang.drop * mirror)).multiply(axis(1, 0, 0, -hang.bend));
+    const shoulder = bones.indexOf(bones[arm]?.parent);
+    if (shoulder >= 0) {
+      const ahead = new THREE.Vector3(0, 0, 1).transformDirection(boneInverses[shoulder]);
+      before.setFromAxisAngle(ahead, -hang.arm * mirror * turn);
+    }
+    for (const track of clip.tracks) {
+      const held = track.name === bones[arm]?.name + '.quaternion' ? 1 : track.name === bones[find('hand')]?.name + '.quaternion' ? 2 : 0;
+      if (!held) continue;
+      const q = new THREE.Quaternion();
+      track.values = track.values.slice();
+      for (let i = 0; i < track.values.length; i += 4) {
+        q.fromArray(track.values, i);
+        (held === 1 ? q.premultiply(before) : q.multiply(after)).toArray(track.values, i);
+      }
+    }
+  });
+}
+
 // What her clips did with her old fingers does not fit the new ones. Now they hang loose and stir a little.
 export function looseFingers(THREE, { body }, animations) {
   const bones = body.skeleton.bones.filter(bone => bone.userData.finger), names = new Set(bones.map(bone => bone.name));
@@ -288,12 +318,13 @@ export function looseFingers(THREE, { body }, animations) {
   return animations.map(clip => {
     const loose = clip.clone(), times = Array.from({ length: 17 }, (_, i) => clip.duration * i / 16);
     loose.tracks = loose.tracks.filter(track => !names.has(track.name.slice(0, track.name.lastIndexOf('.'))));
+    hangArms(THREE, body, loose);
     if (clip.duration > 0) for (const bone of bones) {
-      const { rest, which, joint } = bone.userData.finger, late = which * .7 + joint * .5 + (/r$/i.test(bone.name) ? 1.9 : 0);
+      const { poses: { loose: rest }, which, joint } = bone.userData.finger, late = which * .7 + joint * .5 + (/r$/i.test(bone.name) ? 1.9 : 0);
       const beats = Math.max(1, Math.round(clip.duration / 4.5)), most = (which === 4 ? 1.5 : 3.2) * Math.PI / 180;
       const values = times.flatMap(t => {
         const wave = Math.PI * 2 * beats * t / clip.duration;
-        return rest.clone().multiply(turn.setFromAxisAngle(X, most * (Math.sin(wave + late) + .4 * Math.sin(2 * wave + late * 1.7)))).toArray();
+        return rest.clone().multiply(turn.setFromAxisAngle(X, most * (/r$/i.test(bone.name) && which < 4 ? -.9 : 0) + most * (Math.sin(wave + late) + .4 * Math.sin(2 * wave + late * 1.7)))).toArray();
       });
       loose.tracks.push(new THREE.QuaternionKeyframeTrack(bone.name + '.quaternion', times, values));
     }

@@ -35,3 +35,10 @@ test('her soles bend with her shoes, under the ball of her foot only', () => {
   assert.equal(soleHold(-.15), 0);
   assert.ok(soleHold(-.035) > .4 && soleHold(-.035) < .6);
 });
+
+test('at rest her fingers hang together, each more curled than the last', () => {
+  const curl = name => POSES.loose[name].reduce((a, b) => a + b), four = ['index', 'middle', 'ring', 'pinky'].map(curl);
+  assert.ok(four.every((bend, i) => !i || bend > four[i - 1]), String(four));
+  assert.ok(four[3] < POSES.ledge.index.reduce((a, b) => a + b), 'looser than when she holds on to something');
+  assert.ok(POSES.loose.spread < .5 && POSES.loose.near > 0);
+});
