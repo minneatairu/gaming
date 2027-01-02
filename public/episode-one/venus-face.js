@@ -19,7 +19,8 @@ export function quietMouth(animations, gumBone = 'Bone013', bubble = .2) {
     quiet.tracks = quiet.tracks.filter(track => !MOUTH_BONE.test(track.name.slice(0, track.name.lastIndexOf('.'))));
     for (const track of quiet.tracks) {
       if (track.name !== gumBone + '.scale') continue;
-      const { values } = track, count = values.length / 3, small = Math.min(...values);
+      const { values } = track, count = values.length / 3, small = .0005; // Too small to see between her teeth.
+      for (let k = 0; k < values.length; k++) if (values[k] <= .006) values[k] = small;
       for (let from = 0; from < count;) {
         let to = from, peak = 0;
         while (to < count && values[to * 3] > .006) peak = Math.max(peak, values[to++ * 3]);
@@ -107,7 +108,7 @@ export function giveFace(THREE, body) {
       const side = Math.max(-1, Math.min(1, u / .028)), front = ramp(-.075, -.04, w);
       const corner = bell([Math.abs(u) - .034, .02], [v, .020]) * front, cheek = bell([Math.abs(u) - .050, .022], [v - .024, .022]) * front;
       const lip = bell([u, .030], [v, .013]) * front;
-      return [side * .0085 * corner, .0065 * corner + .003 * cheek + (share > .5 ? -.0004 : .0024) * lip, -.0045 * corner + .003 * cheek - .002 * lip];
+      return [side * .0085 * corner, (.0062 - .0020 * share) * corner + .003 * cheek + (share > .5 ? -.0068 : .0026) * lip, -.0045 * corner + .003 * cheek - .002 * lip];
     },
   };
 
@@ -182,7 +183,7 @@ export function createExpression(random = Math.random) {
 
       const wanted = blowing ? [.16 + .12 * Math.min(1, bubble), 1, 0]
         : popped && !still ? [.45, .25, 0]
-          : smiling && !still ? [.05, 0, 1]
+          : smiling && !still ? [.10, 0, 1]
             : [still ? 0 : .2 * bite, still ? 0 : .12 * bite, 0];
       const pace = blowing || popped ? 24 : 11;
       ['open', 'purse', 'smile'].forEach((name, k) => { state[name] += (wanted[k] - state[name]) * (1 - Math.exp(-step * pace)); });
@@ -213,11 +214,12 @@ function holdByHead(geometry, { bones }, head) {
 
 // Widths and heights from the middle of her mouth back: two incisors, a canine, two premolars and a molar.
 const TEETH = {
-  upper: [[.0102, .0145], [.0080, .0134], [.0086, .0142], [.0080, .0130], [.0080, .0126], [.0112, .0122]],
+  upper: [[.0106, .0172], [.0084, .0162], [.0088, .0170], [.0080, .0160], [.0080, .0156], [.0112, .0152]],
   lower: [[.0064, .0118], [.0070, .0118], [.0078, .0126], [.0080, .0116], [.0082, .0112], [.0112, .0110]],
 };
+const GAP = .0034; // Between her two front teeth.
 const ARCH = { upper: { out: -.0075, bend: 11 }, lower: { out: -.0100, bend: 12 } };
-const COLOURS = { tooth: [.78, .73, .64], gum: [.36, .10, .11], tongue: [.50, .13, .15], lip: [.16, .04, .045], deep: [.035, .008, .010] };
+const COLOURS = { tooth: [.80, .72, .58], gum: [.36, .10, .11], tongue: [.50, .13, .15], lip: [.16, .04, .045], deep: [.035, .008, .010] };
 
 function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
   const places = [], colours = [], index = [], moves = SHAPES.map(() => []), still = [0, 0, 0];
@@ -246,16 +248,16 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
     const { out, bend } = ARCH[row], down = row === 'upper' ? -1 : 1, moveOf = row === 'upper' ? () => fixed : onJaw;
     const tip = row === 'upper' ? -.0042 : -.0045, curve = u => out - bend * u * u;
     for (const side of [-1, 1]) {
-      let u = 0;
+      let u = row === 'upper' ? GAP / 2 : 0;
       for (const [n, [width, height]] of TEETH[row].entries()) {
         // Step along the arch by the width of the tooth.
         const slope = 2 * bend * (u + width * .4), along = 1 / Math.hypot(1, slope), centre = u + width * along / 2;
-        const turn = Math.atan(2 * bend * centre), deep = n < 2 ? .0026 : n < 3 ? .0034 : .0044, blunt = n === 2 ? .8 : .45;
+        const turn = Math.atan(2 * bend * centre), deep = n < 2 ? .0026 : n < 3 ? .0034 : .0044, blunt = n === 2 ? .8 : row === 'upper' ? .62 : .45;
         u += width * along;
-        sheet(8, 14, (i, j) => {
+        sheet(12, 18, (i, j) => {
           // From the root, a little narrower, to the biting edge, rounded over.
-          const turnBy = j * Math.PI * 2, h = Math.min(1, i * 1.02), round = Math.sqrt(Math.max(0, 1 - Math.max(0, (h - .72) / .28) ** 2.4)), wide = (.80 + .20 * Math.min(1, h * 1.7)) * (i === 1 ? 0 : .35 + .65 * round ** blunt);
-          const x = power(Math.cos(turnBy), .62) * width * .495 * wide, z = power(Math.sin(turnBy), .8) * deep * (1 - .45 * h) * (i === 1 ? 0 : .4 + .6 * round);
+          const turnBy = j * Math.PI * 2, h = Math.min(1, i * 1.02), round = Math.sqrt(Math.max(0, 1 - Math.max(0, (h - .66) / .34) ** 2.4)), wide = (.80 + .20 * Math.min(1, h * 1.7)) * (i === 1 ? 0 : .35 + .65 * round ** blunt);
+          const x = power(Math.cos(turnBy), .7) * width * .495 * wide, z = power(Math.sin(turnBy), .8) * deep * (1 - .45 * h) * (i === 1 ? 0 : .4 + .6 * round);
           const c = Math.cos(turn), s = Math.sin(turn);
           // The tooth's own face is tangent to the arch.
           return [side * (centre + x * c + z * s), tip - down * height * (1 - h), curve(centre) - deep * .6 - x * s + z * c];
@@ -264,11 +266,12 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
     }
     // Her gums: a ridge along the arch over the roots.
     const reach = .041;
-    sheet(44, 12, (i, j) => {
+    sheet(88, 12, (i, j) => {
       const u = (i * 2 - 1) * reach, turnBy = j * Math.PI * 2, slope = 2 * bend * u, long = Math.hypot(1, slope);
-      const scallop = .0010 * Math.cos(u / .0088 * Math.PI * 2), thick = .0036 + .0004 * Math.cos(turnBy * 2);
+      // It rises over each tooth and dips between them, most of all in the gap.
+      const scallop = -.0010 * Math.cos(u / .0096 * Math.PI * 2) - (row === 'upper' ? .0050 * bell([u, .0022]) : 0), thick = .0036 + .0004 * Math.cos(turnBy * 2);
       const z = Math.cos(turnBy) * thick, y = Math.sin(turnBy) * .0062;
-      return [u + slope / long * z, tip - down * ((row === 'upper' ? .0178 : .0160) + scallop) + y, curve(u) - .0024 + z / long];
+      return [u + slope / long * z, tip - down * ((row === 'upper' ? .0212 : .0160) + scallop) + y, curve(u) - .0024 + z / long];
     }, COLOURS.gum, moveOf, true);
   }
 
