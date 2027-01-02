@@ -1,5 +1,5 @@
-// The muscles of Venus's arms, to match the legs she stands on: a round shoulder, biceps and triceps, and a forearm that
-// is full below the elbow and tapers to her wrist. They only add to her arms' width; their length is set in venus-arms.js.
+// The muscles of Venus's arms, to match the legs she stands on: biceps and triceps, and a forearm that is full below the
+// elbow and tapers to her wrist. Her shoulders stay as narrow as she was modelled. They only add to her arms' width; their length is set in venus-arms.js.
 //
 // Places run along her arm from the elbow, in the model's own units: her shoulder joint is at -.357, her wrist at .28.
 import { patch, ramp } from './venus-mend.js?v=nape-v1';
@@ -7,7 +7,7 @@ import { patch, ramp } from './venus-mend.js?v=nape-v1';
 // Each swells from `from` to its fullest at `peak` and dies away by `to`, and is `high` there. `at` is the way it faces, in
 // degrees round her arm: 0 outward, 90 to the front, 180 toward her body. `tight` is how narrow it is.
 export const MUSCLES = {
-  shoulder: { from: -.42, peak: -.285, to: -.165, at: 5, tight: 1.1, high: .024 },
+  shoulder: { from: -.36, peak: -.235, to: -.140, at: 5, tight: 1.1, high: .009 },
   biceps: { from: -.265, peak: -.125, to: -.030, at: 100, tight: 1.6, high: .018 },
   triceps: { from: -.315, peak: -.185, to: -.055, at: -52, tight: 1.8, high: .016 },
   innerTriceps: { from: -.265, peak: -.140, to: -.035, at: -132, tight: 1.8, high: .012 },

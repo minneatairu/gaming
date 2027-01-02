@@ -4,10 +4,10 @@
 import { nailPolish } from './venus-hands.js?v=swing-v1';
 import { liveFace, mouthFinish } from './venus-face.js?v=baked-v1';
 import { createThongHeels } from './venus-heels.js?v=swing-v1';
-import { createSlingbacks } from './venus-slingbacks.js?v=swing-v1';
-import { createMules } from './venus-mules.js?v=swing-v1';
+import { createSlingbacks } from './venus-slingbacks.js?v=shoulders-v1';
+import { createMules } from './venus-mules.js?v=shoulders-v1';
 
-export const VENUS_URL = '/episode-one/venus.glb?v=swing-v1';
+export const VENUS_URL = '/episode-one/venus.glb?v=shoulders-v1';
 export const PARTS = ['nails', 'toe-polish', 'mouth', 'thong-heels', 'slingbacks', 'mules']; // Besides what she was modelled with.
 
 // Returns null for any other model. Her extra parts are taken out of it, for `dress` to put back once the rest has its materials.

@@ -22,7 +22,7 @@ export const SWING = [
   },
 ];
 // Her hips are wider than that person's, so her arms hang further out to pass them. Also how much her hand and palm turn.
-const CLEAR = [9, 9.5], GIRDLE = 3, WRIST = 3.5, ROLL = 6, CURL = 5;
+const CLEAR = [10.5, 11], GIRDLE = 3, WRIST = 3.5, ROLL = 6, CURL = 5;
 // How late her hand and fingers are, as a share of her stride.
 export const LATE = { hand: .06, finger: .13, joint: .025 };
 

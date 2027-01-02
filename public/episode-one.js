@@ -54,7 +54,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=baked-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=swing-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=shoulders-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -64,7 +64,7 @@ import {
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=controls-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { societyColorPresets } from '/episode-one/society-presets.js?v=bliss-v1';
-import { createSharedCharacterAssetStore, createSocietyEnsemble } from '/episode-one/society-characters.js?v=swing-v1';
+import { createSharedCharacterAssetStore, createSocietyEnsemble } from '/episode-one/society-characters.js?v=shoulders-v1';
 import { createSocietyPortraitCache } from '/episode-one/society-portraits.js?v=bliss-v1';
 import { createSocietyDevPreview } from '/episode-one/society-dev-preview.js?v=bliss-v1';
 
