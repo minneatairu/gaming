@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FUSSES, chooseFuss, swell } from '../public/episode-one/venus-fuss.js';
+import { FUSSES, chooseFuss } from '../public/episode-one/venus-fuss.js';
+import { swell } from '../public/episode-one/venus-limbs.js';
 import { createRingStack, PER_ARM } from '../public/episode-one/bangles.js';
 
 const seeded = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;

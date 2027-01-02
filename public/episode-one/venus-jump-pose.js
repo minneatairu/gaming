@@ -2,10 +2,10 @@ import { roofKnockLift } from './roof-knock.js';
 import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
-import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact, rimAhead } from './surface-contact.js?v=fuss-v1';
+import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact, rimAhead } from './surface-contact.js?v=lounge-v1';
 import { EDGE_SIT, edgeSitPose, footOverEdge } from './venus-edge-sit.js?v=swing-v1';
 import { CHAIR_FEET, CHAIR_SIT, chairSitPose, chairStep, createChairRest } from './venus-chair-sit.js?v=swing-v1';
-import { poseFingers } from './venus-hands.js?v=fuss-v1';
+import { poseFingers } from './venus-hands.js?v=lounge-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
 
@@ -66,7 +66,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random,
   let crossedLeg = 0, crossKeepHandsOnRoof = false;
   let swingPhase = 0, swingLead = 0, swingWeight = 0;
   let swingPeak = 1, swingModPhase = 0, swingFreq = SWING_FREQ_RAD;
-  let stretchWait = null, stretchHold = 0, stretch = 0, stretchSideways = false;
+  let lounging = false, stretchWait = null, stretchHold = 0, stretch = 0, stretchSideways = false;
   const stretchRise = .85, stretchRelease = 1;
   let runBlend = 0, runPhase = 0, runHop = 0;
   let age = 0, launch = 6.8, peak = 0, recovery = 0, intensity = 0;
@@ -442,6 +442,11 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random,
     get seatSelected() { return seatSelected; },
     get seated() { return seatBlend > .01; },
     get seatedBlend() { return seatBlend; },
+    // Whether her legs are still and both hands on the edge, and whether she is holding on against a jolt.
+    get legsResting() { return seatedLegMode === 'none' && stretch < .01; },
+    get bracing() { return braceHold > 0; },
+    // Something else has her legs, so she won't start to cross or swing them.
+    set lounging(value) { lounging = value; },
     get swingingLegs() { return seatedLegMode === 'swing' && swingWeight > .01; },
     get seatedGazeReady() { return seatSelected && seatBlend > .96 && stretch < .01; },
     get recovering() { return recovery > 0; },
@@ -517,7 +522,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random,
       if (!roofEdgeSeated) {
         stretchWait = null;
         stretch = 0;
-      } else if (seatBlend > .96 && balance?.speed > .12 && seatedLegMode !== 'swing' && !braceHold) {
+      } else if (seatBlend > .96 && balance?.speed > .12 && seatedLegMode !== 'swing' && !braceHold && !lounging) {
         stretchWait ??= roofStretchInterval();
         if (stretchWait > 0 && stretchWait <= delta) {
           stretchHold = 5 + random() * 3;
@@ -543,7 +548,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random,
       } else if (seatBlend > .96) {
         if (seatedLegMode === 'none') {
           if (!seatedLegWait) seatedLegWait = 3.5 + random() * 3;
-          seatedLegClock += delta;
+          seatedLegClock = lounging ? 0 : seatedLegClock + delta;
           if (seatedLegClock >= seatedLegWait) {
             const swingChance = reducedMotion
               ? 0

@@ -1,16 +1,17 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createVenusFuss } from './venus-fuss.js?v=fuss-v1';
-import { createBangles } from './bangles.js?v=fuss-v1';
-import { addCapri } from './venus-capri.js?v=fuss-v1';
-import { VENUS_URL, wakeVenus } from './venus-model.js?v=fuss-v1';
+import { createVenusLounge } from './venus-lounge.js?v=lounge-v1';
+import { createVenusFuss } from './venus-fuss.js?v=lounge-v1';
+import { createBangles } from './bangles.js?v=lounge-v1';
+import { addCapri } from './venus-capri.js?v=lounge-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=lounge-v1';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
-import { createArmDrift } from './venus-arm-drift.js?v=fuss-v1';
-import { createVenusClimb } from './venus-climb.js?v=fuss-v1';
+import { createArmDrift } from './venus-arm-drift.js?v=lounge-v1';
+import { createVenusClimb } from './venus-climb.js?v=lounge-v1';
 import { createVenusFall } from './venus-fall.js?v=push-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=fuss-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=lounge-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -880,6 +881,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       held.clear();
     }
     character.fuss?.restore();
+    character.lounge?.restore();
     getVehicleResponse()?.restore();
     headTracker.restorePose();
     character.climb?.restore();
@@ -1308,13 +1310,23 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
           toggleSeat || player.running ? 0 : (seatTransitioning ? 0.45 : 1) });
       if (!roofKnock.active) character.jumpPose?.holdHands?.();
     } else rideResponse?.reset();
+    // On an edge, she makes herself comfortable.
+    const perch = sittingEdge?.handSupports && !sittingEdge.feet && !sittingEdge.chair && character.jumpPose?.seated && !reducedMotion() ? sittingEdge : null;
+    if (character.lounge) {
+      character.lounge.update(step, {
+        seat: perch && { target: roofPointToWorld(perch), surface: worldSurface(perch.surfaceAt) },
+        settled: Boolean(character.jumpPose.seatedGazeReady) && !roofKnock.active && !knock && !character.jumpPose.bracing && levitationBlend < .01,
+        free: character.jumpPose.legsResting && !character.fuss?.doing, urgent: character.jumpPose.bracing,
+      });
+      character.jumpPose.lounging = character.lounge.claims;
+    }
     // With nothing better to do, she fixes her glasses, her jewellery, her hair, her shoes.
     const fussing = getThreatContext?.(), chased = Boolean(fussing?.encircled || fussing?.harassing);
     const free = Boolean(fussing?.enabled) && !chased && !reducedMotion() && !entranceCamera && levitationBlend < .01 && !motion.airborne && !motion.climbing &&
       !player.running && !knock && !roofKnock.active && !character.jumpPose?.recovering && !character.fall?.active && !(squatPose?.blend > .02);
     const settled = Boolean(character.jumpPose?.seatedGazeReady), rising = Boolean(character.jumpPose?.seated) && !settled;
     character.fuss?.update(step, {
-      idle: free && !rising && distance === 0 && !braking && (settled || !onRoofNow), able: free && !rising && (settled || !onRoofNow),
+      idle: free && !rising && distance === 0 && !braking && (settled || !onRoofNow) && character.lounge?.fussable !== false, able: free && !rising && (settled || !onRoofNow),
       seated: settled, mirrored: Boolean(getMirror?.()),
     });
     updateGlints(step);
@@ -1528,6 +1540,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
     character?.fuss?.cancel();
+    character?.lounge?.cancel();
     clearBriefingRidePose();
     idleBubble.restore();
     getVehicleResponse()?.reset();
@@ -1968,6 +1981,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
+      lounge: variant === 'B' && playerRoot ? createVenusLounge(THREE, playerRoot, motionVisual) : null,
       fuss: variant === 'B' && playerRoot ? createVenusFuss(THREE, playerRoot, motionVisual, { bangles }) : null,
       shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails, wear,
       shoeMakers: venus?.shoeMakers(silverEnvMap) ?? null,
