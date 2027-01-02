@@ -9,7 +9,7 @@ const JAW = { back: .105, up: .035, angle: 13 / 57.3 }; // Its hinge, from her m
 // A full smile: her lips' edges hang from its corners in two curves, the lower one a deep U. `corner` is how high
 // the corners rise and `upper` and `lower` how far each lip hangs below them in the middle; `wide` and `back` are
 // how far the corners are drawn out and round her face.
-const SMILE = { corner: .0120, upper: .0062, lower: .0165, wide: .0100, back: .0075 };
+const SMILE = { corner: .0116, upper: .0070, lower: .0160, wide: .0100, back: .0075 };
 const SHAPES = ['open', 'purse', 'smile'];
 const MOUTH_BONE = /^Bone_?\.?0(?:0[4-9]|1[0-2]|14)$/; // 013 is the one that blows the bubble up.
 
@@ -55,6 +55,8 @@ export function giveFace(THREE, body) {
   const beside = corners.map(() => new Set()), whole = triangles.filter(triangle => triangle.every(i => of.has(i)));
   for (const triangle of whole) for (const i of triangle) for (const other of triangle) if (of.get(i) !== of.get(other)) beside[of.get(i)].add(of.get(other));
 
+  smoothSkin(points, beside);
+
   // The edge of her lips, in order, split where they meet at either side.
   const edge = loop.map(i => of.get(i)), ends = [0, 0];
   edge.forEach((c, k) => {
@@ -75,7 +77,7 @@ export function giveFace(THREE, body) {
       for (let n = 0; n < 3; n++) points[c][n] += ((a[n] + b[n]) / 2 - now[k][n]) * amount;
     });
   }
-  edge.forEach(c => { const p = world(points[c]); for (const i of corners[c]) position.setXYZ(i, p.x, p.y, p.z); });
+  corners.forEach((copies, c) => { const p = world(points[c]); for (const i of copies) position.setXYZ(i, p.x, p.y, p.z); });
 
   // How far each corner follows her jaw: her chin and lower lip wholly, her upper lip and nose not at all,
   // and everything between shared out evenly.
@@ -126,7 +128,7 @@ export function giveFace(THREE, body) {
       const rise = (SMILE.corner - SMILE.upper * hang - meet) * (1 - share) + (SMILE.corner - SMILE.lower * hang - meet) * share;
       // Her lips go with their edges; the pull fades out over her cheeks and chin.
       const off = v > above ? v - above : v < below ? below - v : 0;
-      const pull = (1 - ramp(.008, .050, Math.hypot(off, Math.max(0, Math.abs(u) - half)))) * ramp(-.085, -.045, w);
+      const pull = (1 - ramp(.010, .058, Math.hypot(off, Math.max(0, Math.abs(u) - half)))) * ramp(-.085, -.045, w);
       const cheek = bell([Math.abs(u) - .050, .020], [v - .030, .020]) * ramp(-.085, -.045, w);
       return [Math.sign(u) * SMILE.wide * t ** 1.4 * pull, rise * pull + .002 * cheek, (-SMILE.back * t ** 3 - .0015 * (1 - t)) * pull + .004 * cheek];
     },
@@ -144,6 +146,13 @@ export function giveFace(THREE, body) {
   };
   const turned = ([u, v, w]) => [across.x * u + out.x * w, v, across.z * u + out.z * w];
   const was = facing(points), moves = {};
+  // Her own shading was scuffed beside her nose and round her lips, so it is taken afresh from her skin.
+  corners.forEach((copies, c) => {
+    const share = frontOf(points[c]);
+    if (!share || !beside[c].size) return;
+    const fresh = new THREE.Vector3(...turned(was[c].toArray())), n = new THREE.Vector3();
+    for (const i of copies) { n.fromBufferAttribute(normal, i).lerp(fresh, share).normalize(); normal.setXYZ(i, n.x, n.y, n.z); }
+  });
   const morphs = { position: [], normal: [] };
   for (const name of SHAPES) {
     const move = moves[name] = points.map((p, c) => shapes[name](p, jaw[c]));
@@ -178,6 +187,28 @@ export function giveFace(THREE, body) {
       };
     },
   };
+}
+
+// The front of her face, fading out before her jaw, ears and brow.
+const frontOf = ([u, v, w]) => ramp(-.075, -.045, w) * ramp(-.085, -.060, v) * ramp(.085, .060, v);
+
+// Evens out the small bumps in her cheeks and lips, and keeps the shape of her nose.
+function smoothSkin(points, beside) {
+  const loose = points.flatMap((p, c) => {
+    const nose = ramp(.046, .030, Math.abs(p[0] - .004)) * ramp(.022, .030, p[1]);
+    const lips = ramp(.052, .040, Math.abs(p[0])) * ramp(.030, .020, Math.abs(p[1]));
+    const share = frontOf(p) * (1 - .95 * nose) * (1 - .72 * lips);
+    return share > .01 && beside[c].size ? [[c, share / beside[c].size, [...beside[c]]]] : [];
+  });
+  const relax = amount => {
+    const now = points.map(p => [...p]);
+    for (const [c, share, others] of loose) for (let n = 0; n < 3; n++) {
+      let sum = 0;
+      for (const other of others) sum += now[other][n] - now[c][n];
+      points[c][n] += sum * share * amount;
+    }
+  };
+  for (let pass = 0; pass < 24; pass++) { relax(.6); relax(-.612); }
 }
 
 // What her mouth is doing, from how big her bubble is: chewing, blowing, and now and then a smile when it pops.
@@ -236,8 +267,8 @@ function holdByHead(geometry, { bones }, head) {
 // height, how far its edge sits short of the front teeth's, and how square its edge and its neck are (2 is an oval).
 const TEETH = {
   upper: [
-    [.0098, .0118, 0, 4.4, 2.5], [.0078, .0107, .0007, 3.6, 2.3], [.0082, .0124, 0, 2.3, 2.2],
-    [.0074, .0114, .0005, 2.8, 2.3], [.0072, .0110, .0007, 3.0, 2.4], [.0100, .0104, .0008, 3.4, 2.6],
+    [.0098, .0126, 0, 4.4, 2.5], [.0078, .0117, .0007, 3.6, 2.3], [.0082, .0136, 0, 2.3, 2.2],
+    [.0074, .0128, .0005, 2.8, 2.3], [.0072, .0126, .0007, 3.0, 2.4], [.0100, .0120, .0008, 3.4, 2.6],
   ],
   lower: [
     [.0058, .0088, 0, 3.4, 2.4], [.0064, .0088, 0, 3.2, 2.4], [.0072, .0098, -.0003, 2.1, 2.2],
@@ -245,7 +276,7 @@ const TEETH = {
   ],
 };
 const GAP = .0036; // Between her two front teeth.
-const ARCH = { upper: { out: -.0075, bend: 11 }, lower: { out: -.0100, bend: 12 } };
+const ARCH = { upper: { out: -.0045, bend: 12.5 }, lower: { out: -.0070, bend: 12 } };
 const COLOURS = { tooth: [.86, .79, .65], gum: [.44, .15, .15], tongue: [.50, .13, .15], lip: [.16, .04, .045], deep: [.035, .008, .010] };
 
 function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
@@ -274,7 +305,7 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
   for (const row of ['upper', 'lower']) {
     const { out, bend } = ARCH[row], down = row === 'upper' ? -1 : 1, moveOf = row === 'upper' ? () => fixed : onJaw;
     // The biting edges rise a little to either side, as a smile does.
-    const tip = u => (row === 'upper' ? -.0042 : -.0047) + 7 * u * u, curve = u => out - bend * u * u;
+    const tip = u => (row === 'upper' ? -.0042 + 7 * u * u : -.0052 + 3 * u * u), curve = u => out - bend * u * u;
     const between = [row === 'upper' ? 0 : null], middles = [];
     let u = row === 'upper' ? GAP / 2 : 0;
     for (const [n, [width, height, short, edge, neck]] of TEETH[row].entries()) {
@@ -300,10 +331,10 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
     }
     // Her gums lie just behind the faces of her teeth, so each tooth stands out of them in an arch, and come to
     // a point between every two. In the gap they come down the farthest.
-    const reach = .041, near = (list, v, width) => list.reduce((sum, at) => sum + (at === null ? 0 : bell([Math.abs(v) - at, width])), 0);
+    const reach = .037, near = (list, v, width) => list.reduce((sum, at) => sum + (at === null ? 0 : bell([Math.abs(v) - at, width])), 0);
     sheet(112, 16, (i, j) => {
       const v = (i * 2 - 1) * reach, turnBy = j * Math.PI * 2, slant = 2 * bend * v, long = Math.hypot(1, slant);
-      const low = .0068 - .0016 * near(between, v, .0011) - (row === 'upper' ? .0010 * bell([v, .0020]) : 0), high = .0250;
+      const low = .0076 - .0016 * near(between, v, .0011) - (row === 'upper' ? .0010 * bell([v, .0020]) : 0), high = .0250;
       const y = (low + high) / 2 + power(Math.sin(turnBy), .8) * (high - low) / 2;
       const z = power(Math.cos(turnBy), .7) * .0030 + .0005 * near(middles, v, .0028) * ramp(.007, .012, y);
       return [v + slant / long * z, tip(v) - down * y, curve(v) - .0046 + z / long];
@@ -319,7 +350,7 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
   // The inside of her mouth runs back from the edge of her lips, round her teeth, and closes behind them.
   const rings = [
     ({ at }) => at,
-    ({ at: [u, , w], upper }) => [u * 1.04, upper ? .019 : -.021, Math.min(w - .001, -.0035 - 9 * u * u)],
+    ({ at: [u, , w], upper }) => [u * 1.04, upper ? .019 : -.021, Math.min(w - .001, -.0035 - 15 * u * u)],
     ({ at: [u], upper }) => [u * 1.08, upper ? .024 : -.027, -.030 - 6 * u * u],
     ({ at: [u], upper }) => [u * .9, upper ? .020 : -.026, -.070],
     ({ at: [u], upper }) => [u * .2, upper ? .002 : -.006, -.084],
