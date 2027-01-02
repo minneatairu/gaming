@@ -52,9 +52,9 @@ import { createPerchShadow } from '/episode-one/perch-shadow.js?v=vehicle-motion
 import { createVanityMirror } from '/episode-one/vanity-mirror.js?v=mirror-reflection-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=venus-v1';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=shoes-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=venus-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=shoes-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,

@@ -1,7 +1,7 @@
-// Slingback pumps for Venus: a pointed shell and a strap behind her ankle in green leopard print, black piping and sole,
+// Slingback pumps for Venus: a pointed shell and a strap behind her ankle in leopard print, black piping and sole,
 // and a heel in whichever metal she is wearing. Fitted to her own feet like her other shoes; see venus-heels.js.
-import { seamlessPrint } from './seamless-print.js?v=venus-v1';
-import { SOLE, along, build, circle, stretch } from './venus-heels.js?v=venus-v1';
+import { seamlessPrint } from './seamless-print.js?v=shoes-v1';
+import { SOLE, along, build, circle, stretch } from './venus-heels.js?v=shoes-v1';
 
 // The sole runs on past her toes to a narrow squared point. Rows are as in SOLE.
 const POINTED = [
@@ -14,7 +14,7 @@ const TOPLINE = [[.0480, .0900], [.0440, .0720], [.0320, .0635], [.0110, .0615],
 const THROAT = TOPLINE[0][0], POINT = .2040, CREST = [.0822, .0315]; // How high the shell is at the throat and the point.
 const SLING = { end: -.1080, over: [-.1500, .3350], wide: .0080, thick: .0018 };
 const PIPING = .0017, CLEAR = .0030;
-const PRINT = '/venus/green.webp', REPEAT = 4.4; // Smaller spots than on her skin, to suit a shoe.
+const REPEAT = 4.4; // Smaller spots than on her skin, to suit a shoe.
 const METAL = 2; // The heel's place among the materials.
 
 export function createSlingbacks(THREE, body, shoes, envMap = null, ready = undefined) {
@@ -116,15 +116,30 @@ export function createSlingbacks(THREE, body, shoes, envMap = null, ready = unde
   }, { sole: POINTED, heel: [[0, 40, METAL]], reach: .42 });
   if (!geometry) return null;
   const black = new THREE.MeshStandardMaterial({ name: 'Black patent', color: '#08080a', roughness: .13, metalness: .25, envMap, envMapIntensity: .55, fog: false });
-  const map = new THREE.TextureLoader().load(PRINT, ready);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 4;
   const print = seamlessPrint(new THREE.MeshStandardMaterial({
-    name: 'Green leopard', map, roughness: .32, metalness: 0, envMap, envMapIntensity: .35, side: THREE.DoubleSide, fog: false,
+    name: 'Leopard', roughness: .32, metalness: 0, envMap, envMapIntensity: .35, side: THREE.DoubleSide, fog: false,
   }), REPEAT);
   const mesh = new THREE.SkinnedMesh(geometry, [black, print, shoes.material]);
   mesh.userData.metal = METAL;
+  const maps = new Map();
+  let wanted;
+  mesh.userData.finish = ({ texture }) => {
+    wanted = texture;
+    if (!maps.has(texture)) {
+      const map = new THREE.TextureLoader().load(texture, () => {
+        map.loaded = true;
+        if (wanted !== texture) return;
+        print.map = map; // Until now she kept the last print.
+        ready?.();
+      }, undefined, () => maps.delete(texture));
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.anisotropy = 4;
+      maps.set(texture, map);
+    }
+    const map = maps.get(texture);
+    if (map.loaded || !print.map) print.map = map;
+  };
   mesh.name = 'slingbacks';
   mesh.frustumCulled = false;
   mesh.castShadow = true;

@@ -25,11 +25,34 @@ export const options = {
   shoes: [
     { id: 'original', label: 'Original sandals', models: {} },
     // Made for her own feet when first chosen; see venus-heels.js.
-    { id: 'thong', label: 'Black thong heels', models: {}, made: 'thong' },
-    { id: 'slingback', label: 'Green leopard slingbacks', models: {}, made: 'slingback' }, // See venus-slingbacks.js.
+    { id: 'thong', label: 'Thong heels', models: {}, made: 'thong' },
+    { id: 'slingback', label: 'Leopard slingbacks', models: {}, made: 'slingback' }, // See venus-slingbacks.js.
     // Supply shoe-only GLBs per rig, e.g. { B: '/shoes/b.glb', Q: '/shoes/q.glb' }.
     // Export with matching mesh names, local space, bind pose and joint order.
   ],
+  // Finishes for one style of shoe each; see `finishes` below.
+  heels: [
+    { id: 'heels-black', label: 'Black heels', color: '#08080a' },
+    { id: 'heels-red', label: 'Red heels', color: '#9c0018' },
+    { id: 'heels-pink', label: 'Hot pink heels', color: '#f0207f' },
+    { id: 'heels-nude', label: 'Nude heels', color: '#b97b5e' },
+    { id: 'heels-white', label: 'White heels', color: '#ece9e2' },
+    { id: 'heels-green', label: 'Green heels', color: '#08602e' },
+    { id: 'heels-silver', label: 'Silver chrome heels', color: '#dfe3ea', chrome: true },
+    { id: 'heels-gold', label: 'Gold chrome heels', color: '#f0b94a', chrome: true },
+  ],
+  slingbacks: [
+    { id: 'slingbacks-green', label: 'Green leopard slingbacks', texture: '/venus/green.webp' },
+    { id: 'slingbacks-classic', label: 'Classic leopard slingbacks', texture: '/leopard-fur.png' },
+    { id: 'slingbacks-red', label: 'Red leopard slingbacks', texture: '/venus/red.webp' },
+    { id: 'slingbacks-cream', label: 'Cream leopard slingbacks', texture: '/venus/cream.webp' },
+  ],
+};
+
+// Which shoes each of those rows is for, and what the row is called. It is only shown while she wears them.
+export const finishes = {
+  heels: { shoes: 'thong', label: 'Shoe color' },
+  slingbacks: { shoes: 'slingback', label: 'Shoe print' },
 };
 
 export const jewelryOptions = [

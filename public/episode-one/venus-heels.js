@@ -272,8 +272,13 @@ export function createThongHeels(THREE, body, shoes, envMap = null) {
     }), true);
   });
   if (!geometry) return null;
-  const material = new THREE.MeshStandardMaterial({ name: 'Black patent', color: '#08080a', roughness: .13, metalness: .25, envMap, envMapIntensity: .55, fog: false });
+  const material = new THREE.MeshStandardMaterial({ name: 'Patent', color: '#08080a', roughness: .13, metalness: .25, envMap, envMapIntensity: .55, fog: false });
   const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.userData.finish = ({ color, chrome = false }) => {
+    material.color.set(color);
+    material.metalness = chrome ? 1 : .25;
+    material.envMapIntensity = chrome ? 1 : .55;
+  };
   mesh.name = 'thong-heels';
   mesh.frustumCulled = false;
   mesh.castShadow = true;
