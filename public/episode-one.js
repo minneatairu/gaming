@@ -28,7 +28,7 @@ import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v
 import { createDancePanel } from '/episode-one/dance-panel.js?v=dance-panel-v6';
 import { createHomeWorld } from '/episode-one/home-world.js?v=dance-panel-v6';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-biolab-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=body-width-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-biolab-v1';

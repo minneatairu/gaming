@@ -38,6 +38,7 @@ export function createStreetPlayer({
   solidBoxes = [],
   worldBounds = null,
   actorRadius = null,
+  bodyWidth = 0,
   stallRoofs = [],
   climbablePoles = [],
   platforms = [],
@@ -61,6 +62,9 @@ export function createStreetPlayer({
   const bodyRadius = Number.isFinite(actorRadius) && actorRadius > 0
     ? actorRadius
     : Math.max(0.19, 0.47 * cameraScale);
+  // Her hips and arms reach this far from her centre. Climbing and sitting use their own smaller checks.
+  const walkRadius = Math.max(bodyRadius, bodyWidth);
+  const vehicleMargin = bodyWidth ? Math.max(.08, bodyWidth - pedRadius()) : .08;
   const bounds = worldBounds ?? { west: -26, east: 26, south: -30, north: 151 };
   const normalizedSolids = [];
   const solidRows = new Map();
@@ -118,6 +122,7 @@ export function createStreetPlayer({
   let climb = null, poleClimb = null, poleJumpCarry = null, vault = null, roofJump = null;
   let gapJump = null, landingCarry = null, recentRoofSpeed = 0, nextLeapLead = 0;
   let jumpsLeft = 2, glideX = 0, glideZ = 0;
+  let wallSlide = null;
   let pace = { x: 0, z: 0, braking: false, reversing: false };
   const rest = () => { pace = { x: 0, z: 0, braking: false, reversing: false }; };
   const MAX_STEP_UP = 0.44;
@@ -798,7 +803,7 @@ export function createStreetPlayer({
   function clearVehicleSides(v, foot) {
     let p = player,
       [u, w] = roofLocal(v, p.x, p.z),
-      r = pedRadius() + 0.12,
+      r = pedRadius() + vehicleMargin + 0.04,
       c = Math.cos(v.a),
       s = Math.sin(v.a),
       hw = v.width / 2 + r,
@@ -843,8 +848,8 @@ export function createStreetPlayer({
     // A jump, landing or relocation can leave an actor partly inside a collider.
     // Let movement reduce that overlap while keeping entry into solid objects blocked.
     if (use3dSolids) {
-      const solidDepth = solidOverlapDepth(x, z, foot, allowStepUp);
-      if (solidDepth > 0 && solidDepth >= solidOverlapDepth(player.x, player.z, foot, allowStepUp)) return true;
+      const solidDepth = solidOverlapDepth(x, z, foot, allowStepUp, walkRadius);
+      if (solidDepth > 0 && solidDepth >= solidOverlapDepth(player.x, player.z, foot, allowStepUp, walkRadius)) return true;
     } else {
       if (worldBounds) {
         const out = Math.max(
@@ -883,7 +888,7 @@ export function createStreetPlayer({
         continue;
       }
       const gap = pedClearance(v, v.x, v.z, v.a, x, z);
-      if (gap < 0.08 && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
+      if (gap < vehicleMargin && gap <= pedClearance(v, v.x, v.z, v.a, player.x, player.z) + 1e-6) return true;
     }
     const depth = roofOverlap(x, z, foot);
     return depth > 0 && depth >= roofOverlap(player.x, player.z, foot);
@@ -2088,17 +2093,32 @@ export function createStreetPlayer({
       }
       if (stumble && (stumble.time += dt) >= STUMBLE_TIME) stumble = null;
     }
+    let slid = false;
     if (airX || airZ) {
       let nx = p.x + airX * dt,
         nz = p.z + airZ * dt,
         collisionFoot = Math.max(prevFoot, nextFoot);
       if (!blocked(nx, p.z, collisionFoot, quadruped, grounded)) p.x = nx;
-      else if (!quadruped) onVehicleCollision(nx, p.z, collisionFoot, Math.hypot(airX, airZ));
+      else if (!quadruped) slid = true, onVehicleCollision(nx, p.z, collisionFoot, Math.hypot(airX, airZ));
       if (!blocked(p.x, nz, collisionFoot, quadruped, grounded)) p.z = nz;
-      else if (!quadruped) onVehicleCollision(p.x, nz, collisionFoot, Math.hypot(airX, airZ));
+      else if (!quadruped) slid = true, onVehicleCollision(p.x, nz, collisionFoot, Math.hypot(airX, airZ));
     }
     constrainStep?.(p, ox, oz, oldAngle, Math.min(prevFoot, nextFoot),
       (x, z, foot) => blocked(x, z, foot, quadruped, grounded));
+    // Sliding along something, she turns to walk beside it instead of striding into it.
+    if (perspective !== 'third' || !(dx || dz) || !grounded || jumped || quadruped) wallSlide = null;
+    else {
+      if (slid) wallSlide = { x: dx, z: dz, ...wallSlide, hold: .2 };
+      else if (wallSlide && (wallSlide.hold -= dt) <= 0) wallSlide = null;
+      if (wallSlide) {
+        const blend = 1 - Math.exp(-14 * dt);
+        wallSlide.x += ((p.x - ox) / (v * dt) - wallSlide.x) * blend;
+        wallSlide.z += ((p.z - oz) / (v * dt) - wallSlide.z) * blend;
+        if (Math.hypot(wallSlide.x, wallSlide.z) > .25) {
+          p.a = angle(oldAngle + C(angle(Math.atan2(wallSlide.x, wallSlide.z) - oldAngle), -12 * dt, 12 * dt));
+        }
+      }
+    }
     // Exclude vehicle transport and collision corrections from walking distance.
     const distance = Math.hypot(p.x - ox, p.z - oz);
     p.vx = (p.x - ox) / dt;

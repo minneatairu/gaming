@@ -1,8 +1,8 @@
 import { drawIgunPlate, IGUN_BUS_RED, IGUN_PLATE_ASPECT, IGUN_PLATE_SCREWS } from './igun-vehicle-style.js?v=bolted-plates-v1';
 import { architectureScale } from './architecture-scale.js?v=expanded-spaces-v1';
-import { placeRearParking } from './rear-parking.js';
+import { placeRearParking } from './rear-parking.js?v=body-width-v1';
 import { createCupidTraffic } from './cupid-traffic.js?v=horn-yield-v1';
-import { createStreetPlayer } from './street-player.js?v=dance-panel-v6';
+import { createStreetPlayer } from './street-player.js?v=body-width-v1';
 import { createVehicleMotion } from './vehicle-motion.js?v=okada-v1';
 import { createHeightProfile } from './surface-contact.js?v=home-leopard-v1';
 import { createStreetNavigation } from './street-navigation.js?v=veranda-routing-v1';
@@ -83,6 +83,7 @@ function* buildIgunStreet(renderer, groundLevel, scale = 16.0, { transparentSky 
   renderer.resetState();
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   const VEHICLE_SCALE = 1.18;
+  const PLAYER_BODY_WIDTH = .42; // From her centre to the outside of her arms, in street metres.
   const PI = Math.PI,
     C = (v, a, b) => Math.max(a, Math.min(b, v)),
     rand = (a, b) => a + Math.random() * (b - a),
@@ -9369,8 +9370,6 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
   // Rear parking vehicles stay separate from the through-traffic fleet.
   const rearParking = placeRearParking(houses, obstacles).map((spot, index) => ({
     ...spot,
-    width: spot.type === 'bus' ? 1.86 : 1.38,
-    length: spot.type === 'bus' ? 4.15 : 2.45,
     scenery: true, lightsOff: true, travel: 0, v: 0, wait: 0, cooldown: 0,
     serviceLane: spot.x < 0 ? -17.4 : 20, pitch: 250,
     plateNumber: `${String(100 + index).padStart(5, '0')}`,
@@ -9801,6 +9800,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
       solidBoxes: playerSolidBoxes,
       worldBounds: playerBounds,
       actorRadius: playerNavigation.defaultRadius,
+      bodyWidth: PLAYER_BODY_WIDTH,
       roofBoxes: [],
       stallRoofs,
       climbablePoles,
@@ -9814,7 +9814,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
         if (speed < 3.2) return;
         for (const vehicle of [...traffic, ...rearParking]) {
           if (vehicle.remove || vehicle.extractionBike || footHeight >= (vehicle.type === 'bus' ? 2.2 : 1.98) * VEHICLE_SCALE - .1) continue;
-          if (pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, x, z) > .12) continue;
+          if (pedClearance(vehicle, vehicle.x, vehicle.z, vehicle.a, x, z) > .2) continue; // She stops up to .18 away.
           const now = performance.now();
           if (now - (vehicle.lastDamageContact || 0) < 420) return;
           vehicle.lastDamageContact = now;
@@ -11335,7 +11335,7 @@ gl_FragColor=vec4(clamp(colr,0.,1.)*vis,1.);}`;
     cinematicClinic, cinematicCamera, cinematicTrafficHeight, cinematicAvoidVehicle, setCinematicSightline,
     ...navigation,
     homeDoor, setAway,
-    collisionDebugGeometry: { buildingColliders, obstacles, entranceZ, playerRadius: playerNavigation.defaultRadius },
+    collisionDebugGeometry: { buildingColliders, obstacles, entranceZ, playerRadius: PLAYER_BODY_WIDTH },
     mapGeometry,
     clinicMapPosition: clinic ? navigation.mapPosition({
       x: clinic.x * scale,
