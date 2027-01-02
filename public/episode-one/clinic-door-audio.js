@@ -1,4 +1,4 @@
-// Procedural Web Audio synthesis for the Quadrupedal Clinic entrance doors:
+// Procedural Web Audio synthesis for the Restitution Biolab entrance doors:
 // realistic opening (latch release + hinge creak + air sweep),
 // controlled closing (hydraulic closer sweep + wooden stop + brass latch click),
 // and heavy door banging shut on Venus's initial entry (wood/frame slam + sub thud + glass/brass rattle).

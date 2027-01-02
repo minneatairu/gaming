@@ -6,7 +6,7 @@ import { INTRO_TIMING } from '../../public/episode-one/intro-cinematic';
 
 export type IntroCinematicPhase =
   | 'opening'
-  | 'repatriation'
+  | 'restitution'
   | 'venus'
   | 'sisterhood'
   | 'ambition'
@@ -557,11 +557,11 @@ export default function IntroCinematicOverlay({
   }, [confirmOption, decisionInteractive, selectOption]);
 
   // Shot-timed typography visibility windows synced cleanly to each shot's camera choreography.
-  const repatriationLocal = Math.max(0, state.time - INTRO_TIMING.repatriationStart);
-  const showRepatriation =
-    state.phase === 'repatriation' &&
-    repatriationLocal >= 0.25 &&
-    repatriationLocal <= INTRO_TIMING.repatriationDuration - 0.35;
+  const restitutionLocal = Math.max(0, state.time - INTRO_TIMING.restitutionStart);
+  const showRestitution =
+    state.phase === 'restitution' &&
+    restitutionLocal >= 0.25 &&
+    restitutionLocal <= INTRO_TIMING.restitutionDuration - 0.35;
 
   const venusLocal = Math.max(0, state.time - INTRO_TIMING.venusStart);
   const showVenusSubtitle =
@@ -588,7 +588,7 @@ export default function IntroCinematicOverlay({
     bronzeLocal <= INTRO_TIMING.bronzeDuration - 0.35;
 
   const textCue = state.phase === 'opening' ? 'opening'
-    : showRepatriation ? 'repatriation' : showVenusSubtitle ? 'venus'
+    : showRestitution ? 'restitution' : showVenusSubtitle ? 'venus'
     : showSisterhoodSubtitle ? 'sisterhood' : showAmbitionSubtitle ? 'ambition'
     : showBronzeSubtitle ? 'bronze' : showDecisionQuestion ? 'decision' : '';
   const playedTextCues = useRef(new Set<string>());
@@ -611,10 +611,10 @@ export default function IntroCinematicOverlay({
   }, []);
 
   const subtitleCue =
-    state.phase === 'repatriation'
+    state.phase === 'restitution'
       ? {
-          visible: showRepatriation,
-          text: 'All looted Benin Bronzes have been repatriated from Western museums to Igùn Street, Benin City.',
+          visible: showRestitution,
+          text: 'All looted Benin Bronzes have been restituted from Western museums to Igùn Street, Benin City.',
         }
       : state.phase === 'venus'
         ? {
@@ -634,7 +634,7 @@ export default function IntroCinematicOverlay({
             : state.phase === 'bronze'
               ? {
                   visible: showBronzeSubtitle,
-                  text: 'After all, repatriation is unconditional.',
+                  text: 'After all, restitution is unconditional.',
                 }
               : null;
 

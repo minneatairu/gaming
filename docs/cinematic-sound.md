@@ -1,6 +1,6 @@
 # Cinematic text sound
 
-Major text reveals request `venus-cinematic-text-cue` on the animation frame that first paints their visible state. The opening year, repatriation statement, Venus name, SB² mark, BBL ambition, unconditional statement and decision each receive one accent. Supporting words, counter digits and the player support count do not trigger repeated sounds. Replay re-arms the reveal cues; skipping never queues missed cues.
+Major text reveals request `venus-cinematic-text-cue` on the animation frame that first paints their visible state. The opening year, restitution statement, Venus name, SB² mark, BBL ambition, unconditional statement and decision each receive one accent. Supporting words, counter digits and the player support count do not trigger repeated sounds. Replay re-arms the reveal cues; skipping never queues missed cues.
 
 The funding mission uses a soft lead-in, one distinct low-frequency impact as the amount appears, and a quiet metallic accent as the selected portraits appear. Its previous repeated register clicks and completion chime are disabled in cinematic mode. Other uses of the counter keep their existing sound behavior.
 

@@ -277,7 +277,7 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   assert.doesNotMatch(venusFund, /<button|onClick|SisterhoodPortraitOval|fund-stage-bar-row|fund-beneficiary-detail|fund-receipt/);
 
   // Completion only triggers when ALL selected beneficiaries are funded (total proceeds >= dynamic target)
-  assert.match(venusFund, /if \(phase === "decision" && breakdown\.allFunded && !completionStarted\.current\)/);
+  assert.match(venusFund, /if \(phase === "complete" && breakdown\.allFunded && !completionStarted\.current\)/);
   assert.match(venusFund, /fundedBeneficiaries:\s*breakdown\.beneficiaries\.map/);
 
   // Prevent duplicate liquidation of the same Bronze within a playthrough (creditFund + EpisodeEntry)
@@ -318,7 +318,7 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   assert.match(episodeHud, /Leader of SB² \(Playable\)/);
   assert.match(episodeHud, /Fund SB²’s BBLs/);
 
-  // Timer stops when Chapter I completes (bblCinematic active or fundDialog phase === 'decision'/'complete')
+  // Timer stops when Chapter I completes (bblCinematic active or fundDialog phase === 'complete')
   const start = episodeOne.indexOf('function updateEpisodeTimecode() {');
   const fnSource = episodeOne.slice(start, episodeOne.indexOf('\n        }', start) + 10);
   const el = { textContent: '10:00', dataset: {}, setAttribute() {} };
@@ -329,7 +329,6 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
     sceneEntry: { getAttribute: () => 'false' },
     episodeStartedAt: 0,
     sceneTime: 65,
-    displayedEpisodeSeconds: -1,
     gameOver: false,
     bblCinematic: { active: false },
     fundDialog: { dataset: { phase: 'funding' } },
@@ -344,7 +343,7 @@ test('Phase 4A §1, §3, §6–7: HUD, dropdown, completion gating, and gameplay
   assert.equal(el.textContent, '08:55');
 
   // Completing the mission freezes the displayed timer even as sceneTime advances
-  ctx.fundDialog.dataset.phase = 'decision';
+  ctx.fundDialog.dataset.phase = 'complete';
   ctx.sceneTime = 180;
   ctx.updateEpisodeTimecode();
   assert.equal(el.textContent, '08:55', 'timer must stop once Chapter I mission completes');

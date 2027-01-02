@@ -17,7 +17,6 @@ function formatApproaching(value) {
   if (value.hasUnlock && !value.upgradeActive) return 'CUPID closing in — activate your unlocked power-up on the right (1–3).';
   if (value.idle) return 'CUPID approaching — move with WASD/arrows or hold Shift to sprint.';
   if (value.nearVehicle) return 'CUPID nearby — press G near a reachable roof edge to climb.';
-  if (value.variant === 'Q' && value.canDoubleHop) return 'CUPID ahead — double-tap Space mid-air to flip right over them.';
   if (value.canSprint) return 'CUPIDs approaching — hold Shift to sprint away.';
   return 'CUPIDs closing in — weave wide or jump onto a passing vehicle.';
 }
@@ -42,12 +41,8 @@ const messages = {
   unlock: ['success', text => text, 6000],
   replenished: ['success', name => `${name} replenished.`, 6000],
   approaching: ['warning', formatApproaching, 18000],
-  encircled: ['warning', value => value?.variant === 'Q'
-    ? 'Ring around Venus! Press Space to leap out of the CUPID circle.'
-    : 'Ring around Venus! Press Space + move to jump out of the CUPID circle.', 12000],
-  guardingItem: ['warning', value => value?.variant === 'Q'
-    ? 'CUPIDs are blocking a Bronze! Press Space to leap over them.'
-    : 'CUPIDs are blocking a Bronze! Press Space + move to jump over them.', 14000],
+  encircled: ['warning', 'Ring around Venus! Press Space + move to jump out of the CUPID circle.', 12000],
+  guardingItem: ['warning', 'CUPIDs are blocking a Bronze! Press Space + move to jump over them.', 14000],
   escapedRing: ['success', 'Jumped free of the CUPID circle!', 16000],
   breachedRing: ['success', 'Leapt right past the CUPID blockade!', 16000],
   wrong: ['warning', text => text],

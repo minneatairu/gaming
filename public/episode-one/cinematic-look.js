@@ -2,7 +2,7 @@
 // street and Three.js scene have been composited, before DOM UI is painted.
 export const CINEMATIC_LOOK_PRESETS = Object.freeze({
   opening: { contrast: 0.075, black: 0.025, warmth: 0.018, highlight: 0.075 },
-  repatriation: { contrast: 0.085, black: 0.025, warmth: 0.023, highlight: 0.08 },
+  restitution: { contrast: 0.085, black: 0.025, warmth: 0.023, highlight: 0.08 },
   venus: { contrast: 0.055, black: 0.015, warmth: 0.012, highlight: 0.095 },
   sisterhood: { contrast: 0.07, black: 0.02, warmth: 0.018, highlight: 0.085 },
   ambition: { contrast: 0.08, black: 0.025, warmth: 0.015, highlight: 0.08 },

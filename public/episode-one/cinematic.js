@@ -26,5 +26,5 @@ export const bblShots = Object.freeze({
   title: 1.35, silence: 0.4, reveal: 2.2, orbit: 2.6,
   lapseSpeed: 7, cameraResponse: 6,
   orbitAngle: 0.95, orbitRadius: 20, tickStart: 0.44, tickEnd: 0.065,
-  ambienceFloor: 0.09, returnDuration: 0.6,
+  ambienceFloor: 0.09, heldReach: 3, heldPull: 3,
 });

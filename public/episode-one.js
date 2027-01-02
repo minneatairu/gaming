@@ -2,21 +2,21 @@ import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS 
 import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
 import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=controls-v1';
-import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=epic-v2';
+import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=restitution-biolab-v1';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
 import { createBangleAudio } from '/episode-one/bangle-audio.js?v=sliding-bangles-v1';
-import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=realistic-door-v1';
-import { createClinicDoor } from '/episode-one/clinic-door.js?v=quadrupedal-clinic-v1';
+import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=restitution-biolab-v1';
+import { createClinicDoor } from '/episode-one/clinic-door.js?v=restitution-biolab-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=bronze-surfaces-v1';
-import { createCinematicLook } from '/episode-one/cinematic-look.js?v=soft-shadows-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=restitution-biolab-v1';
+import { createCinematicLook } from '/episode-one/cinematic-look.js?v=restitution-biolab-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY, motorcycles, setMotorcycleReflections } from '/episode-one/briefing-motorcycle.js?v=home-leopard-v1';
-import { createAuctionChances } from '/episode-one/auction-chances.js?v=sb2-phase4a-v1';
-import { createNotifications } from '/episode-one/notifications.js?v=controls-v1';
+import { createAuctionChances } from '/episode-one/auction-chances.js?v=restitution-biolab-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=restitution-biolab-v1';
 import { hintText, keyLabel } from '/episode-one/input-labels.js?v=controls-v1';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=blue-signs-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=notification-feed-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=restitution-biolab-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=restitution-biolab-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=story-radio-v1';
@@ -28,10 +28,10 @@ import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v
 import { createDancePanel } from '/episode-one/dance-panel.js?v=dance-panel-v6';
 import { createHomeWorld } from '/episode-one/home-world.js?v=dance-panel-v6';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=dance-panel-v6';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=restitution-biolab-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
-import { createTacticalMap } from '/episode-one/tactical-map.js?v=bronze-circles-v1';
+import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-biolab-v1';
 import { createHeelClick } from '/episode-one/heel-click.js?v=surface-foley-v1';
 import { createCastLighting } from '/episode-one/cast-lighting.js';
 import { createPopulation } from '/episode-one/population.js?v=hud-hierarchy-v1';
@@ -351,8 +351,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const episodeTimecode = document.getElementById('episode-timecode');
         const chapterTimer = createChapterTimer();
         let episodeStartedAt = null;
-        let displayedEpisodeSeconds = -1;
-        let chapterOneIncorrectSelections = 0;
         let chapterOneElapsedSeconds = 0;
         
         const scene = new THREE.Scene();
@@ -507,7 +505,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 !auctionChances ||
                 highValueExtraction.isCarrying() ||
                 auctionChances.remainingCount() > 0 ||
-                fundDialog.dataset.phase === 'decision' ||
                 fundDialog.dataset.phase === 'complete'
             ) {
                 return;
@@ -607,7 +604,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 exploring ||
                 gameOver ||
                 bblCinematic?.active ||
-                fundDialog.dataset.phase === 'decision' ||
                 fundDialog.dataset.phase === 'complete'
             ) {
                 return false;
@@ -647,12 +643,12 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         window.addEventListener('venus-auction-round-advanced', () => {
             roundAdvancePending = false;
             if (tutorial.suspended || !auctionPanel || exploring || gameOver ||
-                fundDialog.dataset.phase === 'decision' || fundDialog.dataset.phase === 'complete') {
+                fundDialog.dataset.phase === 'complete') {
                 return;
             }
             window.requestAnimationFrame(() => {
                 if (tutorial.suspended || !auctionPanel || exploring || gameOver ||
-                    fundDialog.dataset.phase === 'decision' || fundDialog.dataset.phase === 'complete') {
+                    fundDialog.dataset.phase === 'complete') {
                     return;
                 }
                 const nextRaw = auctionPanel.dataset.pickups;
@@ -686,7 +682,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 notify('extractionPending');
                 return false;
             }
-            if (bblCinematic?.active || fundDialog.dataset.phase === 'decision') return false;
+            if (bblCinematic?.active || fundDialog.dataset.phase === 'complete') return false;
             const result = auctionChances.select(lot.id);
             if (result.kind === 'ignored') return false;
             if (result.kind === 'collected') {
@@ -711,9 +707,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
             const { chances } = result;
             window.dispatchEvent(new CustomEvent('venus-bronze-incorrect-attempt', { detail: { id: lot.id } }));
-            if (fundDialog.dataset.phase !== 'factory' && fundDialog.dataset.phase !== 'complete') {
-                chapterOneIncorrectSelections += 1;
-            }
             const count = renderChances(chances);
             notify('wrong', `Incorrect RB² — ${count}.`);
             window.clearTimeout(wrongItemTimer);
@@ -765,17 +758,24 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (beneficiaries) params.set('beneficiaries', beneficiaries);
             return params.toString();
         };
-        document.getElementById('auction-try-again').addEventListener('click', () => {
+        const reloadAt = hash => {
             const url = new URL(window.location.href);
-            url.hash = buildChapterRetryHash();
+            url.hash = hash;
             window.history.replaceState(window.history.state, '', url);
             window.location.reload();
-        });
+        };
+        const replayGame = () => reloadAt(buildChapterRetryHash());
+        const returnToTitle = () => {
+            highValueExtraction.reset();
+            try {
+                window.sessionStorage.removeItem('sb2-active-mission-v1');
+            } catch {}
+            reloadAt('');
+        };
+        document.getElementById('auction-try-again').addEventListener('click', replayGame);
         const fundDialog = sceneRoot.querySelector('#fund-decision');
-        const chapterTwoTitle = sceneRoot.querySelector('#chapter-two-title');
-        let chapterTwoPending = false, chapterTwoStarted = false;
-        window.addEventListener('venus-pause', () => { if (chapterTwoTitle) chapterTwoTitle.style.animationPlayState = 'paused'; });
-        window.addEventListener('venus-resume', () => { if (chapterTwoTitle) chapterTwoTitle.style.animationPlayState = 'running'; });
+        const storyEnding = sceneRoot.querySelector('#story-ending');
+        let storyEnded = false;
         const pickupAmount = document.getElementById('bronze-pickup-amount');
         let pickupAmountTimer;
         const guidanceElement = document.getElementById('mission-guidance');
@@ -795,7 +795,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') behaviorCoach.record('sprint');
             if (event.code === 'KeyV') behaviorCoach.record('switchCamera');
             if (event.code === 'Space') {
-                if (idiaPlayer?.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
                 behaviorCoach.record('jump');
             }
         });
@@ -804,7 +803,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (!btn) return;
             if (btn.dataset.playerAction === 'run') behaviorCoach.record('sprint');
             if (btn.dataset.playerAction === 'jump') {
-                if (idiaPlayer?.variant === 'Q' && idiaPlayer.jumping && !idiaPlayer.ride) behaviorCoach.record('doubleHop');
                 behaviorCoach.record('jump');
             }
             if (btn.dataset.playerAction === 'view') behaviorCoach.record('switchCamera');
@@ -862,11 +860,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
             if (!detail.practice) { addBallToCollectionVehicle(); addFrancBundles(detail.amountUSD); }
             pickupAmount.textContent = detail.amount;
-            pickupAmount.toggleAttribute('data-funding-outcome', Boolean(detail.outcome) && !settings.reduced);
             clearTimeout(pickupAmountTimer);
             pickupAmountTimer = window.setTimeout(() => {
                 pickupAmount.textContent = '';
-                pickupAmount.removeAttribute('data-funding-outcome');
             }, 1800);
             const chime = playPickupChime();
             if (detail.practice) { practiceChimeNodes = chime || []; return; }
@@ -878,9 +874,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 devBalanceStats.beneficiaryProgress = detail.beneficiaryProgress;
             }
             logDevBalanceTelemetry('bronze-liquidated');
-            if (fundDialog.dataset.phase === 'decision') return;
-            notify('sale', detail.progressMessage);
             if (fundDialog.dataset.phase === 'complete') return;
+            notify('sale', detail.progressMessage);
             if (Array.isArray(detail.fundedBeneficiaries) && detail.fundedBeneficiaries.length) {
                 let queuedIndex = 0;
                 notices.enqueue('beneficiaryFunded', detail.fundedBeneficiaries, {
@@ -1549,7 +1544,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 !introCinematic?.active &&
                 !(typeof bblCinematic !== 'undefined' && bblCinematic?.active) &&
                 sceneEntry.getAttribute('aria-hidden') !== 'true' &&
-                fundDialog?.dataset.phase !== 'decision' &&
                 fundDialog?.dataset.phase !== 'complete' &&
                 !fundDialog?.open &&
                 !gameOverDialog?.open
@@ -1960,7 +1954,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             track: trackSceneAudioNode,
             enabled: globalVolume > 0 && !document.hidden && sceneEntry.isConnected &&
                 (!isPaused || introReplay?.open) && (!isInfoModalOpen() || introReplay?.open) &&
-                Boolean(introCinematic?.active || briefingAudio() || (chapterTwoTitle && !chapterTwoTitle.hidden)),
+                Boolean(introCinematic?.active || briefingAudio()),
         }));
         window.addEventListener('venus-cinematic-text-cue', event => {
             cinematicTextAudio.play(event.detail?.cue, event.detail?.owner);
@@ -3078,7 +3072,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
         function updateEpisodeTimecode() {
             const isCompleted = gameOver || Boolean(bblCinematic?.active) ||
-                fundDialog?.dataset?.phase === 'decision' || fundDialog?.dataset?.phase === 'complete';
+                fundDialog?.dataset?.phase === 'complete';
             if (exploring || !episodeTimecode || sceneEntry?.getAttribute('aria-hidden') === 'true') return;
             if (episodeStartedAt === null) {
                 episodeStartedAt = sceneTime;
@@ -3088,23 +3082,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 document.getElementById('controls-container')?.classList.add('visible');
                 showGoal('listen');
             }
-            const elapsedSeconds = (fundDialog?.dataset?.phase === 'factory' || fundDialog?.dataset?.chapter === '2')
-                ? Math.max(0, Math.floor(sceneTime - episodeStartedAt)) : Math.floor(chapterTimer.elapsed);
-            episodeTimecode.dataset.elapsedSeconds = String(elapsedSeconds);
-            if (isCompleted) return;
-            if (fundDialog?.dataset?.phase !== 'factory') {
-                renderChapterTimer(episodeTimecode, chapterTimer);
-                return;
-            }
-            // Chapter II retains the existing elapsed clock, without a time limit.
-            episodeTimecode.dataset.urgency = 'normal';
-            episodeTimecode.dataset.running = 'false';
-            episodeTimecode.setAttribute('aria-label', 'Elapsed time');
-            if (elapsedSeconds === displayedEpisodeSeconds) return;
-            displayedEpisodeSeconds = elapsedSeconds;
-            const minutes = Math.floor(elapsedSeconds / 60);
-            const seconds = elapsedSeconds % 60;
-            episodeTimecode.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            episodeTimecode.dataset.elapsedSeconds = String(Math.floor(chapterTimer.elapsed));
+            if (!isCompleted) renderChapterTimer(episodeTimecode, chapterTimer);
         }
 
         const loader = new GLTFLoader();
@@ -3370,7 +3349,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     !bblCinematic?.active &&
                     !sb2DevPreview?.active &&
                     !cameraFocusTransition &&
-                    fundDialog.dataset.phase !== 'decision' &&
                     fundDialog.dataset.phase !== 'complete',
                 );
                 return venusThreatContext;
@@ -3460,7 +3438,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }),
             canEnter: () => cupidEntranceComplete && !tutorial.suspended && !gameOver && !idiaPlayer.ride && !idiaPlayer.presenting &&
                 !fundDialog.open && !denialCinematic?.active && !cameraFocusTransition &&
-                fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
+                fundDialog.dataset.phase !== 'complete',
             // Nothing is shown over the white: what belongs on screen fades in once Venus can be seen.
             onVeil: veiled => {
                 sceneRoot.toggleAttribute('data-crossing', veiled);
@@ -3717,7 +3695,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
 
             // 2. Benin Bronzes within liquidation / discovery marking reach.
-            if (!exploring && !highValueExtraction.isCarrying() && updateFundPickups && fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
+            if (!exploring && !highValueExtraction.isCarrying() && updateFundPickups && fundDialog.dataset.phase !== 'complete') {
                 const nearbyBronzes = updateFundPickups.getNearbyCandidates?.(actorPos, tutorial.suspended ? tutorialBronze?.id : auctionPanel.dataset.announcing, 11.5) ?? [];
                 // const secondaryKey = gameplayInputMode === 'gamepad' ? 'X' : 'F';
                 for (const item of nearbyBronzes) {
@@ -4393,7 +4371,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
 
         function updateClinicMarker() {
             if (!clinicMarker || !clinicLocal) return;
-            // Generous margin lets the Quadrupedal Clinic text label glide cleanly across the clipped edge.
+            // Generous margin lets the Restitution Biolab text label glide cleanly across the clipped edge.
             const { left, top, visible } = minimapCartography.project(clinicLocal.x, clinicLocal.z, 32);
             clinicMarker.hidden = !visible;
             if (!visible) return;
@@ -5161,28 +5139,25 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }, 2000);
         }
 
-        function resumeChapterTwoGameplay() {
-            if (!chapterTwoPending || chapterTwoStarted || gameOver) return false;
-            chapterTwoPending = false;
-            chapterTwoStarted = true;
-            if (chapterTwoTitle) {
-                sceneRoot.dataset.chapterTwoIntro = 'true';
-                window.dispatchEvent(new Event('venus-chapter-intro'));
-                chapterTwoTitle.hidden = false;
-                chapterTwoTitle.style.animationPlayState = isPaused ? 'paused' : 'running';
-                cinematicTextAudio.play('mission', 'chapter-two');
-                sceneTimeout(() => {
-                    chapterTwoTitle.hidden = true;
-                    delete sceneRoot.dataset.chapterTwoIntro;
-                    revealChapterHud();
-                }, 3200);
-            } else revealChapterHud();
-            if (!isPaused && !isInfoModalOpen()) {
-                resumeAudioContext();
-                window.dispatchEvent(new Event('venus-resume'));
-            }
-            return true;
+        /** The game ends on the clinic's reveal: the last shot stays up behind the closing menu. */
+        function endStory() {
+            if (storyEnded || gameOver) return;
+            storyEnded = true;
+            notices.clear();
+            behaviorCoach.clear();
+            missionGuidance.hide();
+            interactionPrompts.hide();
+            idiaPlayer?.clearInput?.();
+            controls.enabled = false;
+            window.dispatchEvent(new Event('venus-game-over'));
+            sceneRoot.dataset.storyEnded = 'true';
+            storyEnding.showModal();
+            storyEnding.querySelector('button')?.focus({ preventScroll: true });
         }
+        storyEnding?.addEventListener('cancel', event => event.preventDefault());
+        storyEnding?.addEventListener('keydown', event => event.stopPropagation());
+        storyEnding?.addEventListener('ending-play-again', replayGame);
+        storyEnding?.addEventListener('ending-back-to-title', returnToTitle);
 
         function updateExtractionRecognition(delta) {
             const beat = extractionRecognition;
@@ -5209,7 +5184,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
         }
         function startBblCinematic(event) {
-            if (gameOver) return;
+            if (gameOver || storyEnded) return;
             if (extractionRecognition) {
                 if (extractionRecognition.stage !== 'beat') {
                     extractionRecognition.stage = 'beat'; extractionRecognition.elapsed = 0; extractionRecognition.event = event;
@@ -5232,13 +5207,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 devBalanceStats.beneficiaryProgress = completionDetail.fundedBeneficiaries;
             }
             logDevBalanceTelemetry('chapter-one-complete');
-            const dispatchCompletionReady = () => fundDialog.dispatchEvent(new CustomEvent('bbl-completion-ready', {
-                detail: {
-                    elapsedSeconds: chapterOneElapsedSeconds,
-                    incorrectSelections: chapterOneIncorrectSelections,
-                    fundedBeneficiaries: completionDetail?.fundedBeneficiaries ?? [],
-                },
-            }));
             encirclement?.reset(guards);
             let visibleCupids = 0;
             for (const guard of guards) {
@@ -5249,7 +5217,6 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
             if (pickupAmountTimer) clearTimeout(pickupAmountTimer);
             pickupAmount.textContent = '';
-            pickupAmount.removeAttribute('data-funding-outcome');
             notices.clear();
             interactionPrompts.hide();
             window.dispatchEvent(new Event('venus-pause'));
@@ -5294,31 +5261,15 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 interactionPrompt: interactionPrompts,
                 clinicDoor: permanentClinicDoor,
                 lighting: { get: () => streetBlackout, set: applyStreetPower },
-                onReady: dispatchCompletionReady,
-                onRestore: () => {
-                    selectedIdia = 'Q';
-                    alternatePlayer = null;
-                    if (idiaRosterItem) setIdiaLabel(idiaRosterItem.querySelector('.roster-name'), idiaName());
-                },
+                onReady: endStory,
             });
             bblCinematic.start();
-            // If the clinic is unavailable, use the same automatic chapter handoff.
-            if (!bblCinematic.active) dispatchCompletionReady();
+            // If the clinic is unavailable, the game still ends here.
+            if (!bblCinematic.active) endStory();
         }
         fundDialog.addEventListener('bbl-completion-start', startBblCinematic);
-        fundDialog.addEventListener('bbl-completion-exit', ({ detail }) => {
-            if (detail.choice !== 'INVEST' || chapterTwoPending || chapterTwoStarted) return;
-            chapterTwoPending = true;
-            if (auctionChances) {
-                renderChances(auctionChances.resetChances());
-                window.clearTimeout(wrongItemTimer);
-                selectionWarning.hidden = true;
-            }
-            bblCinematic?.exit();
-            if (!bblCinematic?.active) resumeChapterTwoGameplay();
-        });
         window.addEventListener('keydown', event => {
-            if (!bblCinematic?.active || fundDialog.open || event.key === 'Tab') return;
+            if (!bblCinematic?.active || fundDialog.open || storyEnding?.open || event.key === 'Tab') return;
             if (event.target?.id === 'bbl-skip' && ['Enter', ' '].includes(event.key)) return;
             if (bblCinematic.awaitingEntrance && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
                 if (event.code === 'KeyE' ||
@@ -5480,17 +5431,19 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 return;
             }
             // React can commit the funded state before the one-shot completion event is observed.
-            if (fundDialog.dataset.phase === 'decision' && !bblCinematic?.active && !fundDialog.open) {
+            if (fundDialog.dataset.phase === 'complete' && !storyEnded && !bblCinematic?.active && !fundDialog.open) {
                 startBblCinematic();
+            }
+            if (storyEnded && !bblCinematic?.active) {
+                clock.getDelta();
+                renderEpisodeFrame();
+                return;
             }
             if (bblCinematic?.active) {
                 missionGuidance.hide();
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
-                if (bblCinematic.restoring) {
-                    bblCinematic.restore(delta);
-                    if (!bblCinematic.active) resumeChapterTwoGameplay();
-                } else if (!fundDialog.open) {
+                if (!fundDialog.open) {
                     if (bblCinematic.awaitingEntrance) pollWaitingGamepad();
                     bblCinematic.update(delta);
                     street.advanceTraffic(delta * bblCinematic.speed, idiaPlayer.visibleModel?.position,
@@ -5614,7 +5567,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             encirclement.update({
                 delta: Math.min(delta, 0.1),
                 active: !tutorial.suspended && !exploring && cupidEntranceComplete && Boolean(idiaPlayer.visibleModel) && !idiaPlayer.presenting &&
-                    fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
+                    fundDialog.dataset.phase !== 'complete',
                 guards,
                 venusPos: idiaPlayer.visibleModel?.position ?? null,
                 venusFootHeight: idiaPlayer.footHeight,
@@ -5637,7 +5590,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             }
             cupidRingAudio.update({
                 active: !tutorial.suspended && encirclement.isTrapped() && !exploring && !isPaused && !isInfoModalOpen() &&
-                    fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete',
+                    fundDialog.dataset.phase !== 'complete',
                 dt: Math.min(delta, 0.1),
                 guardCount: encirclement.count,
                 reducedMotion: settings.reduced,
@@ -5752,7 +5705,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     attemptAuctionPickup, undefined,
                     null,
                     (sceneEntry.dataset.restitutionFm === 'on' ? auctionChances.unlockedIds() : auctionChances.valid.map(lot => lot.id)), { bronzeHead });
-                if (fundDialog.dataset.phase !== 'decision' && fundDialog.dataset.phase !== 'complete') {
+                if (fundDialog.dataset.phase !== 'complete') {
                     updateFundPickups(idiaPlayer.visibleModel.position, idiaPlayer.footHeight, auctionPanel.dataset.announcing, settings.reduced, pickupPointer, Math.min(delta, 0.1));
                     if (gameOver) return;
                     if (!highValueExtraction.isCarrying()) {
@@ -6125,16 +6078,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 window.location.reload();
             },
             onOpenAbout: () => settingsController?.openSection('ABOUT'),
-            onReturnToTitle: () => {
-                highValueExtraction.reset();
-                try {
-                    window.sessionStorage.removeItem('sb2-active-mission-v1');
-                } catch {}
-                const url = new URL(window.location.href);
-                url.hash = '';
-                window.history.replaceState(window.history.state, '', url);
-                window.location.reload();
-            },
+            onReturnToTitle: returnToTitle,
         });
 
         if (infoBtn) {
@@ -6427,7 +6371,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 roundAdvancePending || auctionChances?.remainingCount() === 0 ||
                 introCinematic?.active || bblCinematic?.active || activeCupidCardGuardId !== null || idiaIdCamera ||
                 sceneEntry.getAttribute('aria-hidden') === 'true' || fundDialog?.open ||
-                fundDialog?.dataset?.phase === 'decision' || fundDialog?.dataset?.phase === 'complete') return false;
+                fundDialog?.dataset?.phase === 'complete') return false;
             // Retain the live pickup instance, including removed lots and local animations.
             replayPickups = updateFundPickups;
             replayPickups?.setVisible(false);

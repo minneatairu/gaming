@@ -132,7 +132,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=controls-v1';
+    const baseUrl = '/episode-one.js?v=restitution-biolab-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -461,7 +461,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     window.addEventListener('venus-tutorial-change', tutorial);
     window.addEventListener('venus-fm-announced', announced);
     window.addEventListener('venus-game-over', gameOver);
-    window.addEventListener('venus-chapter-intro', gameOver);
     if (document.querySelector('.episode-one')?.getAttribute('data-gameplay-ready') === 'true') ready();
     return () => {
       fundDialog.removeEventListener('bronze-sold', fundingProgress);
@@ -469,7 +468,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       window.removeEventListener('venus-tutorial-change', tutorial);
       window.removeEventListener('venus-fm-announced', announced);
       window.removeEventListener('venus-game-over', gameOver);
-      window.removeEventListener('venus-chapter-intro', gameOver);
       disconnect?.();
     };
   }, [fmDirector, preparing]);

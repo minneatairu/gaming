@@ -114,7 +114,7 @@ test('resolveMissionObjective synchronizes cleanly with active gameplay states a
 
   const clinic = resolveMissionObjective({ active: true, clinicReady: true });
   assert.equal(clinic.id, 'clinic');
-  assert.equal(formatObjectiveText(clinic), 'Enter the Quadrupedal Clinic.');
+  assert.equal(formatObjectiveText(clinic), 'Enter the Restitution Biolab.');
 });
 
 test('createMissionGuidance persists until objective changes, cross-fades cleanly, and highlights keywords', () => {

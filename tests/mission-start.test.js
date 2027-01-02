@@ -48,7 +48,7 @@ test('chapter presentation has no confirmation or countdown', () => {
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
   assert.match(markup, /id="mission-start"[^>]*>[\s\S]*?<span className="mission-chapter-number">CHAPTER I<\/span>[\s\S]*?<span className="mission-chapter-name">The Liquidation<\/span>/);
-  assert.match(markup, /id="chapter-two-title"[^>]*>[\s\S]*?<span className="mission-chapter-number">CHAPTER II<\/span>[\s\S]*?<span className="mission-chapter-name">The Industrialization<\/span>/);
+  assert.doesNotMatch(markup, /CHAPTER II/);
   assert.match(css, /\.mission-chapter-number\s*\{[^}]*font-weight:\s*800;/);
   assert.match(css, /\.mission-chapter-name\s*\{[^}]*text-transform:\s*none;/);
   assert.match(css, /\.intro-title,\s*\.mission-chapter-name\s*\{[^}]*font-family:\s*"strenuous",\s*sans-serif;[^}]*font-weight:\s*900;/);

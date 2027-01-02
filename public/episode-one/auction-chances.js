@@ -50,10 +50,6 @@ export function createAuctionChances(items, eligibleIds, { progressive = false }
       chances = Math.max(0, Math.min(3, Math.trunc(next)));
       return chances;
     },
-    resetChances() {
-      chances = 3;
-      return chances;
-    },
     select(id) {
       if (!chances || seen.has(id)) return { kind: 'ignored' };
       seen.add(id);

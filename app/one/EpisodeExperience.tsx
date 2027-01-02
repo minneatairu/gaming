@@ -4,6 +4,7 @@ import { hints } from './missionHints';
 // import SceneCrescentMoon from '@/components/venus-scene/SceneCrescentMoon';
 import SceneCanvas from "@/components/venus-scene/SceneCanvas";
 import EpisodeHud from "./EpisodeHud";
+import StoryEnding from './StoryEnding';
 import VenusFund from "./VenusFund";
 import AuctionItem from "./AuctionItem";
 import PowerupsHud from "./PowerupsHud";
@@ -31,10 +32,6 @@ export default function EpisodeExperience() {
       <h1 id="mission-start" role="status" aria-live="polite" aria-atomic="true" hidden>
         <span className="mission-chapter-number">CHAPTER I</span>
         <span className="mission-chapter-name">The Liquidation</span>
-      </h1>
-      <h1 id="chapter-two-title" role="status" aria-live="polite" aria-atomic="true" hidden>
-        <span className="mission-chapter-number">CHAPTER II</span>
-        <span className="mission-chapter-name">The Industrialization</span>
       </h1>
       <div id="idia-directions" aria-label="Move Venus" role="group" hidden>
         <div id="idia-stick" role="img" aria-label="Thumbstick: push to move Venus"><span /></div>
@@ -67,15 +64,15 @@ export default function EpisodeExperience() {
             <span className="rb2-bars" aria-hidden="true">{Array.from({ length: 12 }, (_, index) => <i key={index} />)}</span>
             <span>RB² Proximity</span>
           </div>
-          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, bronzes, stalls, entrance arch, Restitution FM, and Quadrupedal Clinic">
+          <div role="group" id="episode-scene-map" data-tutorial-hud="minimap" title="Open tactical map (M)" aria-label="Top-down map of Igùn Street showing roads, sidewalks, buildings, bronzes, stalls, entrance arch, Restitution FM, and Restitution Biolab">
             <canvas id="episode-map-canvas" className="episode-map-canvas" aria-hidden="true" />
-            <button type="button" id="episode-map-clinic" aria-label="Go to Quadrupedal Clinic" title="Go to Quadrupedal Clinic" hidden>
+            <button type="button" id="episode-map-clinic" aria-label="Go to Restitution Biolab" title="Go to Restitution Biolab" hidden>
               <span className="episode-map-clinic-icon" aria-hidden="true">
                 <svg viewBox="0 0 16 16" fill="none">
                   <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
                 </svg>
               </span>
-              <span className="episode-map-clinic-label">Quadrupedal Clinic</span>
+              <span className="episode-map-clinic-label">Restitution Biolab</span>
             </button>
             <button type="button" id="episode-map-radio" aria-label="Go to Restitution FM" title="Go to Restitution FM" hidden>
               <span className="episode-map-radio-icon" aria-hidden="true">
@@ -114,7 +111,7 @@ export default function EpisodeExperience() {
         <VenusFund />
         <p className="game-disclaimer">
           <span>The Home Leopards is a commentary</span>{' '}
-          <span>on anti-repatriation discourse.</span>
+          <span>on anti-restitution discourse.</span>
         </p>
         <AuctionItem />
       </div>
@@ -151,7 +148,7 @@ export default function EpisodeExperience() {
           </button>
         </div>
       </dialog>
-
+      <StoryEnding />
     </main>
   );
 }

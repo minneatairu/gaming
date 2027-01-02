@@ -32,7 +32,7 @@ describe('Restitution FM — placement & exterior landmark structure', () => {
     assert.match(igunStreetSource, /'RESTITUTION FM'/);
     assert.match(igunStreetSource, /'THE VOICE OF UNCONDITIONAL RESTITUTION'/);
     assert.doesNotMatch(igunStreetSource, /IGÙN STREET, BENIN CITY/);
-    assert.doesNotMatch(igunStreetSource, /100% REPATRIATED\. 100% AUTHENTIC\./);
+    assert.doesNotMatch(igunStreetSource, /100% RESTITUTED\. 100% AUTHENTIC\./);
     assert.doesNotMatch(igunStreetSource, /rotundaWindowSpecs/);
   });
 
@@ -197,7 +197,7 @@ describe('Restitution FM — continuous curved open brickwork and Stick No Bills
     assert.match(igunStreetSource, /refreshPlateTextures\?\.\(\);/);
   });
 
-  it('exposes Restitution FM as a pastel-blue landmark on the compact minimap alongside Quadrupedal Clinic', () => {
+  it('exposes Restitution FM as a pastel-blue landmark on the compact minimap alongside Restitution Biolab', () => {
     assert.match(episodeMarkup, /id="episode-map-radio"/);
     assert.match(episodeMarkup, />Restitution FM<\/span>/);
     assert.match(episodeCss, /\.episode-map-radio-label\s*\{[^}]*color:\s*#92C5EB;/s);

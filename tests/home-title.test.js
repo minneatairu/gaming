@@ -138,7 +138,7 @@ test('home renders Episode One with its stylesheet, title, pulsing start prompt,
   }
   assert.doesNotMatch(html, /BENIN CITY, 2097/);
   assert.doesNotMatch(html, /id="replay-intro"/);
-  assert.doesNotMatch(html, /Opponents of repatriation/);
+  assert.doesNotMatch(html, /Opponents of restitution/);
   assert.doesNotMatch(html, /episode-entry-portrait/);
   assert.doesNotMatch(html, /optimized/i);
 });

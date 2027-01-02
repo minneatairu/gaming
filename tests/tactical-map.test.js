@@ -60,7 +60,7 @@ test('Authored stall names are preserved from Igùn Street signage without inven
     clinic: { x: 10.6, z: 48, w: 6.2, d: 11, side: 1 },
     stalls: [
       { id: 'stall-0', x: 6.5, z: 12, side: 1, name: 'Super Weaving Salon', signType: 'salon' },
-      { id: 'stall-1', x: -6.5, z: 14, side: -1, name: '100% Repatriated. 100% Authentic.', signType: 'neon' },
+      { id: 'stall-1', x: -6.5, z: 14, side: -1, name: '100% Restituted. 100% Authentic.', signType: 'neon' },
       { id: 'stall-2', x: 6.5, z: 26, side: 1, name: 'Restitution Sale', signType: 'neon' },
       { id: 'stall-3', x: -6.5, z: 28, side: -1, name: 'Super Weaving Salon', signType: 'salon' },
       { id: 'stall-4', x: -6.5, z: 46, side: -1, name: 'Buy Back Your Heritage', signType: 'neon' },
@@ -86,14 +86,14 @@ test('Authored stall names are preserved from Igùn Street signage without inven
   const dir = buildTacticalDirectory(sampleGeometry, snapshot, { x: 0, z: 60 });
 
   assert.equal(dir.venus.name, 'Venus');
-  assert.equal(dir.clinic.name, 'Quadrupedal Clinic');
+  assert.equal(dir.clinic.name, 'Restitution Biolab');
   assert.equal(dir.arch.name, 'Igùn Street Entrance Arch');
   assert.equal(dir.marketStalls.length, 5, 'only signed stalls are listed individually');
   assert.deepEqual(
     dir.marketStalls.map(s => s.name),
     [
       'Super Weaving Salon',
-      '100% Repatriated. 100% Authentic.',
+      '100% Restituted. 100% Authentic.',
       'Restitution Sale',
       'Super Weaving Salon',
       'Buy Back Your Heritage',

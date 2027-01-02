@@ -51,7 +51,7 @@ describe('Title rename, Explore removal, pink clinic timer, power-up sizing, cou
     assert.doesNotMatch(episodeScript, /auction-explore/);
   });
 
-  it('colors the Quadrupedal Clinic timer pink', () => {
+  it('colors the Restitution Biolab timer pink', () => {
     const readout = css.match(/\.bbl-clock-readout\s*\{[^}]*\}/);
     assert.ok(readout);
     assert.match(readout[0], /color:\s*#ff69b4/);
@@ -196,7 +196,6 @@ describe('Clinic entrance Cupid hopping higher and higher with sad sounds on Ven
         if (cue === 'cupid-sad') sadCues.push(detail);
       },
       onReady() {},
-      onRestore() {},
       reduced: () => false,
       config: { ...bblShots, achievement: 0.1 },
     });

@@ -9,13 +9,12 @@ new Function('exports', ts.transpileModule(source, {
 const { creditFund, emptyFund, goal } = api;
 const sale = (id, amount) => ({ id, name: 'Bronze ' + id, image: '/bronze.png', amount });
 
-const { finances, tiers, factoryGoal } = api;
+const { finances, tiers } = api;
 test('four incremental prices credit the consultation and deposit toward surgery', () => {
   assert.deepEqual(tiers.map(t => t.cost), [250, 1250, 11000, 4645]);
   assert.deepEqual(tiers.map(t => t.target), [250, 1500, 12500, 17145]);
   assert.equal(tiers.reduce((sum, t) => sum + t.cost, 0), goal);
   assert.equal(goal, 17145);
-  assert.equal(factoryGoal, 25000000);
   let fund = emptyFund;
   for (const tier of tiers) {
     fund = creditFund(fund, sale(tier.name, tier.cost));
@@ -30,51 +29,26 @@ test('partial receipts allocate cents across tiers without charging a tier twice
   assert.deepEqual(second.receipts.map(rows => rows.map(row => row.amount)),
     [[100.25, 149.75], [1250], [100.25], []]);
   assert.equal(creditFund(second, sale('b', 1500)), second);
-  assert.equal(creditFund(second, 'INVEST'), second);
   const final = creditFund(second, sale('c', goal));
   assert.equal(finances(final).balance, 1600.25);
   assert.equal(final.receipts.flat().reduce((sum, row) => sum + row.amount, 0), goal);
 });
 
-for (const extra of [0, 25.81, factoryGoal, factoryGoal + 12.34]) {
-  test('KEEP and INVEST with surplus ' + extra, () => {
+for (const extra of [0, 25.81, 8_000_000]) {
+  test('reaching the target completes the fund and closes the ledger, with surplus ' + extra, () => {
     const funded = creditFund(emptyFund, sale('head', goal + extra));
-    assert.equal(finances(funded).phase, 'decision');
-    assert.equal(creditFund(funded, sale('blocked', 5)), funded);
-    const keep = creditFund(funded, 'KEEP');
-    assert.equal(finances(keep).phase, 'complete');
-    assert.equal(finances(keep).balance, extra);
-    assert.equal(finances(keep).factory, 0);
-    assert.equal(creditFund(keep, 'INVEST'), keep);
-    const invest = creditFund(funded, 'INVEST');
-    const result = finances(invest);
-    assert.equal(result.phase, extra >= factoryGoal ? 'complete' : 'factory');
-    assert.equal(result.factory, extra >= factoryGoal ? factoryGoal : 0);
-    assert.equal(result.balance, Math.round((extra - result.factory) * 100) / 100);
-    assert.equal(creditFund(invest, 'INVEST'), invest);
-    assert.equal(creditFund(invest, sale('head', 10)), invest);
+    const result = finances(funded);
+    assert.equal(result.phase, 'complete');
+    assert.equal(result.percent, 100);
+    assert.equal(result.target, goal);
+    assert.equal(result.balance, extra);
+    assert.equal(result.proceeds, goal + extra);
+    assert.deepEqual(funded.receipts.map(rows => rows[0].amount), tiers.map(t => t.cost));
+    assert.equal(creditFund(funded, sale('late', 5)), funded);
   });
 }
 
-test('one large sale crosses all tiers, then only the outstanding factory amount is spent', () => {
-  const funded = creditFund(emptyFund, sale('a', 8000000));
-  assert.deepEqual(funded.receipts.map(rows => rows[0].amount), tiers.map(t => t.cost));
-  const investing = creditFund(funded, 'INVEST');
-  assert.equal(finances(investing).balance, 7982855);
-  assert.equal(finances(investing).outstanding, 17017145);
-  for (const extra of [0, 50.25]) {
-    const done = creditFund(investing, sale('b', 17017145 + extra));
-    const result = finances(done);
-    assert.equal(result.lots, 2);
-    assert.equal(result.balance, extra);
-    assert.equal(result.personal + result.factory + result.balance, result.proceeds);
-    assert.equal(creditFund(done, sale('c', 5)), done);
-    assert.equal(creditFund(done, 'KEEP'), done);
-    assert.equal(done.receipts, funded.receipts);
-  }
-});
-
-test('original catalogue supports factory completion without selling any lot twice', () => {
+test('every catalogue lot credits its price until the target is met', () => {
   const catalogue = require('../app/auctioneer/items.json');
   const mod = {};
   new Function('exports', ts.transpileModule(require('node:fs').readFileSync('app/auctioneer/proceeds.ts', 'utf8'), {
@@ -88,10 +62,9 @@ test('original catalogue supports factory completion without selling any lot twi
     assert.equal(lot.price, api.usd(lot.amount));
     const before = finances(fund);
     fund = creditFund(fund, sale(lot.id, lot.amount));
-    if (before.phase !== 'complete') assert.equal(finances(fund).proceeds, before.proceeds + lot.amount);
-    if (finances(fund).phase === 'decision') fund = creditFund(fund, 'INVEST');
+    assert.equal(finances(fund).proceeds, before.proceeds + (before.phase === 'personal' ? lot.amount : 0));
   }
-  assert.equal(finances(fund).factory, factoryGoal);
+  assert.equal(finances(fund).phase, 'complete');
 });
 
 test('BBL Fund HUD renders as an in-game currency counter without banknote image, with animated balance, OF target, and no progress bar or percentage', () => {

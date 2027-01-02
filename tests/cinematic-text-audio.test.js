@@ -26,7 +26,7 @@ function fixture() {
 
 test('cinematic cues produce sculpted epic low-pass swells, bronze resonance, and deeper funding impact with no pitch-up arcade sweeps', () => {
   const f = fixture();
-  for (const cue of ['opening', 'repatriation', 'venus', 'sisterhood', 'ambition', 'bronze', 'decision', 'mission', 'funding', 'beneficiaries']) {
+  for (const cue of ['opening', 'restitution', 'venus', 'sisterhood', 'ambition', 'bronze', 'decision', 'mission', 'funding', 'beneficiaries']) {
     const beforeVoices = f.voices.length;
     const beforeFilters = f.filters.length;
     assert.equal(f.controller.play(cue), true);

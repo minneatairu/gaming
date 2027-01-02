@@ -48,23 +48,19 @@ export type BronzeSale = {
   amount: number; // USD proceeds
 };
 
-export const factoryGoal = 25_000_000;
 const fractional = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export const usd = (value: number) => (Number.isInteger(value) ? dollars : fractional).format(value);
 
 // A receipt is an allocation, never an additional debit. Only the sale ledger
-// and the one-way decision determine the available balance.
+// determines the available balance.
 export type Fund = {
   target?: number;
   sales: BronzeSale[];
   receipts: BronzeSale[][];
-  decision: "KEEP" | "INVEST" | null;
 };
 
 export type FundAction =
   | BronzeSale
-  | "KEEP"
-  | "INVEST"
   | { type: "SET_TARGET"; target: number };
 
 export function resolvePersonalGoal(fund: Pick<Fund, "target">): number {
@@ -79,7 +75,6 @@ export function createEmptyFund(target: number = goal): Fund {
     target: resolved,
     sales: [],
     receipts: tiersForTarget(resolved).map(() => []),
-    decision: null,
   };
 }
 
@@ -109,23 +104,19 @@ export function finances(fund: Fund) {
   const gross = fund.sales.reduce((sum, sale) => sum + cents(sale.amount), 0);
   const personal = gross >= cents(personalGoal) ? personalGoal : 0;
   const surplus = gross - cents(personal);
-  const factory = fund.decision === "INVEST" && surplus >= cents(factoryGoal) ? factoryGoal : 0;
-  const phase = !personal ? "personal" : !fund.decision ? "decision"
-    : factory || fund.decision === "KEEP" ? "complete" : "factory";
-  const investing = fund.decision === "INVEST";
-  const target = investing ? factoryGoal : personalGoal;
-  const progress = Math.min(investing ? surplus : gross, cents(target));
+  const phase = personal ? "complete" : "personal";
+  const progress = Math.min(gross, cents(personalGoal));
   return {
-    phase, target, personalGoal, tiers: activeTiers,
+    phase, target: personalGoal, personalGoal, tiers: activeTiers,
     saved: Math.min(gross, cents(personalGoal)) / 100, progress: progress / 100,
-    percent: Math.floor(progress / target), outstanding: (cents(target) - progress) / 100,
-    personal, factory, balance: (surplus - cents(factory)) / 100,
+    percent: Math.floor(progress / personalGoal), outstanding: (cents(personalGoal) - progress) / 100,
+    personal, balance: surplus / 100,
     proceeds: gross / 100, lots: fund.sales.length,
   };
 }
 
 export function creditFund(fund: Fund, action: FundAction): Fund {
-  if (typeof action !== "string" && "type" in action) {
+  if ("type" in action) {
     if (action.type !== "SET_TARGET") return fund;
     const nextTarget = Number.isFinite(action.target) && action.target > 0 ? action.target : goal;
     if (nextTarget === resolvePersonalGoal(fund)) return fund;
@@ -137,16 +128,13 @@ export function creditFund(fund: Fund, action: FundAction): Fund {
     };
   }
   const { phase, saved, tiers: activeTiers } = finances(fund);
-  if (typeof action === "string") {
-    return phase === "decision" ? { ...fund, decision: action } : fund;
-  }
-  if (phase !== "personal" && phase !== "factory") return fund;
+  if (phase !== "personal") return fund;
   const amount = cents(action.amount);
   if (!action.id || !Number.isSafeInteger(amount) || amount <= 0 ||
       fund.sales.some(row => row.id === action.id)) return fund;
 
   const before = cents(saved);
-  const receipts = phase === "factory" ? fund.receipts : activeTiers.map(({ target, cost }, index) => {
+  const receipts = activeTiers.map(({ target, cost }, index) => {
     const start = Math.max(before, cents(target - cost));
     const end = Math.min(before + amount, cents(target));
     const rows = fund.receipts[index] ?? [];

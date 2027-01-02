@@ -16,7 +16,6 @@ const controls = [
   ['Backflip', 'Hold S or ↓ and press Space again in the air'],
   ['Sit in a street chair / stand up', 'X', 'D-pad down (Controller)'],
   ['Walk to a clear bus or keke roof edge and sit / return to squat', 'X', 'D-pad down (Controller)'],
-  ['Quadruped hop / mid-air flip', 'Space', 'Space again in the air'],
   ['Activate power-ups', '1 / 2 / 3', 'Click or tap HUD', 'LB / RB / Y'],
   ['Switch camera', 'V', 'D-pad up (Controller)'],
   ['Recenter camera', 'R', 'R3 (Controller)'],
@@ -66,8 +65,6 @@ function GameplayGuide() {
       </ol>
       <h2>Chapter I — Time limit</h2>
       <p>You have 10 minutes of active gameplay to fund the selected BBLs. The countdown starts after the opening and tutorial, pauses in menus and the expanded map, and stops as soon as the funding target is reached. CUPIDs, outages and power-ups do not stop it. Reaching 00:00 ends the game with TIME&apos;S UP, independently of your remaining chances.</p>
-      <h2>Chapter 2 — Quadruped Venus</h2>
-      <p>Move relative to the camera, sprint, and hop onto vehicles. Hop again in mid-air to perform a double-hop flip. Movement eases into a run and slows smoothly when released.</p>
       <p>For key bindings, see <strong>Controls</strong>.</p>
     </div>
   );

@@ -1011,14 +1011,6 @@ body:has(#cupid-id-overlay.visible) #venus-goals {
     white-space: nowrap;
     pointer-events: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-    #bronze-pickup-amount[data-funding-outcome] {
-        animation: pickup-outcome-blink .5s 1.3s ease-in-out;
-    }
-}
-@keyframes pickup-outcome-blink {
-    50% { opacity: .15; }
-}
 body[data-episode-screenshot="true"] :is(
   #controls-container, #scene-status-notice, #idia-player-status, #roster-list, #cupid-id-overlay,
   #info-modal, #how-to-play-modal, .cupid-name-tag, .game-notices, #episode-hud, #bronze-pickup-amount, [aria-label="Viewing recommendation"]
@@ -3460,8 +3452,7 @@ body:has(#title-scene-settings[open]) .title-footer-links {
 }
 
 .episode-entry [data-screen=hold],
-.episode-entry [data-screen=question]:has(> .intro-responses),
-#fund-decision[data-phase="decision"] > [data-screen="question"] {
+.episode-entry [data-screen=question]:has(> .intro-responses) {
     padding-bottom: calc(max(4dvh, env(safe-area-inset-bottom), 16px) + 66px);
     gap: var(--intro-counter-gap);
 }
@@ -3472,8 +3463,6 @@ body:has(#title-scene-settings[open]) .title-footer-links {
 }
 .episode-entry [data-screen=hold] > p { margin-bottom: auto; }
 .episode-entry [data-screen=question]:has(> .intro-responses) > .prologue-copy { margin-block: auto; }
-#fund-decision[data-phase="decision"] > [data-screen="question"] > .prologue-copy { margin-top: auto; }
-#fund-decision[data-phase="decision"] > [data-screen="question"] > p:last-of-type { margin-bottom: auto; }
 .episode-entry [data-screen=question] .prologue-copy { line-height: 1.15; }
 .episode-entry [data-screen=question] .prologue-copy strong {
     color: var(--prologue-accent);
@@ -3826,8 +3815,8 @@ body:has(#title-scene-settings[open]) .title-footer-links {
 
 #fund-decision { pointer-events: auto; white-space: normal; text-shadow: none; -webkit-text-stroke: 0; }
 #fund-decision #fund-question:focus { outline: none; }
-#fund-decision:is([data-phase="decision"], [data-phase="complete"]) { background: transparent; }
-#fund-decision:is([data-phase="decision"], [data-phase="complete"])::backdrop {
+#fund-decision[data-phase="complete"] { background: transparent; }
+#fund-decision[data-phase="complete"]::backdrop {
     background: var(--panel-surface-bg);
     -webkit-backdrop-filter: var(--panel-surface-backdrop);
     backdrop-filter: var(--panel-surface-backdrop);
@@ -3841,275 +3830,6 @@ body:has(#title-scene-settings[open]) .title-footer-links {
     background: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-}
-#fund-decision > [data-screen="results"],
-#fund-decision > [data-screen="chapter-question"] {
-    box-sizing: border-box;
-    min-height: 100dvh;
-    justify-content: center;
-    align-items: center;
-    padding: clamp(4.25rem, 11dvh, 7rem) clamp(1.25rem, 4vw, 3rem);
-    background: radial-gradient(
-        ellipse 72% 62% at 50% 50%,
-        rgb(6 6 8 / 60%) 0%,
-        rgb(6 6 8 / 32%) 54%,
-        rgb(6 6 8 / 6%) 82%,
-        transparent 100%
-    );
-}
-.chapter-results {
-    box-sizing: border-box;
-    width: min(100%, 36rem);
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-    color: #faf4e8;
-    font-family: var(--app-font);
-    text-align: center;
-    text-shadow: none;
-}
-.chapter-results-header {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.55rem;
-    margin-bottom: clamp(1.75rem, 4.2dvh, 2.75rem);
-}
-.chapter-results-eyebrow,
-.chapter-question-eyebrow {
-    margin: 0;
-    color: var(--episode-title-color, #10b981);
-    font-size: clamp(0.82rem, 1.3vw, 0.96rem);
-    font-weight: 700;
-    letter-spacing: 0.34em;
-    line-height: 1.1;
-}
-.chapter-results-eyebrow {
-    text-shadow: none;
-}
-.chapter-question-eyebrow {
-    text-shadow: 0 2px 12px rgb(0 0 0 / 88%), 0 1px 3px rgb(0 0 0 / 95%);
-}
-.chapter-results-title {
-    margin: 0;
-    color: #faf4e8;
-    font-size: clamp(1.75rem, 4.2vw, 3rem);
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    line-height: 1.08;
-    text-wrap: balance;
-    text-shadow: none;
-}
-.chapter-results-stats {
-    width: min(100%, 28rem);
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: clamp(0.7rem, 1.8dvh, 1.15rem);
-}
-.chapter-results-row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 0.25rem 0;
-    border: 0;
-    opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 360ms ease, transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.chapter-results-row[data-revealed="true"] {
-    opacity: 1;
-    transform: translateY(0);
-}
-.chapter-results-row dt {
-    margin: 0;
-    color: rgb(250 244 232 / 84%);
-    font-size: clamp(0.96rem, 1.5vw, 1.08rem);
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    text-align: left;
-    text-shadow: none;
-}
-.chapter-results-row dd {
-    margin: 0;
-    color: #faf4e8;
-    font-size: clamp(1.18rem, 2.1vw, 1.44rem);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.04em;
-    text-align: right;
-    white-space: nowrap;
-    text-shadow: none;
-}
-.chapter-results-row--proceeds dt {
-    color: #fffff0;
-}
-.chapter-results-row--proceeds dd {
-    color: #fffff0;
-    font-size: clamp(1.36rem, 2.5vw, 1.7rem);
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
-    text-shadow: none;
-}
-.chapter-results-row--proceeds[data-settled="true"] dd {
-    text-shadow: none;
-}
-.chapter-results-time {
-    font-family: inherit;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-}
-.chapter-results-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.95rem;
-    width: auto;
-    margin: clamp(2rem, 4.8dvh, 3.1rem) auto 0;
-    opacity: 0;
-    transform: translateY(10px);
-    pointer-events: none;
-    transition: opacity 360ms ease, transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.chapter-results-actions[data-revealed="true"] {
-    opacity: 1;
-    transform: translateY(0);
-    pointer-events: auto;
-}
-.chapter-results-option {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    appearance: none;
-    -webkit-appearance: none;
-    margin: 0;
-    padding: 0.18rem 0.25rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    background-image: none;
-    box-shadow: none;
-    outline: none;
-    color: #faf4e8;
-    font-family: var(--app-font);
-    font-size: clamp(1rem, 1.8vw, 1.24rem);
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    line-height: 1.25;
-    text-transform: uppercase;
-    text-shadow: none;
-    cursor: pointer;
-    transition: color 140ms ease, opacity 140ms ease;
-}
-.chapter-results-option:hover,
-.chapter-results-option:focus,
-.chapter-results-option:focus-visible,
-.chapter-results-option:active {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    background-image: none;
-    box-shadow: none;
-    outline: none;
-}
-.chapter-results-option[data-selected="false"] {
-    color: #faf4e8;
-    opacity: 0.84;
-}
-.chapter-results-option[data-selected="true"] {
-    color: #fed959;
-    opacity: 1;
-}
-.chapter-results-chevron {
-    position: absolute;
-    right: calc(100% + 0.5rem);
-    top: 50%;
-    width: 0.68em;
-    height: 0.68em;
-    color: #fed959;
-    transform: translateY(-50%) translateX(-4px);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 140ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.chapter-results-option[data-selected="true"] .chapter-results-chevron {
-    opacity: 1;
-    transform: translateY(-50%) translateX(0);
-}
-.chapter-question {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: clamp(1.5rem, 3.8dvh, 2.5rem);
-    width: min(100%, 48rem);
-    color: #faf4e8;
-    font-family: var(--app-font);
-    text-align: center;
-    animation: chapter-question-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes chapter-question-in {
-    from {
-        opacity: 0;
-        transform: translateY(12px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-.chapter-question-prompt {
-    margin: 0;
-    max-width: 24ch;
-    color: var(--episode-title-color, #10b981);
-    font-family: var(--app-font);
-    font-size: clamp(1.95rem, 4.8vw, 3.6rem);
-    font-weight: 700;
-    font-style: normal;
-    letter-spacing: normal;
-    line-height: 1.12;
-    text-wrap: balance;
-    -webkit-text-stroke: 1.2px #000;
-    paint-order: stroke fill;
-    text-shadow:
-        -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
-        -1px 0 0 #000, 1px 0 0 #000,
-        -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000,
-        var(--episode-title-shadow);
-}
-.chapter-question-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    margin-top: clamp(1.5rem, 4dvh, 2.5rem);
-    padding-right: 0.95rem;
-    --game-menu-text-shadow: 0 2px 10px rgb(0 0 0 / 78%), 0 1px 3px rgb(0 0 0 / 88%);
-    --game-menu-selected-shadow: 0 2px 12px rgb(0 0 0 / 82%), 0 1px 3px rgb(0 0 0 / 90%);
-}
-.chapter-question-actions .game-menu-chevron,
-.fund-certificate-action .game-menu-chevron {
-    filter: drop-shadow(0 1px 4px rgb(0 0 0 / 82%));
-}
-@media (prefers-reduced-motion: reduce) {
-    .chapter-results-row,
-    .chapter-results-actions,
-    .chapter-results-option,
-    .chapter-results-chevron,
-    .chapter-results-row--proceeds dd,
-    .chapter-question {
-        animation: none;
-        transition: none;
-        transform: none;
-    }
-    .chapter-results-chevron {
-        transform: translateY(-50%);
-    }
 }
 #fund-decision > [data-screen="certificate"] {
     box-sizing: border-box;
@@ -4730,6 +4450,35 @@ body:has(#title-scene-settings[open]) .title-footer-links {
     text-shadow: 0 2px 14px rgb(0 0 0 / 70%);
     text-wrap: balance;
 }
+/* The end: low on the screen, so the last shot of Venus stays in view. */
+#story-ending {
+    width: min(54rem, calc(100vw - 2rem));
+    box-sizing: border-box;
+    margin: auto auto 12dvh;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #f4e6d0;
+    text-align: center;
+    font-family: var(--app-font);
+}
+#story-ending::backdrop { background: linear-gradient(transparent 45%, rgb(8 6 8 / 62%)); }
+#story-ending h1 {
+    margin: 0 0 clamp(.75rem, 3dvh, 1.75rem);
+    color: var(--episode-title-color, #10b981);
+    font: 800 clamp(1.4rem, min(6vw, 9dvh), 4.25rem)/1.05 var(--app-font);
+    letter-spacing: .025em;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 80%);
+    text-wrap: balance;
+}
+.story-ending-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem clamp(2rem, 6vw, 4rem);
+}
+#story-ending .game-menu-option { font-size: clamp(1.05rem, 2vw, 1.5rem); }
 .auction-game-over-actions {
     display: flex;
     align-items: center;
@@ -4881,22 +4630,6 @@ body:has(#title-scene-settings[open]) .title-footer-links {
 }
 
 /* Match the factory invitation to the bottom-center gameplay notices. */
-#fund-decision[data-phase="decision"] > [data-screen="question"] :is(h1, p) {
-    font-family: var(--app-font);
-    font-weight: 700;
-    font-style: normal;
-    color: var(--episode-title-color, #10b981) !important;
-    -webkit-text-stroke: 1.2px #000 !important;
-    paint-order: stroke fill;
-    text-shadow:
-        -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000,
-        -1px 0 0 #000, 1px 0 0 #000,
-        -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000,
-        var(--episode-title-shadow) !important;
-    letter-spacing: normal;
-    text-transform: none;
-    line-height: 1.08;
-}
 
 /* ============================================================
    In-Engine Opening Cinematic (2097 Zero-Portal, Kinetic Copy,
@@ -7478,7 +7211,7 @@ dialog#tactical-map-dialog:not([open]) {
 .nepa-lightbulb[data-powered="true"] { color: #fed959; filter: drop-shadow(0 0 4px rgb(254 217 89 / 50%)); }
 .nepa-lightbulb[data-powered="false"] { color: #888; filter: none; }
 /* Give the chapter typography its own beat before revealing the gameplay HUD. */
-.episode-one:is([data-mission-start="title"], [data-chapter-two-intro="true"]) :is(
+.episode-one[data-mission-start="title"] :is(
     #episode-hud, [data-tutorial-hud], #controls-container, #street-read-prompt,
     #scene-status-notice, #idia-player-status, #cupid-performance-notice,
     .game-disclaimer, .game-notices, .bronze-price
@@ -7502,8 +7235,8 @@ dialog#tactical-map-dialog:not([open]) {
     --chapter-hud-fade-duration: 0s;
 }
 
-#mission-start[hidden], #chapter-two-title[hidden], #fund-decision[hidden] { display: none; }
-#mission-start, #chapter-two-title {
+#mission-start[hidden], #fund-decision[hidden] { display: none; }
+#mission-start {
     position: absolute; inset: 0; z-index: 430; margin: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 8px; padding: 24px; box-sizing: border-box; pointer-events: none;
@@ -7519,9 +7252,9 @@ dialog#tactical-map-dialog:not([open]) {
     15%, 75% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-    #mission-start, #chapter-two-title { animation: none; }
+    #mission-start { animation: none; }
 }
-[data-reduced-motion] :is(#mission-start, #chapter-two-title) { animation: none; }
+[data-reduced-motion] #mission-start { animation: none; }
 
 /* Certificate names are requested only at issuance, outside the onboarding flow. */
 #fund-decision > [data-screen="certificate-name"] {

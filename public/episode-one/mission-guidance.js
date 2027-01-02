@@ -37,7 +37,7 @@ export const MISSION_OBJECTIVES = {
     id: 'clinic',
     segments: [
       { text: 'Enter the ' },
-      { text: 'Quadrupedal Clinic', highlight: true },
+      { text: 'Restitution Biolab', highlight: true },
       { text: '.' },
     ],
   },

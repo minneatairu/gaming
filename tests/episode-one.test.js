@@ -71,8 +71,7 @@ test('About shows the current game title and keeps gameplay controls in How to P
   const howToPlay = fs.readFileSync('components/venus-scene/HowToPlayModal.tsx', 'utf8');
   assert.match(howToPlay, /id="how-to-play-modal"/);
   assert.match(howToPlay, /const tabs = \['Tips', 'Controls'\];/);
-  assert.match(howToPlay, /Chapter 2 — Quadruped Venus/);
-  assert.match(howToPlay, /Quadruped hop \/ mid-air flip/);
+  assert.doesNotMatch(howToPlay, /Chapter 2|Quadruped hop/);
 });
 
 test('the map retains runtime without the listing readout or museum photo', () => {
@@ -126,7 +125,6 @@ test('Chapter I countdown is standalone at top-center in MM:SS using overtime-lc
     sceneEntry: { getAttribute: () => 'false' },
     episodeStartedAt: 10,
     sceneTime: 10,
-    displayedEpisodeSeconds: -1,
     refreshCupidStepCounts() {},
     syncCupidStepCounts() {},
     window: { setInterval() {} },
@@ -141,10 +139,10 @@ test('Chapter I countdown is standalone at top-center in MM:SS using overtime-lc
   ctx.updateEpisodeTimecode();
   assert.equal(el.textContent, '08:55');
   assert.equal(el.dataset.elapsedSeconds, '65');
-  ctx.fundDialog.dataset.phase = 'factory';
-  ctx.sceneTime = 3919;
+  ctx.fundDialog.dataset.phase = 'complete';
+  chapterTimer.advance(10);
   ctx.updateEpisodeTimecode();
-  assert.equal(el.textContent, '65:09');
+  assert.equal(el.textContent, '08:55', 'the clock holds once the fund is complete');
 });
 
 test('in-game toolbar keeps all four buttons in order and routes Help to How to Play', () => {
@@ -303,19 +301,12 @@ test('all gameplay modals (How to Play, About, Profile, Settings) pause gameplay
   assert.match(scene, /document\.getElementById\('info-modal'\)\?\.open/);
 });
 
-test('Chapter I completion automatically advances the existing fund to Chapter II without a completion menu', () => {
+test('funding completion starts the clinic film without a decision or certificate', () => {
   const venusFund = fs.readFileSync('app/one/VenusFund.tsx', 'utf8');
-  const experience = fs.readFileSync('app/one/EpisodeExperience.tsx', 'utf8');
-  assert.match(venusFund, /modal\.addEventListener\("bbl-completion-ready", advanceChapter\)/);
-  assert.match(venusFund, /credit\("INVEST"\)/);
-  assert.match(venusFund, /choice: "INVEST"/);
+  assert.match(venusFund, /new CustomEvent\("bbl-completion-start"/);
   assert.doesNotMatch(venusFund, /ChapterResults|UsernameCreation|certificate|showModal|setEnding|Continue to Chapter|END &/i);
-  assert.match(experience, /id="chapter-two-title"[\s\S]*CHAPTER II/);
-  assert.match(scene, /chapterOneIncorrectSelections \+= 1;/);
   assert.match(scene, /chapterOneElapsedSeconds = Math\.floor\(chapterTimer\.elapsed\)/);
-  assert.match(scene, /new CustomEvent\('bbl-completion-ready'/);
-  assert.match(scene, /selectedIdia = 'Q';/);
-  assert.match(scene, /if \(!bblCinematic\.active\) resumeChapterTwoGameplay\(\)/);
+  assert.match(scene, /onReady: endStory/);
 });
 
 test('Epilogue text-only skip, certificate-free completion, centered Game Over and CUPID seated rest on BBL funding', () => {
@@ -329,9 +320,9 @@ test('Epilogue text-only skip, certificate-free completion, centered Game Over a
   assert.doesNotMatch(experience, /Skip Cinematic/);
   assert.match(css, /#bbl-skip\s*\{[^}]*background:\s*transparent;[^}]*box-shadow:\s*none;[^}]*text-shadow:\s*none;/s);
 
-  // 2. Bureau of Unconditional Repatriation & Download Certificate removed
-  assert.doesNotMatch(venusFund, /Bureau of Unconditional Repatriation/);
-  assert.doesNotMatch(venusFund, /Ministry of Unconditional Repatriation/);
+  // 2. Bureau of Unconditional Restitution & Download Certificate removed
+  assert.doesNotMatch(venusFund, /Bureau of Unconditional Restitution/);
+  assert.doesNotMatch(venusFund, /Ministry of Unconditional Restitution/);
   assert.doesNotMatch(venusFund, /id="download-bbl-certificate"/);
   assert.doesNotMatch(venusFund, /Download Certificate/);
 
@@ -723,7 +714,7 @@ test('gameplay HUD omits player aliases above minimap and places the disclaimer 
   assert.doesNotMatch(hudBlock, /id="game-population"|data-online|data-npcs/);
   assert.match(hudBlock, /<VenusFund \/>\s*<p className="game-disclaimer">/);
   assert.match(hudBlock, /The Home Leopards is a commentary/);
-  assert.match(hudBlock, /on anti-repatriation discourse\./);
+  assert.match(hudBlock, /on anti-restitution discourse\./);
   const mapBlock = markup.slice(markup.indexOf('<dialog id="tactical-map-dialog"'));
   assert.match(mapBlock, /id="game-population"[\s\S]*data-online=""/);
   assert.doesNotMatch(mapBlock, /data-npcs/);

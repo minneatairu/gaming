@@ -250,7 +250,7 @@ export function useAuctioneer(onEnd?: () => void, options?: UseAuctioneerOptions
   async function read(id: string, request: { tutorial?: boolean; resumeAt?: number; fm?: boolean; replay?: boolean; onStart?: () => void; onEnd?: () => void; onError?: () => void; canPlay?: () => boolean } = {}) {
     const root = document.querySelector('.episode-one');
     const inTutorial = enableOutdoorPa && (root?.getAttribute('data-tutorial-active') === 'true' || root?.getAttribute('data-mission-suspended') === 'true');
-    if (enableOutdoorPa && root?.matches('[data-chapter-two-intro], [data-chapter-hud-reveal]') && !request.tutorial) {
+    if (enableOutdoorPa && root?.matches('[data-chapter-hud-reveal]') && !request.tutorial) {
       request.onError?.(); return;
     }
     if (tutorialLocked.current && !request.tutorial) { request.onError?.(); return; }
