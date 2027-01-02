@@ -195,15 +195,16 @@ export function createVenusReact(THREE, root, visual, { random = Math.random } =
       return spot;
     },
     // Call it after everything else has posed her, and `restore` before anything poses her again.
-    // `able` is whether her hands are her own; `steady`, whether she is standing still enough to bend to her knee.
-    update(delta, { able = true, steady = true } = {}) {
+    // `able` is whether her hands are her own. At a run (`pace`, in street units a second) she shakes it off, and she
+    // only bends to her knee standing still; but she gets a moment to come to a stop first.
+    update(delta, { able = true, pace = 0 } = {}) {
       restore();
       knocked = Math.max(0, knocked - delta); answered = Math.max(0, answered - delta); passed = Math.max(0, passed - delta);
       sway.step(delta);
       spin *= Math.exp(-5 * delta);
       if (now) {
         clock += delta;
-        if (!able || (now === 'knee' && !steady)) leaving = true;
+        if (!able || (clock > .3 && pace > (now === 'knee' ? .4 : 2.4))) leaving = true;
         if (leaving) strength = Math.max(0, strength - delta * 4.5);
         if (clock >= ANSWERS[now] || strength <= 0) stop();
       }

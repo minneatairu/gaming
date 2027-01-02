@@ -1,10 +1,10 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
 import { createVenusLounge } from './venus-lounge.js?v=falls-v1';
-import { createVenusReact } from './venus-react.js?v=react-v1';
+import { createVenusReact } from './venus-react.js?v=react-v2';
 import { createVenusFuss } from './venus-fuss.js?v=falls-v1';
 import { createBangles } from './bangles.js?v=falls-v1';
 import { addCapri } from './venus-capri.js?v=falls-v1';
-import { VENUS_URL, wakeVenus } from './venus-model.js?v=react-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=react-v2';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
@@ -1341,7 +1341,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         onBump?.(root.position, { ...met, felt });
       }
     }
-    character.react?.update(step, { able: feels && !onRoofNow && !player.running && !knock && !character.jumpPose?.recovering && !character.jumpPose?.seated, steady: distance === 0 });
+    // How fast she is really going, whatever keys are held: she may be running on the spot against a wall.
+    character.react?.update(step, { pace: distance / Math.max(step, .001), able: feels && !onRoofNow && !knock && !character.jumpPose?.recovering && !character.jumpPose?.seated });
     character.fuss?.update(step, {
       idle: !character.react?.active && free && !rising && distance === 0 && !braking && (settled || !onRoofNow) && character.lounge?.fussable !== false, able: !character.react?.doing && free && !rising && (settled || !onRoofNow),
       seated: settled, mirrored: Boolean(getMirror?.()),

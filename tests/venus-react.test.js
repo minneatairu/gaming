@@ -78,3 +78,11 @@ test('her mouth falls open at a shock, and closes again', async () => {
   run(1);
   assert.ok(run(3) < .3);
 });
+
+test('holding the run key against a wall does not cut her off, but running on does', () => {
+  const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8'), react = fs.readFileSync('public/episode-one/venus-react.js', 'utf8');
+  const call = player.slice(player.indexOf('character.react?.update('), player.indexOf('character.fuss?.update('));
+  assert.match(call, /pace: distance \//);
+  assert.doesNotMatch(call, /player\.running/);
+  assert.match(react, /clock > \.3 && pace >/);
+});
