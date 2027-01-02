@@ -5,6 +5,7 @@ import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
 import { mendSkin } from './venus-mend.js?v=nape-v1';
 import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
 import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
+import { giveFace, quietMouth } from './venus-face.js?v=face-v1';
 import { seamlessPrint } from './seamless-print.js?v=seamless-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
@@ -1867,6 +1868,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     }
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
     if (hands) createNails(THREE, hands, silverEnvMap);
+    const face = hands ? giveFace(THREE, hands.body) : null;
+    if (face) {
+      animations = quietMouth(animations, gumBone?.name);
+      face.follow(gumBone, reducedMotion);
+    }
     // Loose rings that slide and jingle take the place of the cuff she was modelled with.
     const cuff = variant === 'B' ? jewelry.get('bracelet') : null;
     const bangles = cuff ? createBangles({ THREE, model, material: metals.get(cuff[0]) }) : null;
@@ -1948,7 +1954,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone,
+      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,
