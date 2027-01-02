@@ -99,6 +99,17 @@ test('the camera stays low, inside the ring, and moves without a jolt', () => {
   assert.ok(shotAt(0, 1).lens > shotAt(0, 0).lens && shotAt(0, 1).distance * 1.1 < RING.wide);
 });
 
+test('while she dances the camera stays low with all of her in view, on an upright phone too', () => {
+  const rad = Math.PI / 180;
+  for (const aspect of [16 / 9, 4 / 3, 390 / 844]) for (let t = 0; t < 120; t += 0.1) {
+    const { distance, elevation, focus, lens, side } = shotAt(t, 1, aspect), height = focus + Math.sin(elevation) * distance;
+    assert.ok(height > 0.15 && height < 0.6, `it is ${height} m up`);
+    const away = Math.cos(elevation) * distance, seen = y => Math.abs(Math.atan((y - height) / away) + elevation) / rad;
+    assert.ok(seen(0) < lens / 2 && seen(1.9) < lens / 2, 'from her feet to her ears');
+    assert.ok((Math.tan(lens / 2 * rad) * aspect) * distance - Math.abs(side) > 0.9, 'and from side to side');
+  }
+});
+
 test('the camera is carried by the dance, a breath behind it, and never thrown about', () => {
   const operator = createOperator(), sway = { dance: [], camera: [] };
   let was = null, closest = 0;
