@@ -2,24 +2,37 @@
 // them (geometry, rest pose, animation clips) is changed in place.
 //
 // Lengths are in the model's own units (she stands 2.35 tall), measured from biped-optimized.glb.
-export const ARM_LENGTH = 1.12;
+// Barefoot and without her hair she is 1.92 tall. The shares are the standard human ones (Drillis and
+// Contini): shoulder to elbow .186 of height, elbow to wrist .146. Her hands already match theirs, .108.
+// The model had it the wrong way round, with her upper arm shorter than her forearm.
+export const BODY_HEIGHT = 1.92;
+export const UPPER_ARM = .186 * BODY_HEIGHT, FOREARM = .146 * BODY_HEIGHT;
 const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 // Bones whose distance from their parent is a length of arm. `bonel` is the twist bone in her forearm.
 const LENGTHENED = /^(?:forearmstretch|hand|bone)[lr]$/;
 
-// Lengthens her arms from shoulder to wrist, leaving her hands the size they were.
+// Gives her upper arms and forearms human lengths, leaving her hands the size they were.
 // Returns her clips, adjusted to match; a model without these arms is left alone.
-export function lengthenArms(THREE, model, animations, factor = ARM_LENGTH) {
+export function lengthenArms(THREE, model, animations) {
   const meshes = [], bones = new Set();
   model.traverse(node => {
     if (node.isSkinnedMesh) meshes.push(node);
     if (node.isBone && LENGTHENED.test(clean(node.name))) bones.add(node);
   });
   if (!['forearmstretchl', 'handl', 'forearmstretchr', 'handr'].every(name => [...bones].some(bone => clean(bone.name) === name))) return animations;
+  // How much longer each bone sits from its parent. The twist bone keeps its place along her forearm.
+  const factors = new Map();
+  for (const side of ['l', 'r']) {
+    const find = name => [...bones].find(bone => clean(bone.name) === name + side);
+    const fore = FOREARM / find('hand').position.length();
+    factors.set(find('forearmstretch'), UPPER_ARM / find('forearmstretch').position.length());
+    factors.set(find('hand'), fore);
+    if (find('bone')) factors.set(find('bone'), fore);
+  }
   const rests = new Map();
   for (const mesh of meshes) {
     const { skeleton } = mesh;
-    if (!rests.has(skeleton)) rests.set(skeleton, stretchRest(THREE, skeleton, bones, factor));
+    if (!rests.has(skeleton)) rests.set(skeleton, stretchRest(THREE, skeleton, factors));
     const moves = rests.get(skeleton), { position, skinIndex, skinWeight } = mesh.geometry.attributes;
     const from = new THREE.Vector3(), to = new THREE.Vector3(), part = new THREE.Vector3();
     let moved = null;
@@ -46,13 +59,15 @@ export function lengthenArms(THREE, model, animations, factor = ARM_LENGTH) {
     mesh.geometry = mesh.geometry.clone().setAttribute('position', moved);
     mesh.geometry.boundingBox = mesh.geometry.boundingSphere = mesh.boundingBox = mesh.boundingSphere = null;
   }
-  for (const bone of bones) bone.position.multiplyScalar(factor);
+  for (const [bone, factor] of factors) bone.position.multiplyScalar(factor);
+  const byName = new Map([...factors].map(([bone, factor]) => [clean(bone.name), factor]));
   model.updateMatrixWorld(true);
   return animations.map(clip => {
     const longer = clip.clone();
     for (const track of longer.tracks) {
       const dot = track.name.lastIndexOf('.');
-      if (track.name.slice(dot) !== '.position' || !LENGTHENED.test(clean(track.name.slice(0, dot)))) continue;
+      const factor = track.name.slice(dot) === '.position' && byName.get(clean(track.name.slice(0, dot)));
+      if (!factor) continue;
       track.values = track.values.map(value => value * factor);
     }
     return longer;
@@ -61,21 +76,23 @@ export function lengthenArms(THREE, model, animations, factor = ARM_LENGTH) {
 
 // Moves the skeleton's rest pose to the longer arms. Returns, for each bone, how the skin it holds
 // moves with it, or null where nothing changes.
-function stretchRest(THREE, skeleton, bones, factor) {
+function stretchRest(THREE, skeleton, factors) {
   const rest = skeleton.boneInverses.map(inverse => inverse.clone().invert());
   const origin = bone => new THREE.Vector3().setFromMatrixPosition(rest[skeleton.bones.indexOf(bone)]);
   const shiftOf = bone => {
     if (!bone?.isBone || !skeleton.bones.includes(bone)) return new THREE.Vector3();
     const shift = shiftOf(bone.parent);
-    return bones.has(bone) ? shift.add(origin(bone).sub(origin(bone.parent)).multiplyScalar(factor - 1)) : shift;
+    return factors.has(bone) ? shift.add(origin(bone).sub(origin(bone.parent)).multiplyScalar(factors.get(bone) - 1)) : shift;
   };
   const inverses = [...skeleton.boneInverses];
   const moves = skeleton.bones.map((bone, i) => {
-    const long = /^(?:arm|forearm)stretch[lr]$|^bone[lr]$/.test(clean(bone.name)), shift = shiftOf(bone);
+    const [, part, side] = clean(bone.name).match(/^(arm|forearm|bone)(?:stretch)?([lr])$/) ?? [], shift = shiftOf(bone);
+    const end = part && skeleton.bones.find(other => clean(other.name) === (part === 'arm' ? 'forearmstretch' : 'hand') + side);
+    const long = end && factors.get(end);
     if (!long && !shift.lengthSq()) return null;
     const placed = new THREE.Matrix4().makeTranslation(shift.x, shift.y, shift.z).multiply(rest[i]);
     const move = placed.clone();
-    if (long) move.scale(new THREE.Vector3(1, factor, 1)); // Every bone in her arm points along its own Y.
+    if (long) move.scale(new THREE.Vector3(1, long, 1)); // Every bone in her arm points along its own Y.
     move.multiply(skeleton.boneInverses[i]);
     inverses[i] = placed.invert();
     return move;

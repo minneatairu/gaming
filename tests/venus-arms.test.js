@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ARM_LENGTH } from '../public/episode-one/venus-arms.js';
+import { BODY_HEIGHT, FOREARM, UPPER_ARM } from '../public/episode-one/venus-arms.js';
 import { createHandShape, FINGERS, THUMB } from '../public/episode-one/venus-hands.js';
 
 test('Venus alone gets longer arms and a manicure, after she has been measured', () => {
   const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
   const sisters = fs.readFileSync('public/episode-one/sb2-characters.js', 'utf8');
-  assert.ok(ARM_LENGTH > 1 && ARM_LENGTH < 1.25);
+  assert.ok(Math.abs(UPPER_ARM / FOREARM - 1.27) < .02, 'her upper arm is longer than her forearm, as on a real person');
+  assert.ok(Math.abs((UPPER_ARM + FOREARM) / BODY_HEIGHT - .332) < .005);
   const measured = player.indexOf('const bounds = new THREE.Box3().setFromObject(model, true)');
   const lengthened = player.indexOf("if (variant === 'B') animations = lengthenArms(THREE, model, animations)");
   assert.ok(measured > 0 && lengthened > measured, 'her height and footprint come from the original model');
