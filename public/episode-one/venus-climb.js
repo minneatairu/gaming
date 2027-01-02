@@ -18,8 +18,8 @@ export function track(rows, s, out = []) {
 }
 
 // Through the pull-up (0 hanging, 1 standing on top). Ankles: out from the rim, above it, toes down.
-const LEAD_FOOT = [[0, .34, -1.95, .75], [.18, .2, -1.3, .1], [.38, .17, -.8, -.15], [.54, .15, -.42, .2], [.66, .08, -.02, .4], [.78, -.16, .34, .1], [.88, -.36, .28, 0], [1, -.5, .28, 0]];
-const REAR_FOOT = [[0, .28, -1.93, .8], [.18, .2, -1.55, .35], [.38, .18, -1.1, .2], [.54, .24, -.78, .6], [.72, .32, -.42, .9], [.84, .02, .4, .6], [.94, -.3, .34, .1], [1, -.36, .28, 0]];
+const LEAD_FOOT = [[0, .34, -1.95, .75], [.18, .36, -1.3, .5], [.38, .36, -.8, .5], [.54, .36, -.42, .5], [.66, .28, .16, .4], [.78, -.16, .46, .1], [.9, -.36, .36, 0], [1, -.5, .28, 0]];
+const REAR_FOOT = [[0, .32, -1.93, .8], [.18, .36, -1.55, .5], [.38, .36, -1.1, .5], [.54, .38, -.78, .7], [.72, .36, -.42, .9], [.84, .06, .46, .6], [.94, -.3, .4, .1], [1, -.36, .28, 0]];
 // Hips dropped, whole-body lean, spine bend, head tilt (all positive forward or down).
 const BODY = [[0, 0, 0, -.04, -.5], [.32, .02, .1, .12, -.4], [.5, .04, .42, .3, -.35], [.7, .1, .62, .42, -.45], [.86, .2, .4, .3, -.3], [1, 0, 0, 0, 0]];
 
@@ -108,6 +108,8 @@ export function createVenusClimb(THREE, root, visual) {
     const point = (out, side, up) => root.worldToLocal(c.rim.clone()
       .addScaledVector(c.normal, out * scale).addScaledVector(left, side * scale).add(V(0, up * scale, 0)));
     const ankles = limbs.map(l => at(l.foot));
+    // Her hands come to the rim from outside and above it, not through the wall.
+    const approach = point(1, 0, 1).sub(point(0, 0, 0)).multiplyScalar(.3 * (1 - smooth(reaching, .5, 1)));
     const hang = 1 - smooth(s, 0, .2);
     const swing = c.phase === 'hang' ? c.swing * Math.exp(-c.hung * 1.7) * Math.sin(c.hung * 5.2) + Math.sin(clock * 1.5) * .018 : 0;
     const step = c.phase === 'hang' ? Math.abs(c.shuffle || 0) : 0;
@@ -121,7 +123,8 @@ export function createVenusClimb(THREE, root, visual) {
       if (hold > .001) {
         // Straight arms under the rim, then heels of the hands on top of it.
         const press = smooth(s, .26, .46), move = c.phase === 'hang' && c.slide ? poleGrip(c.slide / .4 + i * .5, .4) : { lift: 0, free: 0 };
-        const wrist = point(.045 - .13 * press, side * (.2 + .03 * press) - move.lift, -.07 + .13 * press + move.free * step * .07);
+        const wrist = point(.045 - .13 * press, side * (.2 + .03 * press) - move.lift, -.07 + .21 * press + move.free * step * .07)
+          .add(approach);
         const before = [l.arm, l.forearm, l.hand].map(b => b.quaternion.clone());
         reach(l.arm, l.forearm, l.hand, wrist, V(side * (1 - .3 * press), -.45, -.25 - .7 * press));
         const over = .5 + 1.0 * press;
@@ -132,12 +135,13 @@ export function createVenusClimb(THREE, root, visual) {
       track(mine ? LEAD_FOOT : REAR_FOOT, s, foot);
       // The leading leg swings out and over the rim, knee to the side.
       const out = mine ? smooth(s, .5, .7) * (1 - smooth(s, .82, .97)) : 0;
-      const target = point(foot[0], side * (.1 + .05 * smooth(s, .3, .6) * (1 - smooth(s, .8, 1)) + .2 * out), foot[1]);
+      const target = point(foot[0] + c.bulge, side * (.1 + .05 * smooth(s, .3, .6) * (1 - smooth(s, .8, 1)) + .2 * out), foot[1]);
       target.z += (swing * 1.1 + (mine ? .04 : -.03) * Math.sin(clock * 1.9 + i)) * hang * scale;
+      const splay = Math.max(out, smooth(s, .02, .14) * (1 - smooth(s, .78, .92))); // Knees turn out, clear of the wall.
       // Feet stay on the ground through the crouch, and join the standing pose at the top.
       const settle = 1 - smooth(s, .9, 1);
       if (c.phase === 'reach') target.lerpVectors(ankles[i], target, smooth(c.t, .1, 1));
-      setFoot(i, target, foot[2] * (c.phase === 'reach' ? smooth(c.t) : 1), V(side * (.22 + 1.1 * out), .1 - .35 * out, 1 - .45 * out), settle);
+      setFoot(i, target, foot[2] * (c.phase === 'reach' ? smooth(c.t) : 1), V(side * (.22 + .9 * splay + .2 * out), .1 - .35 * out, 1 - .6 * splay - .1 * out), settle);
     });
   }
   function solvePole(c, scale) {

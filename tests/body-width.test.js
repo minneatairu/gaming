@@ -46,3 +46,27 @@ test('parked vehicles block the same footprint as the ones on the street', async
   }
   assert.ok(spots.some(spot => spot.type === 'bus') && spots.some(spot => spot.type === 'keke'));
 });
+
+test('she climbs clear of a body that bulges below its roof, and never up a long sloping nose', async () => {
+  const bus = { type: 'bus', x: 0, z: 0, a: 0, v: 0, width: 2.2, length: 5 };
+  // Roof at 2.5; the sides stick out .1 further below it, the nose 1 further.
+  const vehicleSurface = (v, u, w) => Math.abs(u) > 1.1 || w > 2.3 || w < -2.5 ? -Infinity
+    : Math.abs(u) > 1 || w < -1.5 ? 1.2 : 2.5;
+  const climb = async (x, z, heading) => {
+    const { motion } = await makePlayer({ vehicles: () => [bus], vehicleSurface, humpVehicleHeight: () => 0 });
+    motion.reset(x, z, heading);
+    motion.step(1 / 60, new Set(), false, .6875);
+    motion.step(1 / 60, new Set(), false, .6875, undefined, false, false, true);
+    let nearest = Infinity;
+    for (let i = 0; i < 240 && motion.climbing; i++) {
+      motion.step(1 / 60, new Set(), false, .6875);
+      if (motion.climbing && motion.footHeight() < 1.2) nearest = Math.min(nearest, Math.abs(motion.player.x) - 1.1);
+    }
+    return { motion, nearest };
+  };
+  const side = await climb(1.55, 0, -Math.PI / 2);
+  assert.ok(side.motion.player.ride === bus, 'she gets on from the side');
+  assert.ok(side.nearest > .25, `body came within ${side.nearest}`);
+  const nose = await climb(0, -2.6, 0);
+  assert.equal(nose.motion.player.ride, null);
+});

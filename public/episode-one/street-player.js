@@ -1286,10 +1286,14 @@ export function createStreetPlayer({
         if (next === null || next < top + humpVehicleHeight(v) - .16) break;
         u += nu * .02; w += nw * .02; h = next - humpVehicleHeight(v);
       }
-      return { kind: 'edge', vehicle: v, u, w, h, nu, nw, inside: .44, landH: top, material: v.type === 'keke' ? 'keke' : 'bus' };
+      // Below the roof the body can stick out further, such as a bus's nose.
+      let wall = 0;
+      while (wall < 1 && Number.isFinite(drawnHeight(v, u + nu * (wall + .02), w + nw * (wall + .02)) ?? NaN)) wall += .02;
+      return { kind: 'edge', vehicle: v, u, w, h, nu, nw, wall, inside: .44, landH: top, material: v.type === 'keke' ? 'keke' : 'bus' };
     });
   }
   function rimClear(rim, foot) {
+    if (rim.wall > .4) return false; // Too far out to hang from without going through it.
     const r = rimWorld(rim), v = rim.vehicle;
     const out = { x: r.x + r.nx * .3, z: r.z + r.nz * .3 }, stand = { x: r.x - r.nx * r.inside, z: r.z - r.nz * r.inside };
     const other = (point, y) => traffic.some(o => o !== v && !o.remove && surfaceHeight(o, point.x, point.z) > y - .04 &&
@@ -1380,7 +1384,7 @@ export function createStreetPlayer({
     return target;
   }
   // How far out from the rim she is, and how far below it her feet are, through the pull-up.
-  const PULL = [[0, .27, HANG], [.32, .25, 1.45], [.5, .20, 1.16], [.72, .0, .74], [.88, -.24, .24], [1, -.44, 0]];
+  const PULL = [[0, .32, HANG], [.32, .40, 1.45], [.5, .38, 1.16], [.62, .28, .95], [.74, .04, .70], [.88, -.24, .24], [1, -.44, 0]];
   function pullAt(s) {
     let i = 0;
     while (i < PULL.length - 2 && s > PULL[i + 1][0]) i++;
@@ -1398,9 +1402,14 @@ export function createStreetPlayer({
     for (let i = 0; i < 12; i++) { const mid = (low + high) / 2; if (pullAt(mid).under > rise) low = mid; else high = mid; }
     return low;
   }
+  // How far she must still stay out to clear a body that is wider below the rim.
+  function bulgeAt(rim, s) {
+    const t = C((s - .56) / .22, 0, 1);
+    return (rim.wall ?? 0) * (1 - t * t * (3 - 2 * t));
+  }
   function rimPosition(rim, s) {
     const r = rimWorld(rim), at = pullAt(s);
-    const out = at.out >= 0 ? at.out : at.out * r.inside / .44;
+    const out = at.out >= 0 ? at.out + bulgeAt(rim, s) : at.out * r.inside / .44;
     const over = C((s - .72) / .28, 0, 1);
     return { r, x: r.x + r.nx * out, z: r.z + r.nz * out, y: r.y - at.under + (r.landY - r.y) * over * over * (3 - 2 * over) };
   }
@@ -1502,7 +1511,13 @@ export function createStreetPlayer({
         poleJumpCarry = { vx: dx / len * speed, vz: dz / len * speed, timer: .36 };
         return climbResult({ jumped: true, takeoffSurface: 'step', takeoffSpeed: 5.6 });
       }
-      if (c.dropping) { if (c.hung > .12) { releaseClimb(-.2); return null; } }
+      if (c.dropping) {
+        if (c.hung > .12) {
+          releaseClimb(-.2);
+          poleJumpCarry = { vx: now.r.nx * 2.4, vz: now.r.nz * 2.4, timer: .2 }; // Push off, so her arms come down clear of the wall.
+          return null;
+        }
+      }
       else if (c.auto ? c.hung > .1 : mantleRequested || (held.has('forward') && c.hung > .28)) { c.phase = 'pull'; c.time = 0; }
     } else {
       const down = c.phase === 'lower';
@@ -1542,6 +1557,7 @@ export function createStreetPlayer({
     c.progress = c.descending ? 1 - c.s : c.s;
     c.handTarget = { x: r.x, y: r.y, z: r.z };
     c.normal = { x: r.nx, z: r.nz };
+    c.bulge = bulgeAt(c.rim, c.s);
     return climbResult({ climbStep, surface: c.rim.material || 'step', climbDescending: c.descending });
   }
   function elevatedSurfaceInReach(dx, dz, speed, foot, gravity) {
