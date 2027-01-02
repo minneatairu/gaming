@@ -28,7 +28,7 @@ export default function VenusMenu() {
                         aria-label={choice.label} title={choice.label} aria-pressed="false"
                         style={key === 'print' ? { backgroundImage: `url(/venus/${choice.id}.webp)` }
                           : key === 'slingbacks' ? { backgroundImage: `url(/venus/${choice.id.replace('slingbacks-', '')}.webp)` }
-                          : key === 'outfit' ? { backgroundImage: `url(/venus/outfit-${choice.id}.webp)` }
+                          : key === 'outfit' ? { backgroundImage: `url(/venus/outfit-${choice.id}.webp?v=2)` }
                           : key === 'shoes' ? { backgroundImage: `url(/venus/shoe-${choice.id}.webp)` }
                           : 'color' in choice && !('chrome' in choice) ? { backgroundColor: choice.color } : undefined} />
                     ))}

@@ -207,7 +207,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   assert.ok(DEFAULT_SOCIETY_CINEMATIC_CONFIG.shot4.fov < DEFAULT_SOCIETY_CINEMATIC_CONFIG.shot5.fov);
 
   // Build mock Society ensemble mirroring Phase 4B.1 API.
-  const npcIds = ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'];
+  const npcIds = ['society-spenda', 'society-cash', 'society-bliss', 'society-envy'];
   let ensureCalls = 0;
   let updateCalls = 0;
   let deactivateAllCalls = 0;
@@ -519,7 +519,7 @@ test('Society portrait cache renders 3D instances once, reuses cached data URLs 
     facePosition: out => out.set(0, 3.6, -44),
   };
 
-  const npcIds = ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'];
+  const npcIds = ['society-spenda', 'society-cash', 'society-bliss', 'society-envy'];
   const npcMap = new Map(npcIds.map(id => {
     const root = new THREE.Group();
     const visual = new THREE.Group();

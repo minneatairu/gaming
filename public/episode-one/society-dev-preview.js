@@ -9,7 +9,7 @@ import {
   SOCIETY_MEMBER_BY_ID,
   SOCIETY_NPC_MEMBER_IDS,
   SOCIETY_PREVIEW_LINEUP_ORDER,
-} from './society-presets.js?v=society-v1';
+} from './society-presets.js?v=bliss-v1';
 
 /**
  * Computes summary frame metrics from an array of frame duration samples (ms)
@@ -633,7 +633,7 @@ export function createSocietyDevPreview({
       // Scenario 3: Independent BBL transformations (2 members in Quadrup 'Q', 3 in Biped 'B')
       await Promise.all([
         ensemble.getMember('society-spenda').setBblForm('Q'),
-        ensemble.getMember('society-xcessive').setBblForm('Q'),
+        ensemble.getMember('society-bliss').setBblForm('Q'),
       ]);
       syncBblButtons();
       const mixedBbl = await sampleFrames('all-five-mixed-bbl', 5, sampleCount);
@@ -641,7 +641,7 @@ export function createSocietyDevPreview({
       // Restore all NPCs to Biped 'B' idle cleanly after benchmark
       await Promise.all([
         ensemble.getMember('society-spenda').setBblForm('B'),
-        ensemble.getMember('society-xcessive').setBblForm('B'),
+        ensemble.getMember('society-bliss').setBblForm('B'),
       ]);
       setLineupAnimation('idle');
       syncBblButtons();

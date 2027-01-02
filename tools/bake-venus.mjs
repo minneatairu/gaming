@@ -15,8 +15,7 @@ export const SOURCES = ['arms', 'hands', 'forearms', 'mend', 'armpits', 'glasses
 // The sculpting as it stands. Cache labels do not count.
 export const fingerprint = () => createHash('sha256').update(SOURCES.map(name => fs.readFileSync(path.join(home, name), 'utf8').replace(/\?v=[\w-]+/g, '')).join('\n')).digest('hex').slice(0, 16);
 
-// Her face's shapes move only a little of her skin, and only her hands are marked for wrinkles, so what is zero is left
-// out. Nothing is stored twice.
+// Her face's shapes move only a little of her skin, so what is zero is left out. Nothing is stored twice.
 function slim(glb) {
   const long = glb.readUInt32LE(12), json = JSON.parse(glb.toString('utf8', 20, 20 + long)), bin = glb.subarray(28 + long), chunks = [], views = [], seen = new Map();
   let size = 0;
@@ -30,7 +29,7 @@ function slim(glb) {
     }
     return seen.get(key);
   };
-  const mostlyZero = new Set(json.meshes.flatMap(mesh => mesh.primitives.flatMap(({ attributes, targets = [] }) => [attributes._HANDMARK, ...targets.flatMap(target => Object.values(target))])));
+  const mostlyZero = new Set(json.meshes.flatMap(mesh => mesh.primitives.flatMap(({ targets = [] }) => targets.flatMap(target => Object.values(target)))));
   json.accessors.forEach((accessor, which) => {
     const view = json.bufferViews[accessor.bufferView], from = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
     const wide = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[accessor.type] * { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[accessor.componentType];

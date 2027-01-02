@@ -64,7 +64,7 @@ export const SOCIETY_FORMATION_SLOTS = Object.freeze([
     phaseOffset: 0.0,
     timeScale: 1.0,
   }),
-  ...['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'].map((memberId, index) => {
+  ...['society-spenda', 'society-cash', 'society-bliss', 'society-envy'].map((memberId, index) => {
     const baseAngle = SOCIETY_PROCESSION_CONFIG.startAngleOffset + index * CIRCLE_STEP;
     const radius = SOCIETY_PROCESSION_CONFIG.radius;
     return Object.freeze({
@@ -130,7 +130,7 @@ export const DEFAULT_SOCIETY_CINEMATIC_CONFIG = Object.freeze({
 });
 
 const BRIEFING_TOTAL_SECONDS = 5.2;
-const BRIEFING_MEMBER_IDS = ['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-envy'];
+const BRIEFING_MEMBER_IDS = ['society-venus', 'society-spenda', 'society-cash', 'society-bliss', 'society-envy'];
 const BRIEFING_NAME_DELAY = 0.58;
 const BRIEFING_BIKE_SPEED = 17;
 const BRIEFING_BIKE_GREETING_SECONDS = 1.35;

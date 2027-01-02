@@ -800,11 +800,11 @@ export function getSocietyMemberGlintProfile(memberId) {
         ],
       };
 
-    case 'society-xcessive':
-      // XCE$$IVE — Full 7-point dramatic bling halo across collar & both hoops.
+    case 'society-bliss':
+      // BLI$$ — Full 7-point dramatic bling halo across collar & both hoops.
       return {
-        id: 'society-xcessive',
-        label: 'XCE$$IVE Collar Halo',
+        id: 'society-bliss',
+        label: 'BLI$$ Collar Halo',
         minSizeRatio: 0.9,
         sizeVariationRatio: 0.58,
         burstIntervalMin: 1.5,
@@ -857,35 +857,6 @@ export function getSocietyMemberGlintProfile(memberId) {
           { kind: 'earrings', zone: 'left-lower', sizeScale: 1.42, durationScale: 1.18, rotationOffset: -0.22, depthTest: true, cameraOffset: 0.34, burstPriority: true },
           { kind: 'earrings', zone: 'right-upper', sizeScale: 1.14, durationScale: 1.02, rotationOffset: 0.28, depthTest: true, cameraOffset: 0.34 },
           { kind: 'necklace', zone: 'pendant-drop', sizeScale: 1.64, durationScale: 1.38, rotationOffset: 0.1, depthTest: true, cameraOffset: 0.38, burstPriority: true },
-        ],
-      };
-
-    case 'society-bliss':
-      return {
-        id: 'society-bliss',
-        label: 'BLI$$ Asymmetric Ear Cascade',
-        minSizeRatio: 0.98,
-        sizeVariationRatio: 0.52,
-        burstIntervalMin: 2.0,
-        burstIntervalMax: 4.2,
-        burstMin: 2,
-        burstMax: 4,
-        wakeCount: 3,
-        wakeStagger: 0.12,
-        cooldownMin: 0.72,
-        cooldownMax: 2.2,
-        durationMin: 0.7,
-        durationMax: 1.42,
-        rotationBase: -0.32,
-        rotationSpread: 0.44,
-        spinRate: 0.28,
-        sizePulse: 0.24,
-        slots: [
-          { kind: 'earrings', zone: 'left-outer', sizeScale: 1.3, depthTest: true, cameraOffset: 0.34, burstPriority: true },
-          { kind: 'earrings', zone: 'left-lower', sizeScale: 0.86, depthTest: true, cameraOffset: 0.34 },
-          { kind: 'earrings', zone: 'right-upper', sizeScale: 1.02, depthTest: true, cameraOffset: 0.34 },
-          { kind: 'necklace', zone: 'center', sizeScale: 1.32, depthTest: true, cameraOffset: 0.38, burstPriority: true },
-          { kind: 'necklace', zone: 'left', sizeScale: 0.84, depthTest: true, cameraOffset: 0.38 },
         ],
       };
 

@@ -624,7 +624,7 @@ export default function IntroCinematicOverlay({
         : state.phase === 'society'
           ? {
               visible: showSocietySubtitle,
-              text: 'Founder of the Society of the Home Leopards.',
+              text: 'Founder of The Society of Home Leopards.',
             }
           : state.phase === 'ambition'
             ? {
@@ -682,7 +682,7 @@ export default function IntroCinematicOverlay({
             className="intro-decision-options"
             data-visible={showDecisionOptions ? 'true' : 'false'}
             aria-hidden={!showDecisionOptions || undefined}
-            aria-label="Choose whether to fund the Society of the Home Leopards’ BBLs or hold the Benin Bronzes"
+            aria-label="Choose whether to fund The Society of Home Leopards’ BBLs or hold the Benin Bronzes"
             aria-busy={pending}
           >
             {DECISION_OPTIONS.map((option, index) => {

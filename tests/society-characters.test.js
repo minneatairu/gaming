@@ -397,22 +397,21 @@ function createMockTHREE() {
 }
 
 test('Phase 4B.1 §1–2: Permanent Society roster, exact two-tone colorways, central preset updates, and Venus isolation', () => {
-  assert.deepEqual(SOCIETY_MEMBER_IDS, ['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-envy']);
+  assert.deepEqual(SOCIETY_MEMBER_IDS, ['society-venus', 'society-spenda', 'society-cash', 'society-bliss', 'society-envy']);
   assert.deepEqual(SOCIETY_PERMANENT_MEMBERS.map(m => m.displayName), [
-    'VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££',
+    'VENU$', '$PENDA', 'CA$H', 'BLI$$', 'ENV££',
   ]);
   assert.deepEqual(SOCIETY_PREVIEW_LINEUP_ORDER, [
-    'society-spenda', 'society-cash', 'society-venus', 'society-xcessive', 'society-envy',
+    'society-spenda', 'society-cash', 'society-venus', 'society-bliss', 'society-envy',
   ]);
   assert.equal(SOCIETY_PREVIEW_LINEUP_ORDER[2], 'society-venus', 'VENUS sits centrally in the 5-member lineup');
 
-  // Verify exact specification hex values for all six additional members.
+  // Verify exact specification hex values for all five additional members.
   const expectedColors = {
     'society-spenda': ['#F65AB0', '#3154A5'], // Bubblegum pink / Cobalt blue
     'society-cash': ['#19D5E6', '#B45D23'], // Cyan / Copper orange
-    'society-xcessive': ['#FFDF36', '#176A75'], // Canary yellow / Deep teal
-    'society-bliss': ['#B6C75A', '#E85B9D'], // Chartreuse / Hot pink
-    'society-envy': ['#EBA16E', '#244B83'], // Apricot / Royal blue
+    'society-bliss': ['#FFDF36', '#176A75'], // Canary yellow / Deep teal
+    'society-desire': ['#EBA16E', '#244B83'], // Apricot / Royal blue
     'society-envy': ['#273B56', '#E7B953'], // Midnight blue / Marigold
   };
   for (const [id, [base, spot]] of Object.entries(expectedColors)) {

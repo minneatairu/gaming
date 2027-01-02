@@ -52,7 +52,7 @@ export const TEMPORARY_PLACEHOLDER_PROFILES: Readonly<
     crestPath: 'M36 56 A24 22 0 0 1 84 56 Q60 44 36 56 Z',
     shoulderPath: 'M16 156 C23 121 40 110 60 110 C80 110 97 121 104 156 Z',
   }),
-  'society-xcessive': Object.freeze({
+  'society-bliss': Object.freeze({
     indexMark: '04',
     bgTop: '#1b2024',
     bgBottom: '#0d1012',
@@ -61,16 +61,6 @@ export const TEMPORARY_PLACEHOLDER_PROFILES: Readonly<
     // Twin-peak architectural placeholder silhouette
     crestPath: 'M40 53 L49 26 L60 43 L71 26 L80 53 Q60 56 40 53 Z',
     shoulderPath: 'M20 156 C24 117 41 106 60 106 C79 106 96 117 100 156 Z',
-  }),
-  'society-bliss': Object.freeze({
-    indexMark: '05',
-    bgTop: '#241c18',
-    bgBottom: '#120e0b',
-    silhouetteFill: '#3f2e25',
-    accentStroke: '#cfa792',
-    // Sculpted crescent crest placeholder silhouette
-    crestPath: 'M37 46 C44 24 76 24 83 46 C72 37 48 37 37 46 Z',
-    shoulderPath: 'M17 156 C21 120 39 109 60 109 C81 109 99 120 103 156 Z',
   }),
   'society-desire': Object.freeze({
     indexMark: '06',
@@ -247,7 +237,6 @@ export const FUNDING_REVEAL_MEMBER_NAMES: Readonly<Record<SocietyMemberId, strin
   'society-venus': 'VENU$',
   'society-spenda': '$PENDA',
   'society-cash': 'CA$H',
-  'society-xcessive': 'XCE$$IVE',
   'society-bliss': 'BLI$$',
   'society-desire': 'DE$IRE',
   'society-envy': 'ENV££',

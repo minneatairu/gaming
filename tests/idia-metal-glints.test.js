@@ -272,7 +272,7 @@ test('Society members receive distinct, non-monotonous earring and necklace star
   const { getSocietyMemberGlintProfile } = vm.runInNewContext(
     source.replaceAll('export function', 'function') + '\n({ getSocietyMemberGlintProfile })',
   );
-  const memberIds = ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'];
+  const memberIds = ['society-spenda', 'society-cash', 'society-bliss', 'society-envy'];
   const profiles = memberIds.map(id => getSocietyMemberGlintProfile(id));
 
   // Every Society member must sparkle on both earrings and necklaces.
@@ -671,7 +671,7 @@ test('street star flares respect depth testing, wall/vehicle line-of-sight, and 
   // Every street jewelry hero & multiplier slot across Venus and Society must enable depthTest.
   const ear = { name: 'ear', isMesh: true, geometry: { attributes: { position: { count: 2, getX: i => i ? 1 : -1, getY: () => 0 } } } };
   const neck = { name: 'neck', isMesh: true, geometry: { attributes: { position: { count: 1, getX: () => 0, getY: () => 0 } } } };
-  for (const id of ['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-bliss', 'society-desire', 'society-envy']) {
+  for (const id of ['society-venus', 'society-spenda', 'society-cash', 'society-bliss', 'society-desire', 'society-envy']) {
     const slots = buildJewelryGlintSlots({ earrings: [ear], necklace: [neck], all: [ear, neck] }, getSocietyMemberGlintProfile(id), { includeMultipliers: true });
     assert.ok(slots.every(s => s.depthTest === true), `${id} slots must all use depthTest: true`);
   }

@@ -30,8 +30,6 @@ test('she wakes with her size, hands, face, polish and shoes', async () => {
   face.pose();
   assert.equal(face.mouth.morphTargetInfluences[2], 1);
   assert.equal(venus.body.morphTargetInfluences[2], 1);
-  const marks = venus.body.geometry.getAttribute('handMark');
-  assert.ok(marks.array.some(n => n > 0) && marks.count === venus.body.geometry.attributes.position.count);
 
   const fingers = venus.body.skeleton.bones.filter(bone => bone.userData.finger), hand = scene.getObjectByName('handl');
   assert.equal(fingers.length, 30);

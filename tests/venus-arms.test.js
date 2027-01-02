@@ -30,15 +30,6 @@ test('each hand has four separate fingers and a thumb', () => {
   assert.ok(shape(0, .04, 0) < 0 && shape(0, 0, 0) < 0, 'the palm runs unbroken to the wrist');
 });
 
-test('her hands say where their joints, backs and palms are, for the folds in the skin', () => {
-  const { points, marks } = sculptHand(THREE);
-  assert.equal(marks.length, points.length);
-  assert.ok(marks.every(([joint, facing, on]) => joint >= 0 && joint <= 3 && Math.abs(facing) < 1.01 && on > .7));
-  const reach = Math.max(...points.map(([, y]) => y)), tip = points.findIndex(([, y]) => y === reach);
-  assert.ok(marks[tip][0] > 2.5, 'her longest finger ends past its last joint');
-  assert.ok(points.every(([, y], i) => y > 0 || marks[i][0] < .05), 'and her wrist has none');
-});
-
 test('only Venus gets her sandals made again, as geometry of her own, and toenails in her nail polish', () => {
   const tool = fs.readFileSync(new URL('../tools/bake-venus.mjs', import.meta.url), 'utf8');
   const heels = fs.readFileSync(new URL('../public/episode-one/venus-heels.js', import.meta.url), 'utf8');
