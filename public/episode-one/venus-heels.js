@@ -14,7 +14,7 @@ const SOLE = [
   [-.1800, .2160, .1545, .2600, .0160], [-.2000, .2320, .1610, .2570, .0160], [-.2150, .2440, .1730, .2470, .0150],
   [-.2230, .2500, .1860, .2340, .0130], [-.2265, .2525, .1980, .2220, .0100],
 ];
-const MIDDLE = .0510, GROUND = -.003;
+export const MIDDLE = .0510, GROUND = -.003;
 // Down the heel: how far down it is, its middle from toe to heel, and half its width and depth.
 const HEEL = [
   [0, -.1880, .0400, .0340], [.06, -.1920, .0330, .0270], [.14, -.1965, .0235, .0195], [.26, -.2005, .0150, .0135],
@@ -252,7 +252,7 @@ export function createThongHeels(THREE, body, shoes, envMap = null) {
 }
 
 // Finds where a line meets the skin of each foot.
-function footSkin(THREE, body) {
+export function footSkin(THREE, body) {
   const { position } = body.geometry.attributes, { index } = body.geometry, sides = { left: [], right: [] };
   for (let t = 0; t < index.count; t += 3) {
     const at = [0, 1, 2].map(k => index.getX(t + k));
@@ -279,13 +279,14 @@ function footSkin(THREE, body) {
       return best;
     };
     find.along = (point, flat) => finder(triangles.filter(([, , , middle, reach]) => Math.abs(middle.clone().sub(point).dot(flat)) <= Math.sqrt(reach)));
+    find.near = (point, far) => finder(triangles.filter(([, , , middle, reach]) => middle.distanceTo(point) <= far + Math.sqrt(reach)));
     return find;
   };
   return Object.fromEntries(Object.entries(sides).map(([side, triangles]) => [side, finder(triangles)]));
 }
 
 // The sole moves as her own shoes' do, and the straps with the skin beneath them.
-function hold(THREE, geometry, skinned, shoes, body) {
+export function hold(THREE, geometry, skinned, shoes, body) {
   const { position } = geometry.attributes, joints = new Uint16Array(position.count * 4), weights = new Float32Array(position.count * 4);
   const sources = [shoes, body].map(mesh => {
     const { position: at, skinIndex, skinWeight } = (modelled.get(mesh) ?? mesh.geometry).attributes, near = [[], []];
