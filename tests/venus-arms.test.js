@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import * as THREE from 'three';
 import { BODY_HEIGHT, FOREARM, UPPER_ARM } from '../public/episode-one/venus-arms.js';
-import { createHandShape, FINGERS, THUMB } from '../public/episode-one/venus-hands.js';
+import { createHandShape, poseHand, THUMB, sculptHand } from '../public/episode-one/venus-hands.js';
 
 test('Venus alone gets longer arms and a manicure, after she has been measured', () => {
   const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
@@ -19,14 +20,10 @@ test('Venus alone gets longer arms and a manicure, after she has been measured',
 });
 
 test('each hand has four separate fingers and a thumb', () => {
-  const straight = Object.values(FINGERS).map(({ at: [x, y, z], fan, bones, thick }) => {
-    const long = bones.reduce((sum, bone) => sum + bone, 0), lean = fan * Math.PI / 180;
-    return { limbs: [[x, y, z, x + Math.sin(lean) * long, y + Math.cos(lean) * long, z, ...thick]] };
-  });
-  const shape = createHandShape(straight);
+  const shape = createHandShape(poseHand(THREE)), cut = x => Array.from({ length: 60 }, (_, i) => shape(x, .138, -.06 + i * .0015)).some(far => far < 0);
   let fingers = 0, inside = false;
   for (let x = -.09; x < .09; x += .0005) {
-    const now = shape(x, .15, -.003) < 0;
+    const now = cut(x);
     if (now && !inside) fingers++;
     inside = now;
   }
@@ -35,10 +32,19 @@ test('each hand has four separate fingers and a thumb', () => {
   assert.ok(shape(0, .04, 0) < 0 && shape(0, 0, 0) < 0, 'the palm runs unbroken to the wrist');
 });
 
+test('her hands say where their joints, backs and palms are, for the folds in the skin', () => {
+  const { points, marks } = sculptHand(THREE);
+  assert.equal(marks.length, points.length);
+  assert.ok(marks.every(([joint, facing, on]) => joint >= 0 && joint <= 3 && Math.abs(facing) < 1.01 && on > .7));
+  const reach = Math.max(...points.map(([, y]) => y)), tip = points.findIndex(([, y]) => y === reach);
+  assert.ok(marks[tip][0] > 2.5, 'her longest finger ends past its last joint');
+  assert.ok(points.every(([, y], i) => y > 0 || marks[i][0] < .05), 'and her wrist has none');
+});
+
 test('only Venus gets her sandals made again, as geometry of her own, and toenails in her nail polish', () => {
   const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
   const heels = fs.readFileSync(new URL('../public/episode-one/venus-heels.js', import.meta.url), 'utf8');
-  assert.match(player, /if \(hands && shoes\.length === 1 && shoes\[0\]\.isSkinnedMesh\) \{\s*tidySandals\(THREE, hands\.body, shoes\[0\]\);\s*createToenails\(THREE, hands\.body, shoes\[0\], nails\.material\);/);
+  assert.match(player, /if \(hands && shoes\.length === 1 && shoes\[0\]\.isSkinnedMesh\) \{\s*plantFeet\(THREE, hands\.body\);\s*tidySandals\(THREE, hands\.body, shoes\[0\]\);\s*createToenails\(THREE, hands\.body, shoes\[0\], nails\.material\);/);
   assert.match(heels, /shoes\.geometry = geometry;/);
   assert.doesNotMatch(heels, /shoes\.geometry\.(?:set|dispose|delete)/);
 });
@@ -47,6 +53,6 @@ test('every shoe style that is made for Venus has its maker', async () => {
   const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
   const { options } = await import('../public/episode-one/style-options.js');
   const made = options.shoes.filter(shoe => shoe.made).map(shoe => shoe.made);
-  assert.deepEqual(made, ['thong', 'slingback']);
+  assert.deepEqual(made, ['thong', 'slingback', 'mule']);
   for (const name of made) assert.match(player, new RegExp(`${name}: (?:\\(\\)|ready) => create\\w+\\(THREE, hands\\.body, shoes\\[0\\], silverEnvMap`));
 });

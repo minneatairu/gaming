@@ -6,8 +6,8 @@
 export const PER_ARM = 5, WIRE = .0024;
 const GRAVITY = 13, STEP = 1 / 120, HANDOFF = .97, CREASE = .07;
 // How thick her forearm is, elbow (0) to wrist (1), and where its middle lies from the bone.
-const THICKNESS = [[.05, .0645], [.14, .062], [.3, .059], [.46, .051], [.62, .0447], [.78, .0418], [.94, .0415], [1.1, .047]];
-const MIDDLE = { l: [.002, .002, 0], r: [-.007, .005, .006] };
+const THICKNESS = [[.05, .0575], [.14, .056], [.3, .0515], [.46, .046], [.62, .041], [.78, .0375], [.94, .0355], [1.1, .047]];
+const MIDDLE = { l: [0, 0, .003], r: [0, 0, .003] };
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -25,7 +25,7 @@ export function armThickness(along) {
 export function createRingStack({ count = PER_ARM, random = Math.random } = {}) {
   const rings = Array.from({ length: count }, (_, i) => ({
     // The loosest rides nearest her elbow, so each can slide as far up as her arm lets it.
-    radius: .0575 + .0019 * (count - 1 - i) + random() * .001, at: null, speed: [0, 0, 0], along: 0,
+    radius: .0540 + .0017 * (count - 1 - i) + random() * .001, at: null, speed: [0, 0, 0], along: 0,
     lean: [0, 0, 0], sway: [0, 0, 0], spin: random() * Math.PI * 2, roll: 0,
     // Which way each one sags when nothing else decides it, and how far.
     tip: i * 2.4 + random(), sag: .2 + random() * .3,

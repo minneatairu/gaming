@@ -14,7 +14,7 @@ function setup() {
     querySelectorAll: selector => selector === '[data-jewelry]' ? jewelry : buttons,
     querySelector: selector => selector.includes('reset') ? reset : note,
   };
-  const api = vm.runInNewContext(files + '\n({options, jewelryOptions, createVenusStyle, readStyle, tintPrint, applyBodysuitHead, fitShoes})', {
+  const api = vm.runInNewContext(files + '\n({options, finishes, jewelryOptions, createVenusStyle, readStyle, tintPrint, applyBodysuitHead, fitShoes})', {
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     document: { getElementById: () => panel },
   });
@@ -143,8 +143,8 @@ test('her nails take the chosen colour, are remembered, reset, and are left alon
   equip('B', { material });
   assert.equal(material.color.value, NAIL_COLOR);
   const before = controller.getSignature();
-  button('nails-black').onclick();
-  assert.equal(material.color.value, '#0b0a0c');
+  button('nails-turquoise').onclick();
+  assert.equal(material.color.value, '#00a9c0');
   assert.equal(material.metalness, 0);
   assert.notEqual(controller.getSignature(), before, 'her portrait is drawn again');
   button('nails-gold').onclick();
@@ -194,4 +194,72 @@ test('a made shoe with a metal heel follows the metal and keeps its other materi
   assert.equal(pumps.material[1], print);
   button('silver').onclick();
   assert.equal(pumps.material[2], silver);
+});
+
+test('each finish row is for one pair of shoes, shows only with them, and is remembered and reset', () => {
+  const { createVenusStyle, button, reset, readStyle, options, finishes } = setup();
+  for (const [key, { shoes }] of Object.entries(finishes)) assert.ok(options[key] && options.shoes.some(shoe => shoe.id === shoes));
+  const groups = {};
+  for (const key of Object.keys(finishes)) {
+    groups[key] = {};
+    for (const { id } of options[key]) button(id).closest = () => groups[key];
+  }
+  const silver = {}, original = { material: silver, visible: true }, worn = {};
+  const pair = name => () => ({ material: {}, visible: false, userData: { finish: choice => { worn[name] = choice.id; } } });
+  const controller = createVenusStyle({ Vector3: class { fromArray() {} } }, {}, { invalidate() {}, setModel() {} }, {});
+  const equip = variant => controller.equip({ variant, metals: new Map(), prints: [], shoes: [original],
+    shoeMakers: variant === 'B' ? { thong: pair('thong'), slingback: pair('slingback') } : undefined });
+  equip('B');
+  assert.deepEqual([groups.heels.hidden, groups.slingbacks.hidden], [true, true]);
+  button('thong').onclick();
+  assert.deepEqual([groups.heels.hidden, groups.slingbacks.hidden], [false, true]);
+  assert.deepEqual(worn, { thong: 'heels-red' });
+  const before = controller.getSignature();
+  button('heels-pink').onclick();
+  assert.equal(worn.thong, 'heels-pink');
+  assert.equal(button('heels-pink')['aria-pressed'], 'true');
+  assert.notEqual(controller.getSignature(), before, 'her portrait is drawn again');
+  button('slingback').onclick();
+  assert.deepEqual([groups.heels.hidden, groups.slingbacks.hidden], [true, false]);
+  button('slingbacks-cream').onclick();
+  assert.deepEqual(worn, { thong: 'heels-pink', slingback: 'slingbacks-cream' });
+  assert.deepEqual([readStyle().heels, readStyle().slingbacks], ['heels-pink', 'slingbacks-cream']);
+  equip('Q');
+  assert.deepEqual([groups.heels.hidden, groups.slingbacks.hidden], [true, true]);
+  reset.onclick();
+  assert.deepEqual([readStyle().heels, readStyle().slingbacks], ['heels-red', 'slingbacks-green']);
+});
+
+test('every shoe and outfit has its picture for the menu', () => {
+  const { options } = setup();
+  for (const { id } of options.shoes) assert.ok(fs.existsSync(`public/venus/shoe-${id}.webp`), id);
+  for (const { id } of options.outfit) assert.ok(fs.existsSync(`public/venus/outfit-${id}.webp`), id);
+});
+
+test('an outfit comes with its own shoes, which can still be changed, and is for two legs only', () => {
+  const { createVenusStyle, button, reset, readStyle } = setup();
+  const worn = [], original = { material: {}, visible: true }, mules = { material: {}, visible: false };
+  const controller = createVenusStyle({ Vector3: class { fromArray() {} } }, {}, { invalidate() {}, setModel() {} }, {});
+  const equip = (variant, wear) => controller.equip({ variant, wear, metals: new Map(), prints: [], shoes: [original], shoeMakers: wear && { mule: () => mules } });
+  equip('B', (outfit, classic) => worn.push([outfit.id, classic]));
+  assert.deepEqual(worn.at(-1), ['bodysuit', true]);
+  button('capri').onclick();
+  assert.deepEqual(worn.at(-1), ['capri', true]);
+  assert.deepEqual([readStyle().shoes, mules.visible, original.visible], ['mule', true, false]);
+  button('red').onclick();
+  assert.deepEqual(worn.at(-1), ['capri', false], 'only the classic print is browned');
+  button('original').onclick();
+  assert.deepEqual([readStyle().outfit, readStyle().shoes], ['capri', 'original']);
+  equip('Q');
+  assert.equal(button('capri').disabled, true);
+  equip('B', (outfit, classic) => worn.push([outfit.id, classic]));
+  reset.onclick();
+  assert.deepEqual(worn.at(-1), ['bodysuit', true]);
+});
+
+test('no white, black or nude nails or heels are offered, and a look saved with one falls back', () => {
+  const { options, readStyle, storage } = setup();
+  for (const { id } of [...options.nails, ...options.heels]) assert.doesNotMatch(id, /white|black|nude/);
+  storage.set('bbl.venus.style.v1', JSON.stringify({ nails: 'nails-white', heels: 'heels-black', metal: 'gold' }));
+  assert.deepEqual([readStyle().nails, readStyle().heels, readStyle().metal], ['nails-red', 'heels-red', 'gold']);
 });

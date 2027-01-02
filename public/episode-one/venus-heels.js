@@ -1,6 +1,6 @@
 // Venus's shoes, both on one square-toed sole and curved stiletto, and fitted to her own bare feet, which the model
 // has whole. Her sandals were modelled with lumpy straps that stood off her skin, so they are made again here with
-// even ones. Her black patent thong heels have two straps that run from a post beside her big toe back along her
+// even ones. Her patent thong heels have two straps that run from a post beside her big toe back along her
 // foot to either side of the arch; they are made only when they are first chosen.
 
 // One shoe, for her left foot, in the pose she was modelled in; her right is its mirror image about MIDDLE.
@@ -10,21 +10,21 @@ export const SOLE = [
   [.0900, .0290, .1438, .2475, .0190], [.0600, .0290, .1400, .2565, .0195], [.0300, .0290, .1380, .2670, .0200],
   [0, .0285, .1370, .2720, .0210], [-.0300, .0270, .1370, .2740, .0215], [-.0520, .0300, .1390, .2730, .0200],
   [-.0720, .0430, .1420, .2690, .0175], [-.0900, .0680, .1460, .2630, .0155], [-.1050, .1020, .1500, .2580, .0145],
-  [-.1200, .1420, .1520, .2540, .0140], [-.1400, .1760, .1520, .2530, .0145], [-.1600, .1980, .1520, .2570, .0155],
-  [-.1800, .2160, .1545, .2600, .0160], [-.2000, .2320, .1610, .2570, .0160], [-.2150, .2440, .1730, .2470, .0150],
-  [-.2230, .2500, .1860, .2340, .0130], [-.2265, .2525, .1980, .2220, .0100],
+  [-.1200, .1420, .1520, .2540, .0140], [-.1390, .1750, .1520, .2530, .0145], [-.1570, .1955, .1520, .2570, .0155],
+  [-.1745, .2120, .1545, .2600, .0160], [-.1915, .2260, .1610, .2570, .0160], [-.2035, .2355, .1730, .2470, .0150],
+  [-.2100, .2405, .1860, .2340, .0130], [-.2130, .2425, .1980, .2220, .0100],
 ];
 export const MIDDLE = .0510, GROUND = -.003;
 // Down the heel: how far down it is, its middle from toe to heel, and half its width and depth.
 const HEEL = [
-  [0, -.1880, .0400, .0340], [.06, -.1920, .0330, .0270], [.14, -.1965, .0235, .0195], [.26, -.2005, .0150, .0135],
-  [.42, -.2025, .0100, .0098], [.62, -.2025, .0080, .0084], [.82, -.2010, .0086, .0090], [.95, -.2000, .0104, .0108], [1, -.1998, .0108, .0112],
+  [0, -.1770, .0400, .0330], [.06, -.1810, .0330, .0270], [.14, -.1855, .0235, .0195], [.26, -.1895, .0150, .0135],
+  [.42, -.1915, .0100, .0098], [.62, -.1915, .0080, .0084], [.82, -.1900, .0086, .0090], [.95, -.1890, .0104, .0108], [1, -.1888, .0108, .0112],
 ];
 const POST = { across: .1870, along: .0600 }; // Between her big toe and the next.
 // Each sandal strap crosses in one flat plane: where it meets the sole, and where it crosses the top of her foot.
-const SANDAL = [{ end: .0240, over: [.0530, .0760] }, { end: -.1020, over: [-.0250, .1720] }];
-const BAND = { wide: .0072, thick: .0040 };
-const STRAP = { back: -.1250, narrow: .0066, wide: .0112, thick: .0042 }; // Widths are half the strap's.
+const SANDAL = [{ end: .0240, over: [.0530, .0760], settle: 0 }, { end: -.1020, over: [-.0250, .1720], settle: .8 }];
+const BAND = { wide: .0072, thick: .0028 };
+const STRAP = { back: -.1250, narrow: .0066, wide: .0112, thick: .0030 }; // Widths are half the strap's.
 
 // A smooth value between rows of a table, each row starting with where it applies.
 export const along = (rows, t) => {
@@ -76,13 +76,13 @@ export function build(THREE, body, shoes, addStraps, { sole = SOLE, heel = [[0, 
     loft(top.map(([z, y, inner, outer, thick], i) => {
       const a = top[Math.max(0, i - 1)], b = top[Math.min(STEPS, i + 1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const nz = (b[1] - a[1]) / long, ny = -(b[0] - a[0]) / long; // Up, out of the insole.
-      const half = (outer - inner) / 2, mid = (outer + inner) / 2, r = Math.min(.0034, thick * .3), ring = [];
+      const half = (outer - inner) / 2, mid = (outer + inner) / 2, r = Math.min(.0034, thick * .3, half * .6), tuck = Math.min(1, half / .008), ring = [];
       const at = (u, depth) => ring.push(place(mid + u, y - ny * depth, z - nz * depth));
       for (let j = 0; j <= 10; j++) { const u = j / 5 - 1; at(u * (half - r), .0016 * (1 - u ** 4)); }
       for (let j = 1; j <= 4; j++) { const q = j / 5 * Math.PI / 2; at(half - r + Math.sin(q) * r, r - Math.cos(q) * r); }
-      at(half, r); at(half - .0006, thick * .62); at(half - .0022, thick * .70); at(half - .0022, thick * .94); at(half - .0050, thick);
+      at(half, r); at(half - .0006, thick * .62); at(half - .0022 * tuck, thick * .70); at(half - .0022 * tuck, thick * .94); at(half - .0050 * tuck, thick);
       at(0, thick);
-      at(-half + .0050, thick); at(-half + .0022, thick * .94); at(-half + .0022, thick * .70); at(-half + .0006, thick * .62); at(-half, r);
+      at(-half + .0050 * tuck, thick); at(-half + .0022 * tuck, thick * .94); at(-half + .0022 * tuck, thick * .70); at(-half + .0006, thick * .62); at(-half, r);
       for (let j = 4; j >= 1; j--) { const q = j / 5 * Math.PI / 2; at(-half + r - Math.sin(q) * r, r - Math.cos(q) * r); }
       return ring;
     }), false);
@@ -92,7 +92,7 @@ export function build(THREE, body, shoes, addStraps, { sole = SOLE, heel = [[0, 
     const stem = Array.from({ length: 41 }, (_, i) => {
       const [t, mid, wide, deep] = along(HEEL, i / 40);
       return Array.from({ length: 28 }, (_, j) => {
-        const turn = j / 28 * Math.PI * 2, x = .2100 + Math.cos(turn) * wide, z = mid + Math.sin(turn) * deep, from = seat(Math.max(-.222, z));
+        const turn = j / 28 * Math.PI * 2, x = .2100 + Math.cos(turn) * wide, z = mid + Math.sin(turn) * deep, from = seat(Math.max(-.209, z));
         return place(x, from + (GROUND - from) * t, z);
       });
     });
@@ -119,14 +119,23 @@ export function build(THREE, body, shoes, addStraps, { sole = SOLE, heel = [[0, 
     // A flat band along `line`, standing just clear of whatever is beneath it. Polished metal shows every ripple, so
     // how it tilts and how high it stands are both evened out along its length.
     const band = (line, width, thick, under, held) => {
-      const last = line.length - 1, even = (values, mix) => {
-        for (let pass = 0; pass < 14; pass++) {
+      const last = line.length - 1, even = (values, mix, passes = 14) => {
+        for (let pass = 0; pass < passes; pass++) {
           const now = values.slice();
           for (let i = 1; i < last; i++) values[i] = mix(now[i - 1], now[i], now[i + 1]);
         }
         return values;
       };
-      const normals = even(line.map(({ normal }) => normal), (a, b, c) => b.clone().multiplyScalar(2).add(a).add(c).normalize());
+      // Tilted to lie flat on her skin from one edge of the band to the other.
+      const laid = line.map(({ point, normal }, i) => {
+        if (!under(i / last)) return normal;
+        const ahead = line[Math.min(last, i + 1)].point.clone().sub(line[Math.max(0, i - 1)].point).normalize(), across = new THREE.Vector3().crossVectors(ahead, normal).normalize();
+        const [a, b] = [-1, 1].map(u => fit(point.clone().addScaledVector(across, u * width(i / last)).addScaledVector(normal, .03), normal.clone().negate()));
+        if (!a || !b || Math.max(a.distance, b.distance) > .045) return normal;
+        const flat = b.point.sub(a.point).normalize().cross(ahead).normalize();
+        return flat.dot(normal) < 0 ? flat.negate() : flat;
+      });
+      const normals = even(laid, (a, b, c) => b.clone().multiplyScalar(2).add(a).add(c).normalize(), 60);
       const frames = line.map(({ point }, i) => {
         const ahead = line[Math.min(last, i + 1)].point.clone().sub(line[Math.max(0, i - 1)].point).normalize(), normal = normals[i];
         return { point, normal, across: new THREE.Vector3().crossVectors(ahead, normal).normalize(), wide: width(i / last) };
@@ -184,7 +193,7 @@ export function stretch(outline) {
 }
 
 // The way of a strap that goes round her foot in one flat plane, from one edge of the sole at `end` to the other.
-export function circle(THREE, { place, edge, fit, anchor }, end, over) {
+export function circle(THREE, { place, edge, fit, anchor }, end, over, settle = .8) {
   const inner = anchor(end, -1), outer = anchor(end, 1), row = edge(over[0]), crest = place((row[2] + row[3]) / 2, over[1], over[0]);
   const middle = inner.top.clone().add(outer.top).multiplyScalar(.5), x = outer.top.clone().sub(inner.top).normalize();
   const y = crest.sub(middle); y.addScaledVector(x, -y.dot(x)).normalize();
@@ -210,6 +219,17 @@ export function circle(THREE, { place, edge, fit, anchor }, end, over) {
     return taut[k - 1].map((v, n) => v + (taut[k][n] - v) * t);
   });
   for (let pass = 0; pass < 16; pass++) spots = spots.map((p, i) => !i || i === ROWS ? p : p.map((v, n) => (spots[i - 1][n] + 2 * v + spots[i + 1][n]) / 4));
+  // Real straps give a little, so it settles most of the way into those hollows.
+  for (let round = 0; settle && round < 3; round++) {
+    spots = spots.map(([px, py], i) => {
+      if (!i || i === ROWS) return [px, py];
+      const a = spots[i - 1], b = spots[i + 1], long = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / long, ny = (b[0] - a[0]) / long;
+      const out = x.clone().multiplyScalar(nx).addScaledVector(y, ny), hit = near(middle.clone().addScaledVector(x, px).addScaledVector(y, py).addScaledVector(out, .03), out.negate());
+      const gap = hit ? Math.max(-.006, Math.min(.010, hit.distance - .03)) * (hit.distance > .05 ? 0 : 1) : 0, ends = Math.min(1, Math.min(i, ROWS - i) / 6);
+      return [px - nx * gap * settle * ends, py - ny * gap * settle * ends];
+    });
+    for (let pass = 0; pass < 6; pass++) spots = spots.map((p, i) => !i || i === ROWS ? p : p.map((v, n) => (spots[i - 1][n] + 2 * v + spots[i + 1][n]) / 4));
+  }
   const line = spots.map(([px, py], i) => {
     const a = spots[Math.max(0, i - 1)], b = spots[Math.min(ROWS, i + 1)];
     return { point: middle.clone().addScaledVector(x, px).addScaledVector(y, py), normal: x.clone().multiplyScalar(a[1] - b[1]).addScaledVector(y, b[0] - a[0]).normalize() };
@@ -227,8 +247,8 @@ const modelled = new WeakMap(); // Her sandals as they came, which every pair mo
 // The geometry is hers alone; her sisters keep theirs.
 export function tidySandals(THREE, body, shoes) {
   const geometry = build(THREE, body, shoes, ({ place, edge, fit, anchor, band }) => {
-    for (const { end, over } of SANDAL) {
-      const line = circle(THREE, { place, edge, fit, anchor }, end, over);
+    for (const { end, over, settle } of SANDAL) {
+      const line = circle(THREE, { place, edge, fit, anchor }, end, over, settle);
       band(line, () => BAND.wide, BAND.thick, s => Math.abs(s - .5) < .42, s => 1 - Math.max(0, Math.abs(s - .5) * 2 - .5) * 2);
     }
   });
@@ -272,8 +292,13 @@ export function createThongHeels(THREE, body, shoes, envMap = null) {
     }), true);
   });
   if (!geometry) return null;
-  const material = new THREE.MeshStandardMaterial({ name: 'Black patent', color: '#08080a', roughness: .13, metalness: .25, envMap, envMapIntensity: .55, fog: false });
+  const material = new THREE.MeshStandardMaterial({ name: 'Patent', color: '#9c0018', roughness: .13, metalness: .25, envMap, envMapIntensity: .55, fog: false });
   const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.userData.finish = ({ color, chrome = false }) => {
+    material.color.set(color);
+    material.metalness = chrome ? 1 : .25;
+    material.envMapIntensity = chrome ? 1 : .55;
+  };
   mesh.name = 'thong-heels';
   mesh.frustumCulled = false;
   mesh.castShadow = true;
@@ -317,7 +342,10 @@ export function footSkin(THREE, body, height = .24) {
   return Object.fromEntries(Object.entries(sides).map(([side, triangles]) => [side, finder(triangles)]));
 }
 
-// The sole moves as her own shoes' do, and the straps with the skin beneath them.
+// How much the sole goes with her toes rather than her heel: it bends under the ball of her foot.
+export const soleHold = z => { const t = Math.max(0, Math.min(1, (z + .070) / .070)); return t * t * (3 - 2 * t); };
+
+// The sole bends at the ball of her foot, and the straps move with the skin beneath them.
 export function hold(THREE, geometry, skinned, shoes, body) {
   const { position } = geometry.attributes, joints = new Uint16Array(position.count * 4), weights = new Float32Array(position.count * 4);
   const sources = [shoes, body].map(mesh => {
@@ -326,10 +354,19 @@ export function hold(THREE, geometry, skinned, shoes, body) {
     for (let i = 0; i < at.count; i += every) if (at.getY(i) < .27) near[+(at.getX(i) > MIDDLE)].push(i);
     return { skinIndex, skinWeight, near, spots: near.map(list => Float32Array.from(list.flatMap(i => [at.getX(i), at.getY(i), at.getZ(i)]))), bones: mesh.skeleton.bones.map(bone => shoes.skeleton.bones.indexOf(bone)) };
   });
+  const named = (part, foot) => shoes.skeleton.bones.findIndex(bone => bone.name.toLowerCase().replace(/[^a-z0-9]/g, '') === part + (foot ? 'l' : 'r'));
+  const ends = [0, 1].map(foot => [named('toes01', foot), named('foot', foot)]);
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i), pull = new Map();
     for (const [source, share] of [[sources[0], 1 - skinned[i]], [sources[1], skinned[i]]]) {
       if (!share) continue;
+      const [toes, heel] = ends[+(x > MIDDLE)];
+      if (source === sources[0] && toes >= 0 && heel >= 0) {
+        const bend = soleHold(z);
+        pull.set(toes, (pull.get(toes) ?? 0) + bend * share);
+        pull.set(heel, (pull.get(heel) ?? 0) + (1 - bend) * share);
+        continue;
+      }
       const { skinIndex, skinWeight, bones } = source, foot = +(x > MIDDLE), spots = source.spots[foot];
       let best = 0, least = Infinity;
       for (let j = 0; j < spots.length; j += 3) {
