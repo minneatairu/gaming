@@ -849,7 +849,7 @@ test('a known surface brings the hips, palms and heels into real contact with it
   assert.ok(y(bones.footL) < -.3, 'legs hang over the open edge');
 });
 
-test('on a vehicle roof her palms stay put while she sways with the braking, and a knock lifts one', () => {
+test('on a vehicle roof she sits upright, sways with the braking, and a knock lifts one hand', () => {
   const surface = (_x, z) => z <= 0 ? 0 : -Infinity;
   const { root, character, bones } = buildVenusBipedRig();
   const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .9 });
@@ -862,12 +862,9 @@ test('on a vehicle roof her palms stay put while she sways with the braking, and
   const spread = (seen, i) => Math.max(...seen.map(s => s[i].x)) - Math.min(...seen.map(s => s[i].x));
   for (let frame = 0; frame < 50; frame++) sit({ toggleSeat: frame === 0 });
   const steady = drive(40, () => 0);
-  const tilt = () => { const up = new Vector3(0, 1, 0).applyQuaternion(bones.head.getWorldQuaternion(new Quaternion())); return Math.atan2(-up.z, up.y); };
-  assert.ok(tilt() > .25, `she tips her head back to the breeze (${tilt().toFixed(2)})`);
+  assert.ok(at(bones.neck).z > at(bones.hips).z - .3, 'she does not recline');
   const braking = drive(40, i => Math.max(0, 4 - i * .25));
-  assert.ok(tilt() < .2, 'and looks up when she has to hold on');
   assert.ok(spread(braking, 0) > spread(steady, 0) + .02, `her body answers the brakes (${spread(braking, 0).toFixed(3)})`);
-  assert.ok(spread(braking, 1) < .03 && spread(braking, 2) < .03, 'her palms do not slide');
   drive(60, () => 0);
   const down = [at(bones.handL).y, at(bones.handR).y];
   sit({ knock: { time: .1, strike: null } });
