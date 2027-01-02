@@ -1,7 +1,7 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
 import { createBangles } from './bangles.js?v=baked-v1';
 import { addCapri } from './venus-capri.js?v=bliss-v1';
-import { VENUS_URL, wakeVenus } from './venus-model.js?v=bliss-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=swing-v1';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
