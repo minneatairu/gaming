@@ -1,10 +1,14 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createBangles } from './bangles.js?v=blue-signs-v1';
+import { createBangles } from './bangles.js?v=capri-v1';
 import { lengthenArms } from './venus-arms.js?v=proportions-v1';
-import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
+import { createNails, giveHands, looseFingers } from './venus-hands.js?v=capri-v1';
+import { rebuildArms } from './venus-forearms.js?v=capri-v1';
 import { mendSkin } from './venus-mend.js?v=nape-v1';
 import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
 import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
+import { addCapri } from './venus-capri.js?v=capri-v1';
+import { plantFeet } from './venus-feet.js?v=capri-v1';
+import { createMules } from './venus-mules.js?v=capri-v1';
 import { createThongHeels, tidySandals } from './venus-heels.js?v=capri-v1';
 import { createSlingbacks } from './venus-slingbacks.js?v=capri-v1';
 import { createToenails } from './venus-toenails.js?v=capri-v1';
@@ -13,9 +17,9 @@ import { seamlessPrint } from './seamless-print.js?v=capri-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
-import { createVenusClimb } from './venus-climb.js?v=climb-clear-v1';
+import { createVenusClimb } from './venus-climb.js?v=capri-v1';
 import { createVenusFall } from './venus-fall.js?v=push-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=upright-sit-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=capri-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -1747,9 +1751,12 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     // After she is measured, so longer arms change neither her size nor how close she can stand to things.
     if (variant === 'B') animations = lengthenArms(THREE, model, animations);
     const hands = variant === 'B' ? giveHands(THREE, model) : null;
+    let wear = null; // Puts an outfit on her.
     if (hands) {
       mendSkin(THREE, hands.body, model.getObjectByName('model002'));
       shapeArmpits(THREE, hands.body);
+      rebuildArms(THREE, hands);
+      animations = looseFingers(THREE, hands, animations);
       polishGlasses(THREE, model.getObjectByName('glasses'));
     }
     const shoes = [];
@@ -1863,7 +1870,10 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           }
           if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
           if (finish.map === leopardMap) {
-            if (hands) seamlessPrint(finish);
+            if (hands) {
+              seamlessPrint(finish);
+              if (headMask) wear = addCapri(THREE, node, finish);
+            }
             prints.add(finish);
           }
           return finish;
@@ -1874,6 +1884,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
     const nails = hands ? createNails(THREE, hands, silverEnvMap) : null;
     if (hands && shoes.length === 1 && shoes[0].isSkinnedMesh) {
+      plantFeet(THREE, hands.body);
       tidySandals(THREE, hands.body, shoes[0]);
       createToenails(THREE, hands.body, shoes[0], nails.material);
     }
@@ -1963,10 +1974,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails,
+      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails, wear,
       shoeMakers: hands && shoes.length === 1 && shoes[0].isSkinnedMesh ? {
         thong: () => createThongHeels(THREE, hands.body, shoes[0], silverEnvMap),
         slingback: ready => createSlingbacks(THREE, hands.body, shoes[0], silverEnvMap, ready),
+        mule: ready => createMules(THREE, hands.body, shoes[0], silverEnvMap, ready),
       } : null,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,

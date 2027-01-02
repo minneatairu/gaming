@@ -1,10 +1,11 @@
 // Venus's own hands and manicure. The hands she was modelled with have fused and extra fingers, so
-// they are cut off at the wrist and sculpted again here. Her sisters share her model; it is not changed.
+// they are cut off at the wrist and sculpted again here. The finger bones she came with are moved into the new
+// joints, so any pose that moves them moves these fingers. Her sisters share her model; it is not changed.
 //
 // A hand is described in the space of her left hand bone, and mirrored in X for the right: Y runs to
 // the fingertips, +Z is the back of the hand and the thumb is on +X. Lengths are in the model's own units.
 export const NAIL_COLOR = '#b00020';
-const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+export const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 
 // knuckle, how far each joint curls toward the palm, how far the finger fans toward the thumb,
 // the length of each segment, its thickness from knuckle to tip, and how far the nail runs past it.
@@ -18,7 +19,7 @@ export const THUMB = { from: [.016, .012, -.012], at: [.044, .046, -.026], lean:
 const CUT = .008, WELD = -.03, CELL = .0032;
 
 const mix = (a, b, t) => a + (b - a) * t;
-const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
+export const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 const blend = (a, b, k) => { const h = Math.max(0, 1 - Math.abs(a - b) / k); return Math.min(a, b) - h * h * k / 4; };
 // A rounded, tapering limb.
 function limb(x, y, z, bone) {
@@ -34,19 +35,21 @@ function limb(x, y, z, bone) {
 export function poseHand(THREE) {
   const turn = Math.PI / 180, fingers = [];
   const walk = (start, along, back, bends, lengths, [thick, thin], nail) => {
-    const at = start.clone(), side = new THREE.Vector3().crossVectors(along, back).normalize();
+    const at = start.clone(), side = new THREE.Vector3().crossVectors(along, back).normalize(), joints = [];
+    const frameAt = () => new THREE.Matrix4().makeBasis(side, along, new THREE.Vector3().crossVectors(side, along).normalize()).setPosition(at);
     const total = lengths.reduce((sum, length) => sum + length, 0), limbs = [];
     let gone = 0;
     lengths.forEach((length, i) => {
       // Turning about this axis carries the fingertip away from the back of the hand.
       along.applyAxisAngle(side, -bends[i] * turn);
+      joints.push(frameAt()); // A bone runs along its own Y, and turning it back about X curls the finger.
       const end = at.clone().addScaledVector(along, length);
       limbs.push([...at.toArray(), ...end.toArray(), mix(thick, thin, gone / total), mix(thick, thin, (gone + length) / total)]);
       gone += length;
       if (i < lengths.length - 1) at.copy(end);
     });
     const up = new THREE.Vector3().crossVectors(side, along).normalize();
-    fingers.push({ limbs, nail, thin, last: lengths.at(-1), frame: new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(along, up), along, up).setPosition(at) });
+    fingers.push({ limbs, joints, nail, thin, last: lengths.at(-1), frame: new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(along, up), along, up).setPosition(at) });
   };
   for (const { at, curl, fan, bones, thick, nail } of Object.values(FINGERS)) {
     walk(new THREE.Vector3(...at), new THREE.Vector3(Math.sin(fan * turn), Math.cos(fan * turn), 0), new THREE.Vector3(0, 0, 1), curl, bones, thick, nail);
@@ -54,6 +57,10 @@ export function poseHand(THREE) {
   const along = new THREE.Vector3(...THUMB.lean).normalize(), back = new THREE.Vector3(...THUMB.back);
   back.addScaledVector(along, -back.dot(along)).normalize();
   walk(new THREE.Vector3(...THUMB.at), along, back, [0, THUMB.bend], THUMB.bones, THUMB.thick, THUMB.nail);
+  // The ball of her thumb moves too.
+  const from = new THREE.Vector3(...THUMB.from), run = new THREE.Vector3(...THUMB.at).sub(from).normalize(), up = new THREE.Vector3(...THUMB.back);
+  up.addScaledVector(run, -up.dot(run)).normalize();
+  fingers.at(-1).joints.unshift(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(run, up), run, up).setPosition(from));
   return fingers;
 }
 
@@ -137,13 +144,122 @@ export function sculptHand(THREE) {
   return { fingers, shape, points, normals, faces };
 }
 
+// How much each of her fingers' bones holds a point on her hand: [finger, joint, weight]. The rest is her palm's.
+export function holdFingers(fingers) {
+  const chains = fingers.map(({ joints, limbs }, which) => {
+    const at = joints.map(({ elements: e }) => [e[12], e[13], e[14]]), way = joints.map(({ elements: e }) => [e[4], e[5], e[6]]);
+    const thumb = which === fingers.length - 1;
+    const parts = thumb ? [[...at[0], ...at[1], .0185, .0150], ...limbs] : limbs;
+    const bends = at.slice(1).map((p, i) => ({ p, n: way[i].map((v, k) => (v + way[i + 1][k]) / 2), r: parts[i + 1][6] * .8 }));
+    return { thumb, at: at[0], way: way[0], parts, bends };
+  });
+  const across = (x, y, z, p, n) => (x - p[0]) * n[0] + (y - p[1]) * n[1] + (z - p[2]) * n[2];
+  return (x, y, z) => {
+    const near = chains.map(({ parts }) => Math.min(...parts.map(part => limb(x, y, z, part))));
+    const least = Math.min(...near), shares = near.map(d => Math.exp(-(d - least) / .0016)), sum = shares.reduce((a, b) => a + b, 0), held = [];
+    chains.forEach(({ thumb, at, way, bends }, finger) => {
+      const s = across(x, y, z, at, way);
+      let share = shares[finger] / sum * (thumb ? ramp(.002, .028, s) * ramp(.016, .002, near[finger]) : ramp(-.010, .012, s));
+      if (share < 1e-3) return;
+      bends.forEach(({ p, n, r }, i) => {
+        const past = ramp(-r, r, across(x, y, z, p, n));
+        held.push([finger, i, share * (1 - past)]);
+        share *= past;
+      });
+      held.push([finger, bends.length, share]);
+    });
+    return held;
+  };
+}
+
+const NAMES = ['index', 'middle', 'ring', 'pinky', 'thumb'];
+// How far each joint is curled, knuckle first, and how far the fingers are spread. For her thumb: in over her palm, then its two joints.
+export const POSES = {
+  flat: { index: [2, 3, 2], middle: [2, 3, 2], ring: [2, 4, 2], pinky: [2, 4, 2], thumb: [-4, 0, 2], spread: 1.25 },
+  ledge: { index: [34, 26, 12], middle: [34, 28, 12], ring: [36, 28, 12], pinky: [38, 28, 12], thumb: [4, 8, 10], spread: 1 },
+  grip: { index: [52, 62, 30], middle: [56, 64, 30], ring: [58, 64, 30], pinky: [60, 62, 28], thumb: [26, 26, 24], spread: .4 },
+  fist: { index: [74, 86, 34], middle: [78, 88, 34], ring: [80, 88, 34], pinky: [80, 86, 32], thumb: [34, 34, 36], spread: .1 },
+};
+const REST = Object.fromEntries([...Object.entries(FINGERS).map(([name, { curl }]) => [name, curl]), ['thumb', [0, 0, THUMB.bend]]]);
+
+// Moves the finger bones on one side to the new joints, and works out how to turn each for every pose.
+function setFingers(THREE, skeleton, inverses, hand, side, fingers) {
+  const mirror = side === 'r' ? -1 : 1, flip = new THREE.Matrix4().makeScale(mirror, 1, 1), toModel = inverses[hand].clone().invert();
+  const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), turn = Math.PI / 180;
+  return fingers.map(({ joints }, which) => joints.map((joint, i) => {
+    const name = NAMES[which], at = skeleton.bones.findIndex(bone => clean(bone.name) === `c${name}${i + 1}${side}`), bone = skeleton.bones[at];
+    if (!bone) return -1;
+    const mine = flip.clone().multiply(joint).multiply(flip), base = i ? flip.clone().multiply(joints[i - 1]).multiply(flip).invert().multiply(mine) : mine;
+    base.decompose(bone.position, bone.quaternion, bone.scale);
+    bone.scale.set(1, 1, 1);
+    inverses[at] = toModel.clone().multiply(mine).invert();
+    const rest = bone.quaternion.clone();
+    bone.userData.finger = {
+      rest, which, joint: i,
+      poses: Object.fromEntries(Object.entries(POSES).map(([pose, { [name]: curl, spread }]) => {
+        const fan = i || name === 'thumb' ? 0 : FINGERS[name].fan * (spread - 1) * turn * -mirror;
+        const made = new THREE.Quaternion().setFromAxisAngle(Z, fan).multiply(rest).multiply(new THREE.Quaternion().setFromAxisAngle(X, -(curl[i] - REST[name][i]) * turn));
+        return [pose, made];
+      })),
+    };
+    return at;
+  }));
+}
+
+// Turns the fingers of a hand toward a pose.
+export function poseFingers(hand, pose, weight) {
+  if (!(weight > 0)) return;
+  hand?.traverse?.(bone => { if (bone.userData?.finger) bone.quaternion.slerp(bone.userData.finger.poses[pose], Math.min(1, weight)); });
+}
+
+// What her clips did with her old fingers does not fit the new ones. Now they hang loose and stir a little.
+export function looseFingers(THREE, { body }, animations) {
+  const bones = body.skeleton.bones.filter(bone => bone.userData.finger), names = new Set(bones.map(bone => bone.name));
+  const X = new THREE.Vector3(1, 0, 0), turn = new THREE.Quaternion();
+  return animations.map(clip => {
+    const loose = clip.clone(), times = Array.from({ length: 17 }, (_, i) => clip.duration * i / 16);
+    loose.tracks = loose.tracks.filter(track => !names.has(track.name.slice(0, track.name.lastIndexOf('.'))));
+    if (clip.duration > 0) for (const bone of bones) {
+      const { rest, which, joint } = bone.userData.finger, late = which * .7 + joint * .5 + (/r$/i.test(bone.name) ? 1.9 : 0);
+      const beats = Math.max(1, Math.round(clip.duration / 4.5)), most = (which === 4 ? 1.5 : 3.2) * Math.PI / 180;
+      const values = times.flatMap(t => {
+        const wave = Math.PI * 2 * beats * t / clip.duration;
+        return rest.clone().multiply(turn.setFromAxisAngle(X, most * (Math.sin(wave + late) + .4 * Math.sin(2 * wave + late * 1.7)))).toArray();
+      });
+      loose.tracks.push(new THREE.QuaternionKeyframeTrack(bone.name + '.quaternion', times, values));
+    }
+    return loose;
+  });
+}
+
+// Adds corners to a shape, as lists by attribute, and gives it a new index. Returns a new shape.
+export function extend(THREE, geometry, extra, index) {
+  const next = new THREE.BufferGeometry(), count = geometry.attributes.position.count, total = count + extra.position.length / 3;
+  next.name = geometry.name;
+  for (const [name, attribute] of Object.entries(geometry.attributes)) {
+    const { itemSize, normalized } = attribute, added = extra[name];
+    const Store = name === 'skinIndex' ? Uint16Array : Float32Array, values = new Store(total * itemSize);
+    for (let i = 0; i < count; i++) for (let k = 0; k < itemSize; k++) values[i * itemSize + k] = attribute.getComponent(i, k);
+    if (added) values.set(added, count * itemSize);
+    next.setAttribute(name, new THREE.BufferAttribute(values, itemSize, name === 'skinIndex' && normalized));
+  }
+  next.setIndex(index);
+  return next;
+}
+
+// Gives her skin a skeleton of its own: the same bones and any new ones.
+export function reskin(THREE, body, bones, inverses) {
+  body.bind(new THREE.Skeleton(bones, inverses), body.bindMatrix);
+  body.boundingBox = body.boundingSphere = null;
+}
+
 // Swaps her hands for new ones, as part of the same skin. Returns the hand, or null for a model without these arms.
 export function giveHands(THREE, model) {
   let body = null;
   model.traverse(node => { if (node.isSkinnedMesh && /^muse/.test(clean(node.name))) body ??= node; });
   const hands = ['l', 'r'].map(side => body?.skeleton.bones.findIndex(bone => clean(bone.name) === `hand${side}`) ?? -1);
   if (hands.includes(-1)) return null;
-  const hand = sculptHand(THREE), { skeleton, geometry } = body, old = geometry.attributes, count = old.position.count;
+  const hand = sculptHand(THREE), { skeleton, geometry } = body, inverses = [...skeleton.boneInverses], holds = holdFingers(hand.fingers), tips = [], old = geometry.attributes, count = old.position.count;
   const extra = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [] }, gone = new Uint8Array(count), faces = [];
   const position = old.position.clone(), normal = old.normal.clone(), point = new THREE.Vector3(), face = new THREE.Vector3();
   hands.forEach((bone, which) => {
@@ -168,14 +284,17 @@ export function giveHands(THREE, model) {
         normal.setXYZ(i, point.x, point.y, point.z);
       }
     }
-    const first = count + extra.position.length / 3;
+    const first = count + extra.position.length / 3, joints = setFingers(THREE, skeleton, inverses, bone, side, hand.fingers);
+    tips.push(joints.map(chain => chain.at(-1)));
     hand.points.forEach(([x, y, z], i) => {
       const [nx, ny, nz] = hand.normals[i], weight = ramp(-.02, .012, y);
       extra.position.push(...point.set(x * mirror, y, z).applyMatrix4(toModel).toArray());
       extra.normal.push(...point.set(nx * mirror, ny, nz).transformDirection(toModel).toArray());
       extra.uv.push(x, y); // Her print ignores the unwrapping; see seamless-print.js.
-      extra.skinIndex.push(bone, arm, 0, 0);
-      extra.skinWeight.push(weight, 1 - weight, 0, 0);
+      const held = holds(x, y, z).filter(([finger, joint]) => joints[finger][joint] >= 0).map(([finger, joint, share]) => [joints[finger][joint], share * weight]);
+      const palm = weight - held.reduce((sum, [, share]) => sum + share, 0);
+      const most = [...held, [bone, palm], [arm, 1 - weight]].sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, [, share]) => sum + share, 0);
+      for (let k = 0; k < 4; k++) { extra.skinIndex.push(most[k]?.[0] ?? 0); extra.skinWeight.push((most[k]?.[1] ?? 0) / total); }
     });
     for (const [a, b, c] of hand.faces) faces.push(first + a, first + (which ? c : b), first + (which ? b : c));
   });
@@ -185,19 +304,9 @@ export function giveHands(THREE, model) {
     if (!corners.some(c => gone[c])) index.push(...corners);
   }
   for (const face of faces) index.push(face);
-  const next = new THREE.BufferGeometry();
-  next.name = geometry.name;
-  for (const [name, attribute] of Object.entries({ ...old, position, normal })) {
-    const { itemSize, normalized } = attribute, added = extra[name], total = count + extra.position.length / 3;
-    const Store = name === 'skinIndex' ? Uint16Array : Float32Array, values = new Store(total * itemSize);
-    for (let i = 0; i < count; i++) for (let k = 0; k < itemSize; k++) values[i * itemSize + k] = attribute.getComponent(i, k);
-    if (added) values.set(added, count * itemSize);
-    next.setAttribute(name, new THREE.BufferAttribute(values, itemSize, name === 'skinIndex' && normalized));
-  }
-  next.setIndex(index);
-  body.geometry = next;
-  body.boundingBox = body.boundingSphere = null;
-  return { body, bones: hands, fingers: hand.fingers };
+  body.geometry = extend(THREE, { name: geometry.name, attributes: { ...old, position, normal } }, extra, index);
+  reskin(THREE, body, [...skeleton.bones], inverses);
+  return { body, bones: hands, tips, fingers: hand.fingers, shape: hand.shape, first: count, each: hand.points.length };
 }
 
 const ROWS = 12, COLUMNS = 10, BED = .016;
@@ -229,11 +338,11 @@ function addNail(THREE, out, toModel, mirror, bone, { thin, last, nail }) {
 }
 
 // Draws all ten nails as one mesh on her own skeleton.
-export function createNails(THREE, { body, bones, fingers }, envMap = null) {
+export function createNails(THREE, { body, bones, tips, fingers }, envMap = null) {
   const { skeleton } = body, out = { positions: [], joints: [], weights: [], index: [] };
   bones.forEach((bone, which) => {
     const mirror = which ? -1 : 1, toModel = skeleton.boneInverses[bone].clone().invert().scale(new THREE.Vector3(mirror, 1, 1));
-    for (const finger of fingers) addNail(THREE, out, toModel.clone().multiply(finger.frame), mirror, bone, finger);
+    fingers.forEach((finger, i) => addNail(THREE, out, toModel.clone().multiply(finger.frame), mirror, tips[which][i] < 0 ? bone : tips[which][i], finger));
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(out.positions, 3));

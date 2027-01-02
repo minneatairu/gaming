@@ -3,15 +3,15 @@
 import { seamlessPrint } from './seamless-print.js?v=capri-v1';
 import { SOLE, along, build, circle, stretch } from './venus-heels.js?v=capri-v1';
 
-// The sole runs on past her toes to a narrow squared point. Rows are as in SOLE.
+// The sole runs on past her toes to a sharp point. Rows are as in SOLE.
 const POINTED = [
-  [.2060, .0205, .1705, .1885, .0075], [.2050, .0206, .1685, .1905, .0080], [.2010, .0210, .1665, .1925, .0086],
-  [.1900, .0220, .1630, .1970, .0098], [.1700, .0239, .1575, .2060, .0118], [.1450, .0262, .1520, .2180, .0140],
+  [.2420, .0180, .1786, .1814, .0046], [.2410, .0181, .1778, .1822, .0050], [.2360, .0185, .1758, .1844, .0058], [.2240, .0194, .1719, .1889, .0072],
+  [.2040, .0210, .1665, .1959, .0092], [.1780, .0232, .1598, .2050, .0114], [.1480, .0259, .1530, .2175, .0138],
   [.1180, .0282, .1470, .2315, .0165], [.0900, .0290, .1432, .2450, .0185], ...SOLE.slice(4).map(row => [...row.slice(0, 4), row[4] * .88]),
 ];
 // The edge of the shell, from the middle of its throat back along the side of her foot to the strap: forward, and up.
 const TOPLINE = [[.0480, .0900], [.0440, .0720], [.0320, .0635], [.0110, .0615], [-.0150, .0665], [-.0450, .0860], [-.0750, .1190], [-.0980, .1560], [-.1150, .1950]];
-const THROAT = TOPLINE[0][0], POINT = .2040, CREST = [.0822, .0315]; // How high the shell is at the throat and the point.
+const THROAT = TOPLINE[0][0], POINT = .2402, CREST = [.0822, .0243]; // How high the shell is at the throat and the point.
 const SLING = { end: -.1080, over: [-.1500, .3350], wide: .0080, thick: .0018 };
 const PIPING = .0017, CLEAR = .0030;
 const REPEAT = 4.4; // Smaller spots than on her skin, to suit a shoe.
@@ -110,7 +110,7 @@ export function createSlingbacks(THREE, body, shoes, envMap = null, ready = unde
     cord([...lines[0].reverse(), ...lines[1].slice(1)], PIPING, s => held(along(TOPLINE, Math.abs(s - .5) * 2)[0], 1));
     // The point is closed with a black tip.
     const tip = Array.from({ length: 25 }, (_, i) => on(slices[0], i / 24)), heart = add(place(slices[0].across, slices[0].base + .004, POINT + .0021), 0);
-    cord(tip, PIPING * 1.1, 0);
+    cord(tip, PIPING * .6, 0);
     const rim = tip.map(p => add(p.clone(), 0)), clockwise = tip[0].x < tip[24].x;
     for (let i = 0; i < 24; i++) face(heart, ...(clockwise ? [rim[i + 1], rim[i]] : [rim[i], rim[i + 1]]));
   }, { sole: POINTED, heel: [[0, 40, METAL]], reach: .42 });

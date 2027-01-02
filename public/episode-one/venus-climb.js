@@ -1,5 +1,7 @@
 // Venus's climbing poses. Her hands and feet are placed on the rim or pole itself, so they stay
 // put while her body moves past them. Distances are street metres; `scale` turns them into world units.
+import { poseFingers } from './venus-hands.js?v=capri-v1';
+
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const smooth = (n, a = 0, b = 1) => { const t = clamp((n - a) / (b - a)); return t * t * (3 - 2 * t); };
 const frac = n => n - Math.floor(n);
@@ -42,6 +44,7 @@ export function createVenusClimb(THREE, root, visual) {
   }));
   if (!hips || !head || spine.some(b => !b) || limbs.some(l => !l.thigh || !l.shin || !l.foot || !l.arm || !l.forearm || !l.hand)) return null;
   const moved = [hips, ...spine, head, ...limbs.flatMap(l => [l.thigh, l.shin, l.foot, l.arm, l.forearm, l.hand])];
+  for (const { hand } of limbs) hand.traverse(bone => { if (bone.userData?.finger) moved.push(bone); });
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
   const saved = moved.map(Q), solved = moved.map(Q), last = moved.map(Q);
   const savedHip = V(), solvedHip = V(), lastHip = V();
@@ -130,6 +133,9 @@ export function createVenusClimb(THREE, root, visual) {
         const over = .5 + 1.0 * press;
         turnHand(l, side, V(-side * .12 * press, Math.cos(over), Math.sin(over)), V(0, -Math.sin(over), Math.cos(over)));
         [l.arm, l.forearm, l.hand].forEach((b, n) => b.quaternion.copy(before[n].slerp(b.quaternion.clone(), hold)));
+        // Her fingers hook over the rim, and flatten as she presses up off it.
+        poseFingers(l.hand, 'ledge', hold * (1 - press));
+        poseFingers(l.hand, 'flat', hold * press);
         refresh(l.arm);
       }
       track(mine ? LEAD_FOOT : REAR_FOOT, s, foot);
@@ -152,6 +158,8 @@ export function createVenusClimb(THREE, root, visual) {
       const grip = V(side * (c.radius * .75 + .025 + hand.free * .07), 2.03 + hand.lift, near - .05 - hand.free * .07).multiplyScalar(scale);
       reach(l.arm, l.forearm, l.hand, grip, V(side, -.55, -.35));
       turnHand(l, side, V(-side * .15, .45, 1), V(-side, 0, .1).normalize());
+      poseFingers(l.hand, 'grip', 1 - .7 * hand.free);
+      refresh(l.hand);
       // Ankles clasp the pole with the knees turned out.
       const ankle = V(side * (c.radius * .8 + .06 + step.free * .06), .7 + step.lift, near - .06 - step.free * .05).multiplyScalar(scale);
       setFoot(i, ankle, .45, V(side * .85, .15, .75), 1);

@@ -3,6 +3,7 @@ import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
 import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact } from './surface-contact.js?v=upright-sit-v1';
+import { poseFingers } from './venus-hands.js?v=capri-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
 
@@ -135,6 +136,11 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
     for (let i = 1; i < joints.length; i++) finger += last = at(joints[i]).distanceTo(at(joints[i - 1]));
     const knuckle = at(joints[0]).distanceTo(at(chain.hand));
     return { knuckle, finger: finger ? finger + last * .8 : knuckle };
+  }
+  // Turns her fingers toward a pose of their own; see POSES in venus-hands.js.
+  function curlFingers(chain, pose, weight) {
+    chain.hand?.traverse?.(bone => { if (bone.userData?.finger && !saved.has(bone)) saved.set(bone, bone.quaternion.clone()); });
+    poseFingers(chain.hand, pose, weight);
   }
   // Uncurl the fingers so they lie along whatever the palm is resting on.
   function layFingers(chain, direction, weight) {
@@ -1346,6 +1352,8 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             reachPoint(chain.arm, chain.forearm, chain.hand, wrist, elbowPole.clone(), handWeight);
             saved.set(chain.hand, chain.hand.quaternion.clone());
             flattenPalm(chain, fingers, handWeight, palmNormal);
+            // A fist to knock with; otherwise flat on whatever holds her up, or softer on her own leg.
+            curlFingers(chain, striking ? 'fist' : 'flat', striking ? handWeight : handWeight * (1 - .6 * lapWeight));
             if (armrest) layFingers(chain, armrest.add(v().set(0, -.09, 0)), handWeight);
             if (handFloor && handWeight > .99 && stretch < .01) plantedHands.set(chain, { wrist, elbowPole, fingers, palmNormal });
           }

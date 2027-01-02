@@ -38,7 +38,7 @@ test('each hand has four separate fingers and a thumb', () => {
 test('only Venus gets her sandals made again, as geometry of her own, and toenails in her nail polish', () => {
   const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
   const heels = fs.readFileSync(new URL('../public/episode-one/venus-heels.js', import.meta.url), 'utf8');
-  assert.match(player, /if \(hands && shoes\.length === 1 && shoes\[0\]\.isSkinnedMesh\) \{\s*tidySandals\(THREE, hands\.body, shoes\[0\]\);\s*createToenails\(THREE, hands\.body, shoes\[0\], nails\.material\);/);
+  assert.match(player, /if \(hands && shoes\.length === 1 && shoes\[0\]\.isSkinnedMesh\) \{\s*plantFeet\(THREE, hands\.body\);\s*tidySandals\(THREE, hands\.body, shoes\[0\]\);\s*createToenails\(THREE, hands\.body, shoes\[0\], nails\.material\);/);
   assert.match(heels, /shoes\.geometry = geometry;/);
   assert.doesNotMatch(heels, /shoes\.geometry\.(?:set|dispose|delete)/);
 });
@@ -47,6 +47,6 @@ test('every shoe style that is made for Venus has its maker', async () => {
   const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
   const { options } = await import('../public/episode-one/style-options.js');
   const made = options.shoes.filter(shoe => shoe.made).map(shoe => shoe.made);
-  assert.deepEqual(made, ['thong', 'slingback']);
+  assert.deepEqual(made, ['thong', 'slingback', 'mule']);
   for (const name of made) assert.match(player, new RegExp(`${name}: (?:\\(\\)|ready) => create\\w+\\(THREE, hands\\.body, shoes\\[0\\], silverEnvMap`));
 });

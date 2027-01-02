@@ -22,5 +22,5 @@ test('the print ignores how her skin is unwrapped, and bronze and wardrobe tints
 
 test('only Venus on two legs wears it', () => {
   const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
-  assert.match(player, /if \(finish\.map === leopardMap\) \{\s+if \(hands\) seamlessPrint\(finish\);/);
+  assert.match(player, /if \(finish\.map === leopardMap\) \{\s+if \(hands\) \{\s+seamlessPrint\(finish\);/);
 });

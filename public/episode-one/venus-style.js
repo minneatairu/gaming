@@ -89,7 +89,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
   const listeners = new Set();
   function getSignature() {
     const jewelrySig = jewelryOptions.map(({ id }) => `${id}:${style.jewelry[id] ? 1 : 0}`).join(',');
-    return `${style.print}|${style.metal}|${style.nails}|${style.shoes}|${Object.keys(finishes).map(key => style[key]).join('|')}|${jewelrySig}`;
+    return `${style.outfit}|${style.print}|${style.metal}|${style.nails}|${style.shoes}|${Object.keys(finishes).map(key => style[key]).join('|')}|${jewelrySig}`;
   }
   function notifyStyleChange() {
     const signature = getSignature();
@@ -146,8 +146,8 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
       const away = Boolean(row) && (!supported || row.shoes !== shoes.id);
       const group = row && button.closest?.('[data-finish]');
       if (group) group.hidden = away;
-      button.disabled = !supported || away || (key === 'shoes' && !shoeAvailable(choice)) || (key === 'nails' && !character.nails);
-      button.setAttribute('aria-pressed', String(!((key === 'nails' || row) && button.disabled) && supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
+      button.disabled = !supported || away || (key === 'shoes' && !shoeAvailable(choice)) || (key === 'nails' && !character.nails) || (key === 'outfit' && !character.wear);
+      button.setAttribute('aria-pressed', String(!((key === 'nails' || key === 'outfit' || row) && button.disabled) && supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
       button.title = button.disabled ? choice.label + ' · Unavailable' : choice.label;
     }
     for (const button of jewelryButtons) {
@@ -177,6 +177,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
     }
     if (character.nails) paintNails(character.nails.material, options.nails.find(item => item.id === style.nails));
     for (const material of prints) applyPrint(material, print);
+    character.wear?.(options.outfit.find(item => item.id === style.outfit), print.id === defaults.print);
     if (!cache.has(character)) cache.set(character, new Map());
     const assets = cache.get(character);
     function display(pairs = []) {
@@ -232,7 +233,11 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
     refresh();
   }
   for (const button of buttons) {
-    button.onclick = () => save({ ...style, [button.dataset.style]: button.value });
+    button.onclick = () => {
+      const key = button.dataset.style, next = { ...style, [key]: button.value };
+      if (key === 'outfit') next.shoes = options.outfit.find(item => item.id === button.value).shoes;
+      save(next);
+    };
   }
   for (const button of jewelryButtons) {
     button.onclick = () => {

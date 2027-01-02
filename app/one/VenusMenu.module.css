@@ -65,9 +65,10 @@
 .samples :is([value=silver], [value=nails-silver], [value=heels-silver]) { background: linear-gradient(140deg,#5b5f67,#d1d5db 24%,#f7f8fb 38%,#8f949b 52%,#d0d5da 67%,#444a54); }
 .samples :is([value=gold], [value=nails-gold], [value=heels-gold]) { background: linear-gradient(140deg,#654517,#e0ad42 24%,#fff3af 38%,#a77722 52%,#e9c366 68%,#704a13); }
 .samples button[aria-pressed=true] { outline: 2px solid #fff; outline-offset: -3px; }
+.samples button[data-style=outfit] { width: 44px; height: 76px; background-color: #a29d96; background-size: auto 94%; background-repeat: no-repeat; }
 .samples button[data-style=shoes] { width: 58px; height: 44px; background-color: #a29d96; background-size: 88% 88%; background-repeat: no-repeat; }
-.samples button[data-style=shoes]:disabled { opacity: .45; }
-.samples :is([value=nails-white], [value=heels-white], [data-style=shoes])[aria-pressed=true] { outline-color: #111; }
+.samples :is([data-style=outfit], [data-style=shoes]):disabled { opacity: .45; }
+.samples :is([data-style=outfit], [data-style=shoes])[aria-pressed=true] { outline-color: #111; }
 .menu .reset {
   justify-self: start;
   width: auto;
