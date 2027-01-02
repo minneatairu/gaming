@@ -1,5 +1,15 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
+import { lengthenArms } from './venus-arms.js?v=proportions-v1';
+import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
+import { mendSkin } from './venus-mend.js?v=nape-v1';
+import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
+import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
+import { createThongHeels, tidySandals } from './venus-heels.js?v=venus-v1';
+import { createSlingbacks } from './venus-slingbacks.js?v=venus-v1';
+import { createToenails } from './venus-toenails.js?v=venus-v1';
+import { giveFace, quietMouth } from './venus-face.js?v=grin-v1';
+import { seamlessPrint } from './seamless-print.js?v=venus-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
@@ -499,7 +509,9 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       const baseGleam = footLight ? footLight.intensity : 0.92;
       const gleam = Math.min(1.45, Math.max(0.28, baseGleam * (1 + focus * 0.25)));
       const tint = footLight && footLight.intensity > 0.05 ? footLight : null;
-      shoeGlints.update(step, gleam, tint, camera, footLight);
+      // The sparkle belongs to her metal sandals, not to whatever she wears in their place.
+      const worn = !character.shoes?.length || character.shoes.some(shoe => shoe.visible);
+      shoeGlints.update(step, worn ? gleam : 0, tint, camera, footLight);
     }
   }
 
@@ -1732,6 +1744,14 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const playerHeight = variant === 'Q' ? PLAYER_HEIGHT * QUADRUPED_HEIGHT_SCALE : PLAYER_HEIGHT;
     visual.scale.setScalar(playerHeight / height);
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
+    // After she is measured, so longer arms change neither her size nor how close she can stand to things.
+    if (variant === 'B') animations = lengthenArms(THREE, model, animations);
+    const hands = variant === 'B' ? giveHands(THREE, model) : null;
+    if (hands) {
+      mendSkin(THREE, hands.body, model.getObjectByName('model002'));
+      shapeArmpits(THREE, hands.body);
+      polishGlasses(THREE, model.getObjectByName('glasses'));
+    }
     const shoes = [];
     let gumMesh = null;
     let gumBone = null;
@@ -1842,13 +1862,26 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
             finish.emissiveIntensity = 0.4;
           }
           if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
-          if (finish.map === leopardMap) prints.add(finish);
+          if (finish.map === leopardMap) {
+            if (hands) seamlessPrint(finish);
+            prints.add(finish);
+          }
           return finish;
         };
         node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);
       });
     }
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
+    const nails = hands ? createNails(THREE, hands, silverEnvMap) : null;
+    if (hands && shoes.length === 1 && shoes[0].isSkinnedMesh) {
+      tidySandals(THREE, hands.body, shoes[0]);
+      createToenails(THREE, hands.body, shoes[0], nails.material);
+    }
+    const face = hands ? giveFace(THREE, hands.body) : null;
+    if (face) {
+      animations = quietMouth(animations, gumBone?.name);
+      face.follow(gumBone, reducedMotion);
+    }
     // Loose rings that slide and jingle take the place of the cuff she was modelled with.
     const cuff = variant === 'B' ? jewelry.get('bracelet') : null;
     const bangles = cuff ? createBangles({ THREE, model, material: metals.get(cuff[0]) }) : null;
@@ -1930,7 +1963,11 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone,
+      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails,
+      shoeMakers: hands && shoes.length === 1 && shoes[0].isSkinnedMesh ? {
+        thong: () => createThongHeels(THREE, hands.body, shoes[0], silverEnvMap),
+        slingback: ready => createSlingbacks(THREE, hands.body, shoes[0], silverEnvMap, ready),
+      } : null,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,

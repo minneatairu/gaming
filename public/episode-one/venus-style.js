@@ -1,4 +1,5 @@
-import { jewelryOptions, options } from './style-options.js?v=jewelry';
+import { jewelryOptions, options } from './style-options.js?v=venus-v1';
+import { PRINT_SAMPLED } from './seamless-print.js?v=venus-v1';
 
 const storageKey = 'bbl.venus.style.v1';
 const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));
@@ -18,6 +19,15 @@ export function readStyle() {
   return style;
 }
 
+// Paints her nails. The polish glows a little of its own colour so it reads at night; chrome only reflects.
+export function paintNails(material, { color, chrome = false }) {
+  material.color.set(color);
+  material.emissive.set(color);
+  material.emissiveIntensity = chrome ? 0 : .2;
+  material.metalness = chrome ? 1 : 0;
+  material.envMapIntensity = chrome ? 1 : .2;
+}
+
 // Recolor only the sampled fur. The existing head shader mixes bronze in afterwards.
 export function tintPrint(material, uniform) {
   const compile = material.onBeforeCompile;
@@ -26,8 +36,9 @@ export function tintPrint(material, uniform) {
   material.onBeforeCompile = function(shader, renderer) {
     compile.call(this, shader, renderer);
     shader.uniforms.venusTint = uniform;
+    const sampled = shader.fragmentShader.includes(PRINT_SAMPLED) ? PRINT_SAMPLED : '#include <map_fragment>';
     shader.fragmentShader = 'uniform vec3 venusTint;\n' + shader.fragmentShader.replace(
-      '#include <map_fragment>', `#include <map_fragment>
+      sampled, `${sampled}
       if (venusTint.x >= 0.0) {
         float furLight = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
         diffuseColor.rgb = furLight * venusTint;
@@ -78,7 +89,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
   const listeners = new Set();
   function getSignature() {
     const jewelrySig = jewelryOptions.map(({ id }) => `${id}:${style.jewelry[id] ? 1 : 0}`).join(',');
-    return `${style.print}|${style.metal}|${style.shoes}|${jewelrySig}`;
+    return `${style.print}|${style.metal}|${style.nails}|${style.shoes}|${jewelrySig}`;
   }
   function notifyStyleChange() {
     const signature = getSignature();
@@ -126,13 +137,13 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
     const variant = character?.variant;
     const supported = variant === 'B' || variant === 'Q';
     const shoeAvailable = item => item.id === defaults.shoes ||
-      (character?.shoes.length && item.models[variant]);
+      (character?.shoes.length && (item.models[variant] || character.shoeMakers?.[item.made]));
     const shoes = options.shoes.find(item => item.id === style.shoes && shoeAvailable(item)) || options.shoes[0];
     for (const button of buttons) {
       const key = button.dataset.style;
       const choice = options[key].find(item => item.id === button.value);
-      button.disabled = !supported || (key === 'shoes' && !shoeAvailable(choice));
-      button.setAttribute('aria-pressed', String(supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
+      button.disabled = !supported || (key === 'shoes' && !shoeAvailable(choice)) || (key === 'nails' && !character.nails);
+      button.setAttribute('aria-pressed', String(!(key === 'nails' && button.disabled) && supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
       button.title = button.disabled ? choice.label + ' · Unavailable' : choice.label;
     }
     for (const button of jewelryButtons) {
@@ -160,6 +171,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
         ? (Array.isArray(silver) ? silver.map(() => cupidGold) : cupidGold)
         : silver;
     }
+    if (character.nails) paintNails(character.nails.material, options.nails.find(item => item.id === style.nails));
     for (const material of prints) applyPrint(material, print);
     if (!cache.has(character)) cache.set(character, new Map());
     const assets = cache.get(character);
@@ -167,12 +179,22 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
       for (const shoe of character.shoes) shoe.visible = !pairs.length;
       for (const entry of assets.values()) {
         for (const { original, replacement } of entry.pairs || []) {
-          replacement.material = original.material;
+          const part = replacement.userData?.metal; // Which of a made pair's materials follows her metal, if any.
+          if (!entry.made) replacement.material = original.material;
+          else if (part !== undefined) replacement.material[part] = original.material;
           replacement.visible = entry.pairs === pairs;
         }
       }
       preview.invalidate();
       notifyStyleChange();
+    }
+    const make = character.shoeMakers?.[shoes.made];
+    if (make) {
+      if (!assets.has(shoes.made)) {
+        const replacement = make(() => { preview.invalidate(); notifyStyleChange(); });
+        assets.set(shoes.made, { made: true, pairs: replacement ? [{ original: character.shoes[0], replacement }] : [] });
+      }
+      return display(assets.get(shoes.made).pairs);
     }
     const url = shoes.models[variant];
     if (!url) return display();

@@ -24,7 +24,8 @@ export default function VenusMenu() {
                     {choices.map((choice, index) => (
                       <button key={choice.id} type="button" data-style={key} value={choice.id}
                         aria-label={choice.label} title={choice.label} aria-pressed="false"
-                        style={key === 'print' ? { backgroundImage: `url(/venus/${choice.id}.webp)` } : undefined}>
+                        style={key === 'print' ? { backgroundImage: `url(/venus/${choice.id}.webp)` }
+                          : 'color' in choice && !('chrome' in choice) ? { backgroundColor: choice.color } : undefined}>
                         {key === 'shoes' ? index + 1 : null}
                       </button>
                     ))}
