@@ -19,7 +19,7 @@ function fixture({ film = true, gameOver = false } = {}) {
     requestAnimationFrame() {}, clock: { getDelta: () => .016 }, document: { hidden: false }, settings: { reduced: false },
     fundDialog: { open: false, dataset: { phase: 'complete' } }, street: { advanceTraffic() {} },
     renderEpisodeFrame: () => calls.push('render'), starts: 0, bblCinematic: null,
-    introCinematic: null, introReplay: { open: false }, sceneEntry: { isConnected: true, dataset: {}, getAttribute: () => 'false' }, sb2DevPreview: null, restitutionPaActive: false, streetAudio: null, denialCinematic: null,
+    introCinematic: null, introReplay: { open: false }, sceneEntry: { isConnected: true, dataset: {}, getAttribute: () => 'false' }, societyDevPreview: null, restitutionPaActive: false, streetAudio: null, denialCinematic: null,
   });
   vm.runInContext(`function startBblCinematic() { starts++; bblCinematic = { active: ${film}, speed: 1, update() {} }; if (!${film}) endStory(); }`, ctx);
   const start = runtime.indexOf('function endStory()');

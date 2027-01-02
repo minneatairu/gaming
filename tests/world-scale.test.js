@@ -36,8 +36,8 @@ test('Igùn Street uses full-scale 16.0 world scale with towering buildings, ful
   const quadScaleMatch = idiaSource.match(/export const QUADRUPED_HEIGHT_SCALE = ([0-9.]+);/);
   assert.ok(quadScaleMatch && Number(quadScaleMatch[1]) >= 1.8, 'Quadruped scale multiplier must be enlarged (>= 1.8)');
   const venusQ = venusB * Number(quadScaleMatch[1]);
-  const sb2Source = fs.readFileSync('public/episode-one/sb2-characters.js', 'utf8');
-  assert.match(sb2Source, new RegExp(`const QUADRUPED_HEIGHT_SCALE = ${quadScaleMatch[1].replace('.', '\\.')};`), 'SB² Quadruped scale must match Venus Quadruped');
+  const societySource = fs.readFileSync('public/episode-one/society-characters.js', 'utf8');
+  assert.match(societySource, new RegExp(`const QUADRUPED_HEIGHT_SCALE = ${quadScaleMatch[1].replace('.', '\\.')};`), 'Society Quadruped scale must match Venus Quadruped');
   const levBaseMatch = idiaSource.match(/const LEVITATION_BASE_HEIGHT = ([0-9.]+);/);
   const levBobMatch = idiaSource.match(/const LEVITATION_BOB_AMP = ([0-9.]+);/);
   const levSecMatch = idiaSource.match(/const LEVITATION_BOB_SECONDARY = ([0-9.]+);/);

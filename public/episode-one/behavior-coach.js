@@ -96,13 +96,13 @@ export function createBehaviorCoach({ notify, hintsEnabled = () => true, now = (
       pendingFollowUp = {
         at,
         key: 'fund-drawer',
-        text: 'Open BBL Fund to inspect each selected SB² beneficiary’s funding progress.',
+        text: 'Open BBL Fund to inspect each selected Society beneficiary’s funding progress.',
       };
     } else if (percent >= 75 && percent < 100) {
       const remaining = Math.max(1, 100 - Math.round(percent));
       const trimmedSole = String(soleBeneficiaryName || '').trim();
       const soleLabel = !trimmedSole || trimmedSole.toUpperCase() === 'VENUS' ? 'Venus' : trimmedSole;
-      const targetPhrase = beneficiaryCount === 1 ? `${soleLabel}’s BBL` : 'SB²’s BBLs';
+      const targetPhrase = beneficiaryCount === 1 ? `${soleLabel}’s BBL` : 'the Society’s BBLs';
       pendingFollowUp = {
         at,
         key: 'almost-funded',

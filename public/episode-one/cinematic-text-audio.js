@@ -15,7 +15,7 @@ const CUES = Object.freeze({
     kind: 'bronze', peak: .085, duration: 1.25, subFrom: 82.41, subTo: 43.65,
     tones: [87.31, 130.81, 240.97], filterStart: 260, filterPeak: 780, filterEnd: 170, air: .02,
   },
-  sisterhood: {
+  society: {
     kind: 'bronze', peak: .082, duration: 1.35, subFrom: 73.42, subTo: 55.0,
     tones: [110.0, 164.81, 303.6], filterStart: 300, filterPeak: 960, filterEnd: 210, air: .02,
   },

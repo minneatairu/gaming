@@ -2,10 +2,10 @@
 
 import GameButton from '@/components/GameButton';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { SISTERHOOD_MEMBERS, type SisterhoodMemberId, type SisterhoodMission } from '@/lib/sisterhood';
+import { SOCIETY_MEMBERS, type SocietyMemberId, type SocietyMission } from '@/lib/society';
 import { playMoneyCounterComplete, playMoneyCounterTick } from './counterAudio';
 import { dollars, goal } from './funding';
-import { useFundingTarget, useSisterhoodMission } from './SisterhoodMissionContext';
+import { useFundingTarget, useSocietyMission } from './SocietyMissionContext';
 import { hints } from './missionHints';
 
 export const FUND_CINEMATIC_TIMING = Object.freeze({
@@ -146,7 +146,7 @@ type Props = {
   cinematic?: boolean;
   fadingOut?: boolean;
   targetAmount?: number;
-  mission?: SisterhoodMission | null;
+  mission?: SocietyMission | null;
   onMemberReveal?: (count: number) => void;
 };
 
@@ -163,7 +163,7 @@ export default function MissionBriefing({
   onMemberReveal,
 }: Props) {
 
-  const contextMission = useSisterhoodMission();
+  const contextMission = useSocietyMission();
   const contextTarget = useFundingTarget();
   const activeMission = missionProp ?? contextMission;
   const resolvedTarget =
@@ -171,15 +171,15 @@ export default function MissionBriefing({
       ? targetAmount
       : activeMission?.fundingTargetUSD ?? contextTarget;
 
-  const selectedBeneficiarySet = useMemo<ReadonlySet<SisterhoodMemberId>>(() => {
+  const selectedBeneficiarySet = useMemo<ReadonlySet<SocietyMemberId>>(() => {
     if (activeMission && activeMission.beneficiaryIds.length > 0) {
       return new Set(activeMission.beneficiaryIds);
     }
-    return new Set<SisterhoodMemberId>(['sb2-venus']);
+    return new Set<SocietyMemberId>(['society-venus']);
   }, [activeMission]);
 
-  const orderedSelectedIds = useMemo<SisterhoodMemberId[]>(
-    () => SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => member.id),
+  const orderedSelectedIds = useMemo<SocietyMemberId[]>(
+    () => SOCIETY_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => member.id),
     [selectedBeneficiarySet],
   );
   const beneficiaryCount = orderedSelectedIds.length;
@@ -261,10 +261,10 @@ export default function MissionBriefing({
         data-cinematic="true"
         data-fund-shot="8"
         data-fading={fadingOut ? 'true' : undefined}
-        aria-label="Sisterhood funding mission"
+        aria-label="Society funding mission"
       >
-        <ol className="fund-mission-names" aria-label="Selected Sisterhood beneficiaries">
-          {SISTERHOOD_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => (
+        <ol className="fund-mission-names" aria-label="Selected Society beneficiaries">
+          {SOCIETY_MEMBERS.filter(member => selectedBeneficiarySet.has(member.id)).map(member => (
             <li key={member.id} className="fund-mission-name" data-member-id={member.id}>
               {member.displayName}
             </li>

@@ -47,9 +47,9 @@ const gameMenu = load('components/GameMenu.tsx', {
   '../public/episode-one/preferences': preferencesModule,
   '../public/episode-one/menu-navigation': menuNavigationModule,
 });
-const sisterhoodModule = load('lib/sisterhood.ts', {});
-const sisterhoodContextModule = load('app/one/SisterhoodMissionContext.tsx', {
-  '@/lib/sisterhood': sisterhoodModule,
+const societyModule = load('lib/society.ts', {});
+const societyContextModule = load('app/one/SocietyMissionContext.tsx', {
+  '@/lib/society': societyModule,
 });
 const auctionImports = {
   '@/components/GameButton': gameButton,
@@ -57,7 +57,7 @@ const auctionImports = {
   '@/components/venus-scene/GameSettings': { default: () => null },
   '@/components/venus-scene/HowToPlayModal': howToPlayModal,
   '@/components/venus-scene/SceneInfoModal': sceneInfoModal,
-  '@/lib/sisterhood': sisterhoodModule,
+  '@/lib/society': societyModule,
   '../auctioneer/proceeds': load('app/auctioneer/proceeds.ts', {}),
   './Runway': { default: () => null },
   './titleStart': load('app/one/titleStart.ts', {}),
@@ -68,14 +68,14 @@ const auctionImports = {
   './IntroCinematicOverlay': introCinematicOverlay,
   './CinematicLetterbox': load('app/one/CinematicLetterbox.tsx', {}),
   '../../public/episode-one/intro-cinematic': introCinematicModule,
-  './SisterhoodMissionContext': sisterhoodContextModule,
+  './SocietyMissionContext': societyContextModule,
   './MissionBriefing': load('app/one/MissionBriefing.tsx', {
     '@/components/GameButton': gameButton,
-    '@/lib/sisterhood': sisterhoodModule,
+    '@/lib/society': societyModule,
     './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
     './funding': load('app/one/funding.ts', {}),
-    './SisterhoodMissionContext': sisterhoodContextModule,
-    './SisterhoodPortrait': load('app/one/SisterhoodPortrait.tsx', { '@/lib/sisterhood': sisterhoodModule }),
+    './SocietyMissionContext': societyContextModule,
+    './SocietyPortrait': load('app/one/SocietyPortrait.tsx', { '@/lib/society': societyModule }),
     './missionHints': load('app/one/missionHints.ts', {}),
   }),
   "../../public/episode-one/preferences": preferencesModule,
@@ -595,8 +595,8 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   const assignedBeneficiaries = missionScene.props['data-mission-beneficiaries'];
   const assignedTarget = Number(missionScene.props['data-funding-target']);
   assert.equal(missionSection.props['data-briefing-shot'], '8');
-  assert.ok(assignedBeneficiaries?.split(',').includes('sb2-venus'));
-  assert.ok(sisterhoodModule.getPossibleFundingTargets().some(entry => entry.fundingTargetUSD === assignedTarget));
+  assert.ok(assignedBeneficiaries?.split(',').includes('society-venus'));
+  assert.ok(societyModule.getPossibleFundingTargets().some(entry => entry.fundingTargetUSD === assignedTarget));
   const missionHtml = renderToStaticMarkup(missionSection);
   assert.match(missionHtml, /class="intro-subtitle fund-mission-subtitle"[^>]*>Liquidate \$[0-9,]+ in Benin Bronzes to fund \d+ BBLs?\.<\/h1>/);
   assert.doesNotMatch(missionHtml, /mission-amount|fund-shot8-count|Unconditional_Guava/);
@@ -638,7 +638,7 @@ test('Play launches the in-engine cinematic, Skip lands on freestanding FUND/HOL
   assert.equal(replay.ref.current.open, false);
   const afterReplayScene = render()[0];
   assert.equal(afterReplayScene.props.children.props.value, auction);
-  assert.equal(afterReplayScene.props['data-mission-beneficiaries'], assignedBeneficiaries, 'Replay Intro must not rerandomize SB² beneficiaries');
+  assert.equal(afterReplayScene.props['data-mission-beneficiaries'], assignedBeneficiaries, 'Replay Intro must not rerandomize Society beneficiaries');
   assert.equal(Number(afterReplayScene.props['data-funding-target']), assignedTarget, 'Replay Intro must not alter funding target');
   assert.equal(submissions.length, 2);
 });

@@ -706,13 +706,13 @@ export function partitionJewelryMeshes(source) {
   };
 }
 
-// Distinct, curated star-flare signatures for Venus and each SB² Society member so
+// Distinct, curated star-flare signatures for Venus and each Society member so
 // rarely seen motorcycle arrivals feel theatrical and never look monotonous.
-export function getSb2MemberGlintProfile(memberId) {
+export function getSocietyMemberGlintProfile(memberId) {
   switch (memberId) {
-    case 'sb2-venus':
+    case 'society-venus':
       return {
-        id: 'sb2-venus',
+        id: 'society-venus',
         label: 'VENU$ Balanced Halo',
         minSizeRatio: 0.92,
         sizeVariationRatio: 0.52,
@@ -740,10 +740,10 @@ export function getSb2MemberGlintProfile(memberId) {
         ],
       };
 
-    case 'sb2-2':
+    case 'society-spenda':
       // $PENDA — Extraction lead rider & briefing rider: rapid electric 6-point twin cascade.
       return {
-        id: 'sb2-2',
+        id: 'society-spenda',
         label: '$PENDA Twin-Cascade',
         minSizeRatio: 0.96,
         sizeVariationRatio: 0.56,
@@ -771,10 +771,10 @@ export function getSb2MemberGlintProfile(memberId) {
         ],
       };
 
-    case 'sb2-3':
+    case 'society-cash':
       // CA$H — Extraction pillion passenger & briefing rider: regal 4-point asymmetric spotlight.
       return {
-        id: 'sb2-3',
+        id: 'society-cash',
         label: 'CA$H Asymmetric Spotlight',
         minSizeRatio: 1.04,
         sizeVariationRatio: 0.62,
@@ -800,10 +800,10 @@ export function getSb2MemberGlintProfile(memberId) {
         ],
       };
 
-    case 'sb2-4':
+    case 'society-xcessive':
       // XCE$$IVE — Full 7-point dramatic bling halo across collar & both hoops.
       return {
-        id: 'sb2-4',
+        id: 'society-xcessive',
         label: 'XCE$$IVE Collar Halo',
         minSizeRatio: 0.9,
         sizeVariationRatio: 0.58,
@@ -832,10 +832,10 @@ export function getSb2MemberGlintProfile(memberId) {
         ],
       };
 
-    case 'sb2-7':
+    case 'society-envy':
       // ENV££ — Razor-sharp 3-point supernova contrast: huge centerpiece & diagonal ears.
       return {
-        id: 'sb2-7',
+        id: 'society-envy',
         label: 'ENV££ Razor Supernova',
         minSizeRatio: 1.14,
         sizeVariationRatio: 0.64,
@@ -860,10 +860,10 @@ export function getSb2MemberGlintProfile(memberId) {
         ],
       };
 
-    case 'sb2-5':
+    case 'society-bliss':
       return {
-        id: 'sb2-5',
-        label: 'SB²-5 Asymmetric Ear Cascade',
+        id: 'society-bliss',
+        label: 'BLI$$ Asymmetric Ear Cascade',
         minSizeRatio: 0.98,
         sizeVariationRatio: 0.52,
         burstIntervalMin: 2.0,
@@ -889,10 +889,10 @@ export function getSb2MemberGlintProfile(memberId) {
         ],
       };
 
-    case 'sb2-6':
+    case 'society-desire':
       return {
-        id: 'sb2-6',
-        label: 'SB²-6 Collar Sweep',
+        id: 'society-desire',
+        label: 'DE$IRE Collar Sweep',
         minSizeRatio: 0.94,
         sizeVariationRatio: 0.56,
         burstIntervalMin: 2.1,
@@ -920,8 +920,8 @@ export function getSb2MemberGlintProfile(memberId) {
 
     default:
       return {
-        id: memberId || 'sb2-default',
-        label: 'SB² Signature',
+        id: memberId || 'society-default',
+        label: 'Society Signature',
         minSizeRatio: 0.96,
         sizeVariationRatio: 0.54,
         burstIntervalMin: 2.2,

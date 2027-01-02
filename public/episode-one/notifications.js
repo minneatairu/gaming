@@ -64,7 +64,7 @@ const messages = {
       ? value
       : (value && typeof value === 'object' ? (value.displayName || value.name || '') : '');
     const trimmed = String(raw).trim();
-    const label = !trimmed ? 'SB²' : trimmed.toUpperCase() === 'VENUS' ? 'Venus' : trimmed;
+    const label = !trimmed ? 'Society' : trimmed.toUpperCase() === 'VENUS' ? 'Venus' : trimmed;
     return {
       title: 'BBL FUNDED',
       body: `${label}'s BBL is fully funded.`,

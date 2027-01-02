@@ -6,7 +6,7 @@ import { VENUS_URL, wakeVenus } from './venus-model.js?v=baked-v1';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
-import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
+import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
 import { createVenusClimb } from './venus-climb.js?v=baked-v1';
 import { createVenusFall } from './venus-fall.js?v=push-v1';
 import { createVenusJumpPose } from './venus-jump-pose.js?v=baked-v1';
@@ -22,12 +22,12 @@ import {
   createIdiaMetalGlints,
   jewelryMeshes,
   partitionJewelryMeshes,
-  getSb2MemberGlintProfile,
+  getSocietyMemberGlintProfile,
   buildJewelryGlintSlots,
   getSharedStarGlintLengthTextures,
   shoeMeshes,
   legFootFocusFactor,
-} from '/episode-one/idia-metal-glints.js?v=flare-occlusion-v1';
+} from '/episode-one/idia-metal-glints.js?v=society-v1';
 import { finishUnlockedPlayer } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=soft-shadows-v1';
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
@@ -416,7 +416,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       if (glints === undefined) {
         const jewelry = partitionJewelryMeshes(character);
         const meshes = jewelry.all.length ? jewelry.all : jewelryMeshes(character);
-        const profile = getSb2MemberGlintProfile('sb2-venus');
+        const profile = getSocietyMemberGlintProfile('society-venus');
         const slots = jewelry.all.length ? buildJewelryGlintSlots(jewelry, profile, { includeMultipliers: true }) : null;
         // Her bangles flare like the rest: one on each arm, and a second when the light is strong.
         if (slots && character.bangles?.mesh.visible) character.bangles.flares.forEach((arm, i) => {

@@ -67,23 +67,23 @@ function makeThreeStub() {
   };
 }
 
-test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn Street, reveals Venus, frames SB² formation, orbits a golden Bronze, and holds on Shot 7 decision', async () => {
+test('7-shot Society opening cinematic spans 30-40s, transitions 2097 into Igùn Street, reveals Venus, frames Society formation, orbits a golden Bronze, and holds on Shot 7 decision', async () => {
   const {
     createIntroCinematic,
     INTRO_TIMING,
     INTRO_SHOTS,
-    SISTERHOOD_FORMATION_SLOTS,
+    SOCIETY_FORMATION_SLOTS,
     computeIntroSnapshot,
   } = await import('../public/episode-one/intro-cinematic.js');
 
   assert.equal(INTRO_SHOTS.length, 7);
   assert.deepEqual(
     INTRO_SHOTS.map(entry => entry.phase),
-    ['opening', 'restitution', 'venus', 'sisterhood', 'ambition', 'bronze', 'decision'],
+    ['opening', 'restitution', 'venus', 'society', 'ambition', 'bronze', 'decision'],
   );
-  assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 5);
-  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].memberId, 'sb2-venus');
-  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetX, 0);
+  assert.equal(SOCIETY_FORMATION_SLOTS.length, 5);
+  assert.equal(SOCIETY_FORMATION_SLOTS[0].memberId, 'society-venus');
+  assert.equal(SOCIETY_FORMATION_SLOTS[0].offsetX, 0);
   assert.ok(INTRO_TIMING.decisionStart >= 30 && INTRO_TIMING.decisionStart <= 40,
     `expected 30-40s opening before Shot 7 decision, got ${INTRO_TIMING.decisionStart}s`);
   assert.ok(INTRO_TIMING.decisionSettledAt >= 30 && INTRO_TIMING.decisionSettledAt <= 40,
@@ -122,9 +122,9 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
     },
   };
 
-  // Modular future SB² actors hook verifies 6 flanking slots populate automatically when provided.
-  const sisterhoodActors = new Map(
-    ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [
+  // Modular future Society actors hook verifies 6 flanking slots populate automatically when provided.
+  const societyActors = new Map(
+    ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'].map(id => [
       id,
       {
         poseForCinematic(pos, yaw, dt, visible) {
@@ -153,7 +153,7 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
     controls,
     street,
     player,
-    sisterhoodActors,
+    societyActors,
     ground: -6,
     onState: s => emitted.push(s),
   });
@@ -258,16 +258,16 @@ test('7-shot SB² opening cinematic spans 30-40s, transitions 2097 into Igùn St
   }
   street.cinematicCamera = () => 1;
 
-  // Shot 4 — Introduce the Sisterhood (ground-level leg/foot view of clockwise procession, 18.2s -> 24.4s)
+  // Shot 4 — Introduce the Society (ground-level leg/foot view of clockwise procession, 18.2s -> 24.4s)
   for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 19.2
   assert.equal(cinema.shot, 4);
   assert.ok(poses.at(-1).options.processionTime > 0);
-  assert.equal(cinema.phase, 'sisterhood');
+  assert.equal(cinema.phase, 'society');
   assert.equal(cinema.subshot, 'formation');
   assert.ok(sightlines.at(-1) !== null, 'Shot 4 should maintain its formation sightline guard');
   assert.equal(poses.at(-1).walking, false, 'Venus should remain stationary in idle at the center');
   assert.equal(poses.at(-1).yaw, 0);
-  for (const id of ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']) {
+  for (const id of ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy']) {
     assert.equal(memberPoses.get(id)?.visible, true, `${id} should be positioned visibly in Shot 4 when supplied`);
   }
   const shot4Fov = camera.fov;
@@ -388,7 +388,7 @@ test('skipToDecision jumps directly to Shot 7 stationary hero frame without exit
   assert.equal(lastPose.yaw, 0);
 });
 
-test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscript SB², zero portal, and freestanding FUND/HOLD without pre-selection', () => {
+test('IntroCinematicOverlay renders exact 7-shot Society narrative copy, zero portal, and freestanding FUND/HOLD without pre-selection', () => {
   function loadTs(file, imports = {}) {
     const mod = { exports: {} };
     const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -496,16 +496,16 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
   assert.match(venusHtml, /class="intro-skip-control"/);
 
   // Shot 4 — Founder of the Society of the Home Leopards (bottom-center cinematic subtitle)
-  const sisterhoodHtml = renderToStaticMarkup(React.createElement(Overlay, {
+  const societyHtml = renderToStaticMarkup(React.createElement(Overlay, {
     ...baseProps,
     state: { ...introMod.computeIntroSnapshot(21.2), active: true, replay: false },
   }));
-  assert.match(sisterhoodHtml, /data-shot="4"/);
-  assert.match(sisterhoodHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">Founder of the Society of the Home Leopards\.<\/p>/);
-  assert.doesNotMatch(sisterhoodHtml, /intro-kinetic-word|intro-kinetic-acronym|intro-kinetic-est|EST\. 2097|<h1/);
-  assert.doesNotMatch(sisterhoodHtml, /Leader of the|Institute of Quadrupedalism|Society of Benin Babes|Sisterhood of Benin Babes|SB<sup/);
-  assert.doesNotMatch(sisterhoodHtml, /data-scrim/);
-  assert.match(sisterhoodHtml, /class="intro-skip-control"/);
+  assert.match(societyHtml, /data-shot="4"/);
+  assert.match(societyHtml, /class="intro-shot-copy intro-shot-copy--subtitle"[\s\S]*class="intro-subtitle" data-visible="true">Founder of the Society of the Home Leopards\.<\/p>/);
+  assert.doesNotMatch(societyHtml, /intro-kinetic-word|intro-kinetic-acronym|intro-kinetic-est|EST\. 2097|<h1/);
+  assert.doesNotMatch(societyHtml, /Leader of the|Institute of Quadrupedalism|SB<sup/);
+  assert.doesNotMatch(societyHtml, /data-scrim/);
+  assert.match(societyHtml, /class="intro-skip-control"/);
 
   // Shot 5 — Collective Ambition (bottom-center cinematic subtitle)
   const ambitionHtml = renderToStaticMarkup(React.createElement(Overlay, {
@@ -572,7 +572,6 @@ test('IntroCinematicOverlay renders exact 7-shot SB² narrative copy, superscrip
 
   const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
   assert.match(css, /\.episode-entry\[data-cinematic="true"\]::before\s*\{\s*display:\s*none;/);
-  assert.match(css, /\.sb2-sup\s*\{[^}]*vertical-align:\s*super;/s);
   assert.match(css, /\[data-screen=question\] \.prologue-copy strong\s*\{[^}]*font-size:\s*inherit;/s);
   assert.match(css, /\.intro-cinematic-overlay\s*\{[^}]*--prologue-accent:\s*#faf4e8;/s);
   assert.match(css, /\.intro-year-svg-text\s*\{[^}]*fill:\s*#fffaf0;/s);
@@ -685,7 +684,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     },
     pose() {},
   };
-  const ensembleMembers = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
+  const ensembleMembers = new Map(['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'].map(id => [id, {
     setPosition(x, y, z) { memberPositions.set(id, { x, y, z }); },
     lookFromMotorcycle(_target, weight) { glances.set(id, Math.max(weight, glances.get(id) ?? 0)); },
     setMotorcyclePose(_pose, fit) { poses.set(id, fit); return true; },
@@ -716,7 +715,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     controls,
     street,
     player,
-    sisterhoodEnsemble: ensemble,
+    societyEnsemble: ensemble,
     briefingMotorcycle,
     createBriefingBikeAudio() {
       const audio = {
@@ -733,7 +732,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
 
   cinematic.start({ replay: false });
   cinematic.skipToDecision();
-  const briefSnap = cinematic.beginBriefing({ beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'] });
+  const briefSnap = cinematic.beginBriefing({ beneficiaryIds: ['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-envy'] });
   await Promise.resolve();
   assert.equal(briefSnap.phase, 'briefing');
   assert.equal(briefSnap.subshot, 'reveal');
@@ -764,10 +763,10 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     "the inspector ratio sizes the chassis from the loaded rider rig");
   assert.ok(motorcycles.every(bike => bike.position.z > posed.at(-1).pos.z),
     "motorcycles pass in front of the standing player");
-  assert.deepEqual(activatedMembers.map(([id]) => id), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
+  assert.deepEqual(activatedMembers.map(([id]) => id), ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy']);
   assert.equal(poses.size, 4, 'every selected guest is fitted to a saddle anchor');
-  assert.deepEqual(memberPositions.get('sb2-2'), memberPositions.get('sb2-3'), 'riders follow the same chassis');
-  assert.notEqual(poses.get('sb2-2').seat[2], poses.get('sb2-3').seat[2], 'shared riders have separate saddles');
+  assert.deepEqual(memberPositions.get('society-spenda'), memberPositions.get('society-cash'), 'riders follow the same chassis');
+  assert.notEqual(poses.get('society-spenda').seat[2], poses.get('society-cash').seat[2], 'shared riders have separate saddles');
   for (const [id, { position, yaw, animation }] of activatedMembers) {
     const halfWidth = (camera.position.z - position.z) * Math.tan(camera.fov * Math.PI / 360) * 1280 / 720;
     assert.ok((position.x - camera.position.x) * Math.sign(yaw) < -halfWidth, `${id} boards offscreen`);
@@ -791,12 +790,12 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
   assert.equal(viewOffsets.at(-1), null, 'the mission shot clears the old orbit view offset');
 
   // Stopping with preservePose keeps Venus in place and the riders moving.
-  const beforeExit = memberPositions.get('sb2-4').x;
+  const beforeExit = memberPositions.get('society-xcessive').x;
   cinematic.stop({ restoreGameplay: false, preservePose: true });
   cinematic.advanceBriefingDepartures(.1);
-  assert.ok(memberPositions.get('sb2-4').x >= beforeExit, 'gameplay preserves the departure direction');
+  assert.ok(memberPositions.get('society-xcessive').x >= beforeExit, 'gameplay preserves the departure direction');
   for (let i = 0; i < 100; i++) cinematic.advanceBriefingDepartures(.1);
-  assert.deepEqual(exitedMembers.sort(), ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
+  assert.deepEqual(exitedMembers.sort(), ['society-cash', 'society-envy', 'society-spenda', 'society-xcessive']);
   assert.ok(motorcycles.every(bike => bike.disposed), 'bikes clean up after their exits');
   assert.deepEqual([...glances.values()], [1, 1, 1, 1], 'both riders on each bike look at Venus');
   assert.equal(bikeAudio.length, 2);
@@ -814,7 +813,7 @@ test('mission briefing groups riders on motorcycles and lets them exit through t
     venusRide.push({ position: position.clone(), fit, dismount });
     return true;
   };
-  cinematic.beginBriefing({ beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-3'] });
+  cinematic.beginBriefing({ beneficiaryIds: ['society-venus', 'society-spenda', 'society-cash'] });
   cinematic.setBriefingReveal(3);
   await Promise.resolve();
   for (let i = 0; i < 14; i++) {
@@ -1307,7 +1306,7 @@ test('briefing motorcycles perform a dramatic steep U-turn on entry and route on
       },
       pose() {},
     };
-    const members = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
+    const members = new Map(['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'].map(id => [id, {
       setPosition() {},
       setRotationY(yaw, bank = 0) {
         if (!riderRotations.has(id)) riderRotations.set(id, []);
@@ -1347,7 +1346,7 @@ test('briefing motorcycles perform a dramatic steep U-turn on entry and route on
       controls,
       street,
       player,
-      sisterhoodEnsemble: ensemble,
+      societyEnsemble: ensemble,
       briefingMotorcycle,
       ground: -6,
       viewport: () => ({ width: 1280, height: 720 }),
@@ -1370,7 +1369,7 @@ test('briefing motorcycles perform a dramatic steep U-turn on entry and route on
   }
 
   // 2-bike scenario: both do a dramatic steep U-turn on entry; exactly 1 exits through the Igùn Street arch.
-  const twoBikes = await runScenario(['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'], false);
+  const twoBikes = await runScenario(['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-envy'], false);
   assert.equal(twoBikes.bikes.length, 2);
   for (const bike of twoBikes.bikes) {
     const startYaw = bike.history[0].yaw;
@@ -1386,10 +1385,10 @@ test('briefing motorcycles perform a dramatic steep U-turn on entry and route on
   assert.equal(archExitingTwo.length, 1, 'exactly one of the two motorcycles should exit through the Igùn Street arch into Igùn Street');
   const sideExitingTwo = twoBikes.bikes.filter(bike => !archExitingTwo.includes(bike));
   assert.ok(sideExitingTwo[0].history.every(h => h.z > twoBikes.archZ), 'the other motorcycle exits sideways instead of entering the arch');
-  assert.ok(twoBikes.riderRotations.get('sb2-7').some(r => Math.abs(r.bank) > 0.3), 'riders lean with the motorcycle during the steep U-turn');
+  assert.ok(twoBikes.riderRotations.get('society-envy').some(r => Math.abs(r.bank) > 0.3), 'riders lean with the motorcycle during the steep U-turn');
 
   // 1-bike scenario (Venus + 2 members): steep U-turn entry, then exits through the Igùn Street arch into Igùn Street.
-  const oneBike = await runScenario(['sb2-venus', 'sb2-2', 'sb2-3'], true);
+  const oneBike = await runScenario(['society-venus', 'society-spenda', 'society-cash'], true);
   assert.equal(oneBike.bikes.length, 1);
   const solo = oneBike.bikes[0];
   assert.ok(solo.history.some(h => Math.cos(h.yaw - solo.history[0].yaw) < -0.95), 'solo bike performs a steep 180-degree U-turn on entry');
@@ -1408,7 +1407,7 @@ test('twin briefing motorcycles never collide during U-turns and northward arch 
   const entranceZ = -11;
   const archZ = entranceZ * scale; // -176
 
-  async function runCollisionScenario({ vehicles = [], fogFar = 480, beneficiaryIds = ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'] } = {}) {
+  async function runCollisionScenario({ vehicles = [], fogFar = 480, beneficiaryIds = ['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-envy'] } = {}) {
     const camera = {
       fov: 50,
       position: new THREE.Vector3(),
@@ -1451,7 +1450,7 @@ test('twin briefing motorcycles never collide during U-turns and northward arch 
       },
       pose() {},
     };
-    const members = new Map(['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'].map(id => [id, {
+    const members = new Map(['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'].map(id => [id, {
       setPosition() {},
       setRotationY() {},
       lookFromMotorcycle() {},
@@ -1485,7 +1484,7 @@ test('twin briefing motorcycles never collide during U-turns and northward arch 
       controls,
       street,
       player,
-      sisterhoodEnsemble: ensemble,
+      societyEnsemble: ensemble,
       briefingMotorcycle,
       ground: -6,
       viewport: () => ({ width: 1280, height: 720 }),
@@ -1545,7 +1544,7 @@ test('twin briefing motorcycles never collide during U-turns and northward arch 
   const occludedRun = await runCollisionScenario({
     vehicles: [blockingBus],
     fogFar: 480,
-    beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-3'],
+    beneficiaryIds: ['society-venus', 'society-spenda', 'society-cash'],
   });
   const busBike = occludedRun.bikes[0];
   assert.equal(busBike.disposed, true, 'northward motorcycle disposes cleanly once hidden behind a street vehicle or in the dark');

@@ -16,20 +16,20 @@ function loadTs(file, imports = {}) {
   return mod.exports;
 }
 
-const sisterhood = loadTs('lib/sisterhood.ts');
+const society = loadTs('lib/society.ts');
 const funding = loadTs('app/one/funding.ts');
 const proceeds = loadTs('app/auctioneer/proceeds.ts');
 const catalogue = require('../app/auctioneer/items.json');
-const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
-  '@/lib/sisterhood': sisterhood,
+const societyPortrait = loadTs('app/one/SocietyPortrait.tsx', {
+  '@/lib/society': society,
 });
 const missionBriefing = loadTs('app/one/MissionBriefing.tsx', {
   '@/components/GameButton': { default: () => null },
-  '@/lib/sisterhood': sisterhood,
+  '@/lib/society': society,
   './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
   './funding': funding,
-  './SisterhoodMissionContext': { useFundingTarget: () => funding.goal, useSisterhoodMission: () => null },
-  './SisterhoodPortrait': sisterhoodPortrait,
+  './SocietyMissionContext': { useFundingTarget: () => funding.goal, useSocietyMission: () => null },
+  './SocietyPortrait': societyPortrait,
   './missionHints': loadTs('app/one/missionHints.ts'),
 });
 
@@ -50,17 +50,17 @@ function createMemoryStorage() {
   };
 }
 
-test('establishes five permanent immutable SB² members with unique IDs, display names, roles, and portrait fields', () => {
-  const members = sisterhood.SISTERHOOD_MEMBERS;
+test('establishes five permanent immutable Society members with unique IDs, display names, roles, and portrait fields', () => {
+  const members = society.SOCIETY_MEMBERS;
   assert.equal(members.length, 5);
   assert.ok(Object.isFrozen(members));
 
   const expected = [
-    { id: 'sb2-venus', displayName: 'VENU$', role: 'Leader', isPlayableLeader: true },
-    { id: 'sb2-2', displayName: '$PENDA', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-3', displayName: 'CA$H', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-4', displayName: 'XCE$$IVE', role: 'Member', isPlayableLeader: false },
-    { id: 'sb2-7', displayName: 'ENV££', role: 'Member', isPlayableLeader: false },
+    { id: 'society-venus', displayName: 'VENU$', role: 'Leader', isPlayableLeader: true },
+    { id: 'society-spenda', displayName: '$PENDA', role: 'Member', isPlayableLeader: false },
+    { id: 'society-cash', displayName: 'CA$H', role: 'Member', isPlayableLeader: false },
+    { id: 'society-xcessive', displayName: 'XCE$$IVE', role: 'Member', isPlayableLeader: false },
+    { id: 'society-envy', displayName: 'ENV££', role: 'Member', isPlayableLeader: false },
   ];
 
   const ids = new Set();
@@ -78,8 +78,8 @@ test('establishes five permanent immutable SB² members with unique IDs, display
   assert.equal(ids.size, 5);
 });
 
-test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 BBLs, selects unique SB² members, and keeps Venus playable', () => {
-  assert.deepEqual(sisterhood.BENEFICIARY_COUNT_WEIGHTS, [
+test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 BBLs, selects unique Society members, and keeps Venus playable', () => {
+  assert.deepEqual(society.BENEFICIARY_COUNT_WEIGHTS, [
     { count: 1, weight: 25 },
     { count: 2, weight: 25 },
     { count: 3, weight: 20 },
@@ -105,7 +105,7 @@ test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 
   ];
   for (const [input, expected] of boundaryCases) {
     assert.equal(
-      sisterhood.selectRandomBeneficiaryCount(() => input),
+      society.selectRandomBeneficiaryCount(() => input),
       expected,
       `roll ${input} should map to ${expected} BBL(s)`,
     );
@@ -126,12 +126,12 @@ test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 
     [4, 0],
     [5, 0],
   ]);
-  const memberSelections = new Map(sisterhood.SISTERHOOD_MEMBERS.map(member => [member.id, 0]));
+  const memberSelections = new Map(society.SOCIETY_MEMBERS.map(member => [member.id, 0]));
   let venusIncluded = 0;
   let venusExcluded = 0;
 
   for (let i = 0; i < trials; i++) {
-    const mission = sisterhood.createSisterhoodMission({ random: nextRand });
+    const mission = society.createSocietyMission({ random: nextRand });
     assert.ok(
       mission.beneficiaryCount >= 1 && mission.beneficiaryCount <= 5,
       `expected 1..5 beneficiaries, got ${mission.beneficiaryCount}`,
@@ -139,13 +139,13 @@ test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 
     assert.equal(mission.beneficiaries.length, mission.beneficiaryCount);
     assert.equal(mission.beneficiaryIds.length, mission.beneficiaryCount);
     assert.equal(new Set(mission.beneficiaryIds).size, mission.beneficiaryCount, 'no duplicate beneficiaries allowed');
-    assert.equal(mission.playableLeaderId, 'sb2-venus');
+    assert.equal(mission.playableLeaderId, 'society-venus');
 
     countTallies.set(mission.beneficiaryCount, (countTallies.get(mission.beneficiaryCount) ?? 0) + 1);
     for (const id of mission.beneficiaryIds) {
       memberSelections.set(id, (memberSelections.get(id) ?? 0) + 1);
     }
-    if (mission.beneficiaryIds.includes('sb2-venus')) venusIncluded += 1;
+    if (mission.beneficiaryIds.includes('society-venus')) venusIncluded += 1;
     else venusExcluded += 1;
   }
 
@@ -170,8 +170,8 @@ test('randomization uses the balanced 25/25/20/15/15 distribution across 1 to 5 
     `1 or 2 BBLs combined share ${oneOrTwoShare.toFixed(4)} should be ~0.50`,
   );
 
-  // Every permanent SB² member should be selected across trials with similar frequency
-  for (const member of sisterhood.SISTERHOOD_MEMBERS) {
+  // Every permanent Society member should be selected across trials with similar frequency
+  for (const member of society.SOCIETY_MEMBERS) {
     assert.ok((memberSelections.get(member.id) ?? 0) > 0, `${member.id} should be selectable`);
   }
   assert.ok(venusIncluded > 0, 'Venus should be selected in some playthroughs');
@@ -187,30 +187,30 @@ test('calculates all five dynamic funding targets and supports configurable indi
     { beneficiaryCount: 5, fundingTargetUSD: 85725 },
   ];
 
-  assert.equal(sisterhood.DEFAULT_BBL_COST_USD, 17145);
-  assert.deepEqual(sisterhood.getPossibleFundingTargets(), expectedTargets);
+  assert.equal(society.DEFAULT_BBL_COST_USD, 17145);
+  assert.deepEqual(society.getPossibleFundingTargets(), expectedTargets);
 
   for (const { beneficiaryCount, fundingTargetUSD } of expectedTargets) {
-    assert.equal(sisterhood.calculateFundingTarget(beneficiaryCount), fundingTargetUSD);
+    assert.equal(society.calculateFundingTarget(beneficiaryCount), fundingTargetUSD);
   }
 
   // Configurable individual cost
-  assert.equal(sisterhood.calculateFundingTarget(4, 20000), 80000);
-  const customMission = sisterhood.createSisterhoodMission({
-    beneficiaryIds: ['sb2-venus', 'sb2-2', 'sb2-7'],
+  assert.equal(society.calculateFundingTarget(4, 20000), 80000);
+  const customMission = society.createSocietyMission({
+    beneficiaryIds: ['society-venus', 'society-spenda', 'society-envy'],
     unitCostUSD: 18500,
   });
   assert.equal(customMission.fundingTargetUSD, 55500);
   assert.equal(customMission.unitCostUSD, 18500);
-  assert.equal(customMission.playableLeaderId, 'sb2-venus');
+  assert.equal(customMission.playableLeaderId, 'society-venus');
 
-  assert.throws(() => sisterhood.calculateFundingTarget(0), RangeError);
-  assert.throws(() => sisterhood.calculateFundingTarget(8), RangeError);
-  assert.throws(() => sisterhood.calculateFundingTarget(2, 0), RangeError);
+  assert.throws(() => society.calculateFundingTarget(0), RangeError);
+  assert.throws(() => society.calculateFundingTarget(8), RangeError);
+  assert.throws(() => society.calculateFundingTarget(2, 0), RangeError);
 });
 
 test('funding ledger, scaled tiers, receipts, completion, and briefing counter work across all 7 funding targets', () => {
-  for (const { beneficiaryCount, fundingTargetUSD } of sisterhood.getPossibleFundingTargets()) {
+  for (const { beneficiaryCount, fundingTargetUSD } of society.getPossibleFundingTargets()) {
     const scaledTiers = funding.tiersForTarget(fundingTargetUSD);
     assert.equal(scaledTiers.length, 4);
     assert.equal(
@@ -263,8 +263,8 @@ test('funding ledger, scaled tiers, receipts, completion, and briefing counter w
 
 test('playthrough state persists across chapter restarts, resets on clear, and structures async multiplayer metadata', () => {
   const storage = createMemoryStorage();
-  const mission = sisterhood.createSisterhoodMission({
-    beneficiaryIds: ['sb2-3', 'sb2-venus', 'sb2-7'],
+  const mission = society.createSocietyMission({
+    beneficiaryIds: ['society-cash', 'society-venus', 'society-envy'],
     missionId: 'mission-fixed-001',
     createdAt: '2026-12-26T00:00:00.000Z',
   });
@@ -276,14 +276,14 @@ test('playthrough state persists across chapter restarts, resets on clear, and s
   assert.deepEqual(
     mission.allocations.map(slot => ({ id: slot.memberId, target: slot.targetUSD, funded: slot.funded })),
     [
-      { id: 'sb2-3', target: 17145, funded: false },
-      { id: 'sb2-venus', target: 17145, funded: false },
-      { id: 'sb2-7', target: 17145, funded: false },
+      { id: 'society-cash', target: 17145, funded: false },
+      { id: 'society-venus', target: 17145, funded: false },
+      { id: 'society-envy', target: 17145, funded: false },
     ],
   );
 
   // Allocation helper distributes cumulative proceeds across beneficiaries in order
-  const partialAlloc = sisterhood.allocateFundingToBeneficiaries(mission.beneficiaries, 25000, mission.unitCostUSD);
+  const partialAlloc = society.allocateFundingToBeneficiaries(mission.beneficiaries, 25000, mission.unitCostUSD);
   assert.equal(partialAlloc[0].funded, true);
   assert.equal(partialAlloc[0].allocatedUSD, 17145);
   assert.equal(partialAlloc[1].funded, false);
@@ -291,35 +291,35 @@ test('playthrough state persists across chapter restarts, resets on clear, and s
   assert.equal(partialAlloc[2].allocatedUSD, 0);
 
   // Save + restore via retry (both storage + hash param) preserves exact missionId & beneficiaries
-  sisterhood.saveMissionToStorage(mission, storage);
-  const hashParam = sisterhood.serializeBeneficiaryIdsParam(mission.beneficiaryIds);
-  assert.equal(hashParam, 'sb2-3,sb2-venus,sb2-7');
+  society.saveMissionToStorage(mission, storage);
+  const hashParam = society.serializeBeneficiaryIdsParam(mission.beneficiaryIds);
+  assert.equal(hashParam, 'society-cash,society-venus,society-envy');
 
-  const restored = sisterhood.restoreMissionForRetry(hashParam, storage);
+  const restored = society.restoreMissionForRetry(hashParam, storage);
   assert.ok(restored);
   assert.equal(restored.missionId, 'mission-fixed-001');
-  assert.deepEqual(restored.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-7']);
+  assert.deepEqual(restored.beneficiaryIds, ['society-cash', 'society-venus', 'society-envy']);
   assert.equal(restored.fundingTargetUSD, 51435);
 
   // Fallback restoration from hash param alone when storage is cleared
-  sisterhood.clearMissionFromStorage(storage);
-  assert.equal(sisterhood.restoreMissionFromStorage(storage), null);
-  const restoredFromHash = sisterhood.restoreMissionForRetry(hashParam, storage);
+  society.clearMissionFromStorage(storage);
+  assert.equal(society.restoreMissionFromStorage(storage), null);
+  const restoredFromHash = society.restoreMissionForRetry(hashParam, storage);
   assert.ok(restoredFromHash);
-  assert.deepEqual(restoredFromHash.beneficiaryIds, ['sb2-3', 'sb2-venus', 'sb2-7']);
+  assert.deepEqual(restoredFromHash.beneficiaryIds, ['society-cash', 'society-venus', 'society-envy']);
   assert.equal(restoredFromHash.fundingTargetUSD, 51435);
 
   // Duplicate or unknown IDs are rejected safely
-  assert.equal(sisterhood.parseBeneficiaryIdsParam('sb2-venus,sb2-venus'), null);
-  assert.equal(sisterhood.parseBeneficiaryIdsParam('sb2-unknown'), null);
+  assert.equal(society.parseBeneficiaryIdsParam('society-venus,society-venus'), null);
+  assert.equal(society.parseBeneficiaryIdsParam('society-unknown'), null);
 });
 
 test('all seven funding targets are mathematically achievable using documented historical Bronze prices', () => {
   const priced = catalogue.filter(proceeds.hasPrice);
   assert.equal(priced.length, catalogue.length, 'every catalogue item needs a gameplay price');
 
-  for (const { beneficiaryCount, fundingTargetUSD } of sisterhood.getPossibleFundingTargets()) {
-    const report = sisterhood.verifyMissionAchievability(fundingTargetUSD, priced);
+  for (const { beneficiaryCount, fundingTargetUSD } of society.getPossibleFundingTargets()) {
+    const report = society.verifyMissionAchievability(fundingTargetUSD, priced);
     assert.equal(report.achievable, true, `${beneficiaryCount} BBL target ($${fundingTargetUSD}) must be achievable`);
     assert.ok(report.totalCatalogueUSD > fundingTargetUSD);
     assert.ok(report.minimumLotsRequired >= 1);
@@ -329,13 +329,13 @@ test('all seven funding targets are mathematically achievable using documented h
 
 test('restores older seven-member missions with the active five-member roster and Venus included', () => {
   const storage = createMemoryStorage();
-  storage.setItem(sisterhood.ACTIVE_MISSION_STORAGE_KEY, JSON.stringify({
+  storage.setItem(society.ACTIVE_MISSION_STORAGE_KEY, JSON.stringify({
     missionId: 'legacy-mission',
-    beneficiaryIds: ['sb2-2', 'sb2-5', 'sb2-6', 'sb2-7'],
-    unitCostUSD: sisterhood.DEFAULT_BBL_COST_USD,
+    beneficiaryIds: ['society-spenda', 'society-bliss', 'society-desire', 'society-envy'],
+    unitCostUSD: society.DEFAULT_BBL_COST_USD,
   }));
-  const restored = sisterhood.restoreMissionFromStorage(storage);
+  const restored = society.restoreMissionFromStorage(storage);
   assert.ok(restored);
-  assert.deepEqual(restored.beneficiaryIds, ['sb2-venus', 'sb2-2', 'sb2-7']);
-  assert.equal(restored.fundingTargetUSD, 3 * sisterhood.DEFAULT_BBL_COST_USD);
+  assert.deepEqual(restored.beneficiaryIds, ['society-venus', 'society-spenda', 'society-envy']);
+  assert.equal(restored.fundingTargetUSD, 3 * society.DEFAULT_BBL_COST_USD);
 });

@@ -244,7 +244,7 @@ export const TUTORIAL_MOVEMENT_HINTS = Object.freeze({
   locate: { text: 'Locate the announced Bronze.', keyboard: [], gamepad: [] },
   liquidate: { text: 'Liquidate the announced Bronze.', keyboard: [['E']], gamepad: [['X', 'X / Square: liquidate']] },
   'correct-bronze': { text: 'Find the highlighted Bronze announced on Restitution FM.', keyboard: [], gamepad: [] },
-  practice: { text: '✓ Practice liquidation — proceeds fund the Sisterhood’s BBLs.', keyboard: [], gamepad: [] },
+  practice: { text: '✓ Practice liquidation — proceeds fund the Society’s BBLs.', keyboard: [], gamepad: [] },
   'watch-cupid': { text: 'Watch out for the CUPIDs. They will try to block your path.', keyboard: [], gamepad: [] },
   evade: { text: 'Evade the CUPID. Move away and sprint.', keyboard: [['Shift'], ['W'], ['A'], ['S'], ['D']], gamepad: [['L3'], ['LS']] },
   'stage-complete': { text: '✓ Movement complete', keyboard: [], gamepad: [] },

@@ -40,8 +40,8 @@ export default function EpisodeHud() {
           </div>
           <div id="idia-id-stats" hidden>
             <dl className="cupid-id-stats">
-              <div><dt>Role</dt><dd>Leader of SB² (Playable)</dd></div>
-              <div><dt>Mission</dt><dd>Fund SB²’s BBLs</dd></div>
+              <div><dt>Role</dt><dd>Leader of the Society of the Home Leopards (Playable)</dd></div>
+              <div><dt>Mission</dt><dd>Fund the Society’s BBLs</dd></div>
               <div><dt>Obstruction</dt><dd>CUPIDs</dd></div>
               <div><dt id="venus-fund-name">BBL Fund</dt><dd id="venus-fund-percent">0%</dd></div>
             </dl>

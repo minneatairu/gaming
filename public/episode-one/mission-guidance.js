@@ -29,7 +29,7 @@ export const MISSION_OBJECTIVES = {
     id: 'continue-funding',
     segments: [
       { text: 'Continue funding ' },
-      { text: 'SB²\u2019s BBLs', highlight: true },
+      { text: 'the Society\u2019s BBLs', highlight: true },
       { text: '.' },
     ],
   },

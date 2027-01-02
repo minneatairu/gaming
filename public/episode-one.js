@@ -1,22 +1,22 @@
 import { createChapterTimer, renderChapterTimer, CHAPTER_ONE_TIME_LIMIT_SECONDS } from '/episode-one/chapter-timer.js?v=no-chapter-label-v1';
 import { createPowerSupplyHistory } from '/episode-one/power-supply-history.js';
 import { createTutorialScenario } from '/episode-one/tutorial-scenario.js?v=four-stage-v1';
-import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=controls-v1';
-import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=restitution-biolab-v1';
+import { createGameplayTutorial, renderTutorialState } from '/episode-one/gameplay-tutorial.js?v=society-v1';
+import { createCinematicTextAudio } from '/episode-one/cinematic-text-audio.js?v=society-v1';
 import { createGumAudio } from '/episode-one/gum-audio.js?v=realistic-pop-only';
 import { createClockAudio } from '/episode-one/clock-audio.js?v=real-clock-v1';
 import { createBangleAudio } from '/episode-one/bangle-audio.js?v=sliding-bangles-v1';
 import { createBblCinematic } from '/episode-one/bbl-cinematic.js?v=ending-fixes-v1';
 import { createClinicDoor } from '/episode-one/clinic-door.js?v=restitution-biolab-v1';
 import { playClinicDoorSound } from '/episode-one/clinic-door-audio.js?v=realistic-door-v1';
-import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=restitution-biolab-v1';
-import { createCinematicLook } from '/episode-one/cinematic-look.js?v=restitution-biolab-v1';
+import { createIntroCinematic } from '/episode-one/intro-cinematic.js?v=society-v1';
+import { createCinematicLook } from '/episode-one/cinematic-look.js?v=society-v1';
 import { createBriefingMotorcycle, poseMotorcycleRider, MOTORCYCLE_CAPACITY, motorcycles, setMotorcycleReflections } from '/episode-one/briefing-motorcycle.js?v=home-leopard-v1';
 import { createAuctionChances } from '/episode-one/auction-chances.js?v=restitution-biolab-v1';
-import { createNotifications } from '/episode-one/notifications.js?v=restitution-biolab-v1';
+import { createNotifications } from '/episode-one/notifications.js?v=society-v1';
 import { hintText, keyLabel } from '/episode-one/input-labels.js?v=controls-v1';
-import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=restitution-biolab-v1';
-import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=restitution-biolab-v1';
+import { createBehaviorCoach } from '/episode-one/behavior-coach.js?v=society-v1';
+import { createMissionGuidance } from '/episode-one/mission-guidance.js?v=society-v1';
 import { createCharacterContacts } from '/episode-one/character-contacts.js?v=seated-blockade-v1';
 import { createCupidEncirclement } from '/episode-one/cupid-encirclement.js?v=close-ring-v1';
 import { createCupidEncirclementAudio } from '/episode-one/cupid-encirclement-audio.js?v=story-radio-v1';
@@ -25,7 +25,7 @@ import { createPowerCycle, createPowerAudio } from '/episode-one/nepa.js?v=gener
 import { createPowerSounds } from '/episode-one/power-audio.js?v=generators-v1';
 import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-v1';
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
-import { createHomeWorld } from '/episode-one/home-world.js?v=names-v2';
+import { createHomeWorld } from '/episode-one/home-world.js?v=society-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
 import { createIgunStreet } from '/episode-one/igun-street.js?v=baked-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
@@ -54,19 +54,19 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=baked-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=baked-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=society-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
     buildCupidEarringGlintSlots,
     getSharedPetiteStarGlintTextures,
-} from '/episode-one/idia-metal-glints.js?v=flare-occlusion-v1';
+} from '/episode-one/idia-metal-glints.js?v=society-v1';
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=controls-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
-import { sb2ColorPresets } from '/episode-one/sb2-presets.js?v=necklace-model002-v1';
-import { createSharedCharacterAssetStore, createSb2Ensemble } from '/episode-one/sb2-characters.js?v=sisters-v1';
-import { createSb2PortraitCache } from '/episode-one/sb2-portraits.js?v=necklace-model002-v1';
-import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-model002-v1';
+import { societyColorPresets } from '/episode-one/society-presets.js?v=society-v1';
+import { createSharedCharacterAssetStore, createSocietyEnsemble } from '/episode-one/society-characters.js?v=society-v1';
+import { createSocietyPortraitCache } from '/episode-one/society-portraits.js?v=society-v1';
+import { createSocietyDevPreview } from '/episode-one/society-dev-preview.js?v=society-v1';
 
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -426,7 +426,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         // What home keeps off the screen, as in the styles for [data-at-home].
         const HOME_HIDES = `#episode-stats, #episode-timecode, #powerups-hud, #mission-guidance, .venus-fund, .auction-item,
             #restitution-radio-hud, #venus-goals, #roster-list, .game-disclaimer, #controls-container, #home-exit, #home-dance`;
-        let sb2DevPreview = null;
+        let societyDevPreview = null;
         let exploring = false;
         let wrongItemTimer;
         const chanceIndicator = document.getElementById('auction-chances');
@@ -775,7 +775,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         const returnToTitle = () => {
             highValueExtraction.reset();
             try {
-                window.sessionStorage.removeItem('sb2-active-mission-v1');
+                window.sessionStorage.removeItem('society-active-mission-v1');
             } catch {}
             reloadAt('');
         };
@@ -827,12 +827,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             const rawIds = sceneEntry?.dataset?.missionBeneficiaries || '';
             const ids = rawIds.split(',').map(part => part.trim()).filter(Boolean);
             const beneficiaryCount = ids.length || Number(venusFundPanel?.dataset.beneficiaryCount) || 1;
-            const soleId = beneficiaryCount === 1 ? (ids[0] || 'sb2-venus') : '';
-            const soleBeneficiaryName = soleId === 'sb2-venus'
-                ? 'VENUS'
-                : soleId.startsWith('sb2-')
-                    ? `SB²-${soleId.slice(4)}`
-                    : '';
+            const soleId = beneficiaryCount === 1 ? (ids[0] || 'society-venus') : '';
+            const soleBeneficiaryName = soleId === 'society-venus' ? 'VENUS' : ''; // She is always the first to be funded.
             const fundingTargetUSD = Number(sceneEntry?.dataset?.fundingTarget) || 17145;
             return { ids, beneficiaryCount, soleBeneficiaryName, fundingTargetUSD };
         }
@@ -858,10 +854,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         function logDevBalanceTelemetry(eventName) {
             if (typeof window === 'undefined') return;
             const snapshot = getDevBalanceSnapshot();
-            window.__sb2BalanceTelemetry = snapshot;
+            window.__societyBalanceTelemetry = snapshot;
             const isLocal = ['localhost', '127.0.0.1'].includes(window.location?.hostname || '');
-            if (isLocal || window.__sb2Dev) {
-                console.info(`[SB² Balance Telemetry] (${eventName})`, snapshot);
+            if (isLocal || window.__societyDev) {
+                console.info(`[Society Balance Telemetry] (${eventName})`, snapshot);
             }
         }
         fundDialog.addEventListener('bronze-sold', ({ detail }) => {
@@ -930,7 +926,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
         let streetBlackout = false;
         let extractionMotorcycle = null;
         let extractionMotorcycleLotId = null;
-        const extractionRiderIds = ['sb2-2', 'sb2-3'];
+        const extractionRiderIds = ['society-spenda', 'society-cash'];
         let extractionRiders = [];
         let extractionRecognition = null;
         let extractionRidersReady = false;
@@ -1096,9 +1092,9 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                         extractionMotorcycle = createBriefingMotorcycle(THREE, 2, street.scale);
                         extractionMotorcycle.setRunning(true);
                         rotatingWorld.add(extractionMotorcycle.root);
-                        extractionRiderEnsemble = createSb2Ensemble({
+                        extractionRiderEnsemble = createSocietyEnsemble({
                             THREE, world: rotatingWorld, assetStore: sharedCharacterAssets,
-                            silverEnvMap, colorRegistry: sb2ColorPresets,
+                            silverEnvMap, colorRegistry: societyColorPresets,
                             lightAt: pos => street.lightAt?.(pos) ?? null,
                             camera,
                             isPointVisible: (from, point) => street.inspectionViewClear ? street.inspectionViewClear(from, point) : true,
@@ -1774,7 +1770,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 !isInfoModalOpen() &&
                 !introCinematic?.active &&
                 !bblCinematic?.active &&
-                !sb2DevPreview?.active;
+                !societyDevPreview?.active;
         }
         function syncRestitutionPaAudio(forceInactive = false) {
             if (!restitutionPaSpeakers.length) return;
@@ -3354,7 +3350,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                     cupidEntranceComplete &&
                     !introCinematic?.active &&
                     !bblCinematic?.active &&
-                    !sb2DevPreview?.active &&
+                    !societyDevPreview?.active &&
                     !cameraFocusTransition &&
                     fundDialog.dataset.phase !== 'complete',
                 );
@@ -3370,7 +3366,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             reducedMotion: () => settings.reduced,
             visuals: () => settings.visuals,
             allowed: () => sceneEntry.isConnected,
-            ownsCamera: () => !cameraFocusTransition && !denialCinematic?.active && !introCinematic?.active && !bblCinematic?.active && !sb2DevPreview?.active,
+            ownsCamera: () => !cameraFocusTransition && !denialCinematic?.active && !introCinematic?.active && !bblCinematic?.active && !societyDevPreview?.active,
             onHeelStrike: playHeelClick,
             onRoofKnock: playRoofKnock,
             onBodyFall: playBodyFall,
@@ -3384,7 +3380,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             getInputDevice: () => gameplayInputMode,
             invertLook: () => settings.invertLook,
             onTravel: distance => { if (!tutorial.suspended && !exploring && !homeWorld?.inside) recordTravel(distance); },
-            canMove: () => !extractionRecognition && !introCinematic?.active && !sb2DevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
+            canMove: () => !extractionRecognition && !introCinematic?.active && !societyDevPreview?.active && !bblCinematic?.active && !gameOver && episodeStartedAt !== null && !document.getElementById('players-dialog')?.open && !isPaused && !document.hidden && !isInfoModalOpen(),
             status: document.getElementById('idia-player-status'),
         });
 
@@ -3483,13 +3479,13 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             return movingHandover;
         }
         ensureMovingHandover();
-        const sb2GroundProbe = new THREE.Vector3();
-        const sb2Ensemble = createSb2Ensemble({
+        const societyGroundProbe = new THREE.Vector3();
+        const societyEnsemble = createSocietyEnsemble({
             THREE,
             world: rotatingWorld,
             assetStore: sharedCharacterAssets,
             silverEnvMap,
-            colorRegistry: sb2ColorPresets,
+            colorRegistry: societyColorPresets,
             onHeelStrike: () => {
                 if (globalVolume > 0 && !document.hidden && !isPaused && !isInfoModalOpen()) {
                     const gain = introCinematic?.active ? introCinematic.heelEmphasis : 1;
@@ -3497,8 +3493,8 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 }
             },
             groundAt: ({ x, z }) => {
-                sb2GroundProbe.set(x, GROUND_LEVEL, z);
-                return GROUND_LEVEL + street.elevation(sb2GroundProbe);
+                societyGroundProbe.set(x, GROUND_LEVEL, z);
+                return GROUND_LEVEL + street.elevation(societyGroundProbe);
             },
             lightAt: pos => street.lightAt?.(pos) ?? null,
             camera,
@@ -3506,27 +3502,27 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             glintsEnabled: () => settings.visuals && !settings.reduced,
             reducedMotion: () => settings.reduced,
         });
-        memberEnsembles.add(sb2Ensemble);
-        const sb2PortraitCache = createSb2PortraitCache({
+        memberEnsembles.add(societyEnsemble);
+        const societyPortraitCache = createSocietyPortraitCache({
             THREE,
             scene,
             renderer,
             idiaPlayer,
-            ensemble: sb2Ensemble,
+            ensemble: societyEnsemble,
             venusStyle,
-            colorRegistry: sb2ColorPresets,
+            colorRegistry: societyColorPresets,
             renderMainFrame: renderEpisodeFrame,
         });
         if (typeof window !== 'undefined') {
-            window.__sb2PortraitsBridge = {
-                getSnapshot: () => sb2PortraitCache.getSnapshot(),
-                subscribe: listener => sb2PortraitCache.subscribe(listener),
-                ensureAll: options => sb2PortraitCache.ensureAll(options),
+            window.__societyPortraitsBridge = {
+                getSnapshot: () => societyPortraitCache.getSnapshot(),
+                subscribe: listener => societyPortraitCache.subscribe(listener),
+                ensureAll: options => societyPortraitCache.ensureAll(options),
             };
         }
         let hiddenPreviewGuards = [];
-        function ensureSb2DevPreview() {
-            sb2DevPreview ??= createSb2DevPreview({
+        function ensureSocietyDevPreview() {
+            societyDevPreview ??= createSocietyDevPreview({
                 THREE,
                 root: sceneRoot,
                 renderer,
@@ -3535,7 +3531,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 street,
                 groundLevel: GROUND_LEVEL,
                 idiaPlayer,
-                ensemble: sb2Ensemble,
+                ensemble: societyEnsemble,
                 viewport: () => ({
                     width: container.clientWidth || window.innerWidth,
                     height: container.clientHeight || window.innerHeight,
@@ -3552,17 +3548,17 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                             hiddenPreviewGuards.push(guard);
                         }
                     }
-                    sceneRoot.dataset.sb2Preview = 'true';
+                    sceneRoot.dataset.societyPreview = 'true';
                 },
                 onExit: () => {
-                    delete sceneRoot.dataset.sb2Preview;
+                    delete sceneRoot.dataset.societyPreview;
                     for (const guard of hiddenPreviewGuards) {
                         if (guard.model) guard.model.visible = true;
                     }
                     hiddenPreviewGuards = [];
                 },
             });
-            return sb2DevPreview;
+            return societyDevPreview;
         }
 
         const readPrompt = document.getElementById('street-read-prompt');
@@ -5419,10 +5415,10 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 renderEpisodeFrame();
                 return;
             }
-            if (typeof sb2DevPreview !== 'undefined' && sb2DevPreview?.active) {
+            if (typeof societyDevPreview !== 'undefined' && societyDevPreview?.active) {
                 const delta = Math.min(clock.getDelta(), 0.1);
                 if (document.hidden) return;
-                sb2DevPreview.update(delta);
+                societyDevPreview.update(delta);
                 renderEpisodeFrame();
                 return;
             }
@@ -5602,7 +5598,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             if (!tutorial.suspended && !encirclement.isActive() && !encirclement.isHarassing()) updateOrangeGroupFormation(delta);
             if (navigationCrowd) navigationCrowd.update(Math.min(delta, 0.1));
             if (typeof introCinematic !== 'undefined') introCinematic?.advanceBriefingDepartures?.(delta);
-            if (sb2Ensemble.hasActiveMembers) sb2Ensemble.update(Math.min(delta, 0.1));
+            if (societyEnsemble.hasActiveMembers) societyEnsemble.update(Math.min(delta, 0.1));
             syncRestitutionPaAudio();
 
             const cupidsPaused = tutorial.suspended || viewerIdle || exploring || fundDialog.dataset.phase === 'complete';
@@ -6161,7 +6157,7 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
                 street,
                 player: idiaPlayer,
                 bronzeHead,
-                sisterhoodEnsemble: sb2Ensemble,
+                societyEnsemble: societyEnsemble,
                 createBriefingBikeAudio,
                 briefingMotorcycle: { create: (...order) => { const bike = createBriefingMotorcycle(...order); bike.setRunning(true); return bike; }, pose: poseMotorcycleRider, capacity: MOTORCYCLE_CAPACITY },
                 ground: GROUND_LEVEL,
@@ -6410,50 +6406,50 @@ import { createSb2DevPreview } from '/episode-one/sb2-dev-preview.js?v=necklace-
             introCinematic?.stop(options);
         }
 
-        export async function openSb2Preview() {
+        export async function openSocietyPreview() {
             await ready;
             ensureAnimateLoop();
-            return ensureSb2DevPreview().open();
+            return ensureSocietyDevPreview().open();
         }
 
-        export function closeSb2Preview() {
-            return sb2DevPreview ? sb2DevPreview.close() : false;
+        export function closeSocietyPreview() {
+            return societyDevPreview ? societyDevPreview.close() : false;
         }
 
-        export async function runSb2Benchmark(options = {}) {
+        export async function runSocietyBenchmark(options = {}) {
             await ready;
             ensureAnimateLoop();
-            return ensureSb2DevPreview().runBenchmark(options);
+            return ensureSocietyDevPreview().runBenchmark(options);
         }
 
-        export function getSb2Ensemble() {
-            return sb2Ensemble;
+        export function getSocietyEnsemble() {
+            return societyEnsemble;
         }
 
-        export function getSb2ColorPresets() {
-            return sb2ColorPresets;
+        export function getSocietyColorPresets() {
+            return societyColorPresets;
         }
 
-        export async function ensureSisterhoodPortraits(options = {}) {
+        export async function ensureSocietyPortraits(options = {}) {
             await ready;
-            return sb2PortraitCache.ensureAll(options);
+            return societyPortraitCache.ensureAll(options);
         }
 
-        export function getSisterhoodPortraits() {
-            return sb2PortraitCache.getSnapshot();
+        export function getSocietyPortraits() {
+            return societyPortraitCache.getSnapshot();
         }
 
         window.addEventListener('keydown', event => {
             if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.repeat) return;
             if (event.code !== 'Digit7') return;
             const host = window.location?.hostname || '';
-            const isDevHost = host === 'localhost' || host === '127.0.0.1' || host.includes('ais-dev') || Boolean(window.__sb2Dev);
+            const isDevHost = host === 'localhost' || host === '127.0.0.1' || host.includes('ais-dev') || Boolean(window.__societyDev);
             if (!isDevHost) return;
             event.preventDefault();
-            if (sb2DevPreview?.active) {
-                closeSb2Preview();
+            if (societyDevPreview?.active) {
+                closeSocietyPreview();
             } else {
-                void openSb2Preview();
+                void openSocietyPreview();
             }
         });
 

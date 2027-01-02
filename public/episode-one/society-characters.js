@@ -1,8 +1,8 @@
 import { createWalkFootsteps } from './walk-footsteps.js';
-// SB² (Sisterhood of Benin Babes) lightweight cinematic character instances.
+// Society of the Home Leopards lightweight cinematic character instances.
 //
 // Shares Venus's GLB model geometry, textures, and animation clips across all five
-// members using SkeletonUtils.clone(), while giving SB²-2 through SB²-7 independent:
+// members using SkeletonUtils.clone(), while giving the other members independent:
 //   - skeletons & AnimationMixers
 //   - positions, rotations, and visibility / activation states
 //   - two-tone leopard-print PBR materials (isolated from Venus's customizer)
@@ -10,28 +10,28 @@ import { createWalkFootsteps } from './walk-footsteps.js';
 //   - skeletal accessory sockets & built-in accessory visibility controls
 
 import { createBangles } from './bangles.js?v=blue-signs-v1';
-import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
+import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
 import { createHeadMask } from './idia-bodysuit.js?v=playable-head-finish';
 import {
-  SB2_ACCESSORY_SLOTS,
-  SB2_MEMBER_BY_ID,
-  SB2_NPC_MEMBER_IDS,
-  SB2_PREVIEW_LINEUP_ORDER,
-  SB2_SKELETAL_SOCKET_DEFINITIONS,
+  SOCIETY_ACCESSORY_SLOTS,
+  SOCIETY_MEMBER_BY_ID,
+  SOCIETY_NPC_MEMBER_IDS,
+  SOCIETY_PREVIEW_LINEUP_ORDER,
+  SOCIETY_SKELETAL_SOCKET_DEFINITIONS,
   createDefaultAccessoryConfig,
-  sb2ColorPresets,
-} from './sb2-presets.js?v=necklace-model002-v1';
+  societyColorPresets,
+} from './society-presets.js?v=society-v1';
 import {
-  createSb2LeopardMaterial,
+  createSocietyLeopardMaterial,
   getSharedLeopardTexture,
-} from './sb2-leopard-material.js?v=sb2-characters-v1';
+} from './society-leopard-material.js?v=society-v1';
 import {
   createIdiaMetalGlints,
   partitionJewelryMeshes,
-  getSb2MemberGlintProfile,
+  getSocietyMemberGlintProfile,
   buildJewelryGlintSlots,
   getSharedStarGlintLengthTextures,
-} from './idia-metal-glints.js?v=flare-occlusion-v1';
+} from './idia-metal-glints.js?v=society-v1';
 
 const PLAYER_HEIGHT = 11;
 const QUADRUPED_HEIGHT_SCALE = 1.85;
@@ -257,7 +257,7 @@ export function createSharedCharacterAssetStore({
  * hairstyles, sunglasses, handbags, shoes, bracelets, necklaces).
  */
 export function buildAccessoryRig(THREE, model) {
-  const builtInMeshes = new Map(Object.keys(SB2_ACCESSORY_SLOTS).map(slot => [slot, []]));
+  const builtInMeshes = new Map(Object.keys(SOCIETY_ACCESSORY_SLOTS).map(slot => [slot, []]));
   const bonesBySocketId = new Map();
   const sockets = new Map();
   const shoes = [];
@@ -269,7 +269,7 @@ export function buildAccessoryRig(THREE, model) {
       if (/^(?:mixamorig\d*|def|bip01)?headx$/.test(clean)) faceBone = node;
       else if (!faceBone && /^(?:mixamorig\d*|def|bip01)?head$/.test(clean)) faceBone = node;
 
-      for (const def of SB2_SKELETAL_SOCKET_DEFINITIONS) {
+      for (const def of SOCIETY_SKELETAL_SOCKET_DEFINITIONS) {
         if (bonesBySocketId.has(def.id)) continue;
         if (def.patterns.some(pattern => pattern.test(clean))) {
           bonesBySocketId.set(def.id, node);
@@ -285,7 +285,7 @@ export function buildAccessoryRig(THREE, model) {
       if (SHOE_NAME_PATTERN.test(clean) && !shoes.includes(node)) {
         shoes.push(node);
       }
-      for (const [slotKey, spec] of Object.entries(SB2_ACCESSORY_SLOTS)) {
+      for (const [slotKey, spec] of Object.entries(SOCIETY_ACCESSORY_SLOTS)) {
         if (spec.builtInPattern.test(clean)) {
           const list = builtInMeshes.get(slotKey);
           if (!list.includes(node)) list.push(node);
@@ -298,7 +298,7 @@ export function buildAccessoryRig(THREE, model) {
   // accessory meshes can attach without re-exporting or modifying the base GLB.
   for (const [socketId, bone] of bonesBySocketId) {
     const anchor = new THREE.Group();
-    anchor.name = `sb2-socket-${socketId}`;
+    anchor.name = `society-socket-${socketId}`;
     bone.add(anchor);
     sockets.set(socketId, anchor);
   }
@@ -345,7 +345,7 @@ function selectAnimationClips(animations, form) {
 }
 
 /**
- * Prepares a single lightweight cloned form ('B' or 'Q') for an SB² member.
+ * Prepares a single lightweight cloned form ('B' or 'Q') for a Society member.
  * Clones ONLY the member's two-tone leopard material; shares geometry, textures,
  * silver accessory material, and animation clips. Gum and bangles move, so each member has her own.
  */
@@ -363,7 +363,7 @@ function prepareMemberForm({
   const bounds = new THREE.Box3().setFromObject(model, true);
   const rawHeight = bounds.max.y - bounds.min.y;
   if (!Number.isFinite(rawHeight) || rawHeight <= 0) {
-    throw new Error(`SB² cloned model (${form}) has invalid bounds.`);
+    throw new Error(`Society cloned model (${form}) has invalid bounds.`);
   }
 
   const visual = new THREE.Group();
@@ -382,7 +382,7 @@ function prepareMemberForm({
   let plainLeopardMat = null;
   const getPlainLeopard = () => {
     if (!plainLeopardMat) {
-      plainLeopardMat = createSb2LeopardMaterial(THREE, {
+      plainLeopardMat = createSocietyLeopardMaterial(THREE, {
         variant: form,
         baseColor: colors.baseColor,
         spotColor: colors.spotColor,
@@ -437,7 +437,7 @@ function prepareMemberForm({
         headMaskByGeo.set(node.geometry, headMask);
       }
       if (headMask) {
-        const headedMat = createSb2LeopardMaterial(THREE, {
+        const headedMat = createSocietyLeopardMaterial(THREE, {
           variant: form,
           baseColor: colors.baseColor,
           spotColor: colors.spotColor,
@@ -507,18 +507,18 @@ function prepareMemberForm({
 }
 
 /**
- * Creates a complete SB² five-member ensemble controller.
- * - VENUS ('sb2-venus') wraps the existing playable idiaPlayer (never duplicated).
- * - SB²-2..SB²-7 are lightweight cinematic NPCs created lazily from the shared GLB cache.
+ * Creates a complete Society five-member ensemble controller.
+ * - VENUS ('society-venus') wraps the existing playable idiaPlayer (never duplicated).
+ * - the other members are lightweight cinematic NPCs created lazily from the shared GLB cache.
  * - All four NPCs start deactivated (visible = false, zero mixer updates) so ordinary
  *   gameplay has zero added cost unless a cinematic or dev preview explicitly activates them.
  */
-export function createSb2Ensemble({
+export function createSocietyEnsemble({
   THREE,
   world,
   assetStore,
   silverEnvMap,
-  colorRegistry = sb2ColorPresets,
+  colorRegistry = societyColorPresets,
   venusAdapter = null,
   groundAt = () => 0,
   onHeelStrike = null,
@@ -529,7 +529,7 @@ export function createSb2Ensemble({
   reducedMotion = () => false,
 }) {
   const group = new THREE.Group();
-  group.name = 'sb2-ensemble-root';
+  group.name = 'society-ensemble-root';
   group.visible = false;
   world.add(group);
 
@@ -555,9 +555,9 @@ export function createSb2Ensemble({
   let disposed = false;
 
   function createNpcMemberController(memberId) {
-    const meta = SB2_MEMBER_BY_ID.get(memberId);
+    const meta = SOCIETY_MEMBER_BY_ID.get(memberId);
     const root = new THREE.Group();
-    root.name = `sb2-member-${memberId}`;
+    root.name = `society-member-${memberId}`;
     root.visible = false;
     group.add(root);
 
@@ -579,7 +579,7 @@ export function createSb2Ensemble({
     function applyColorsToAllForms(colors) {
       for (const prepared of forms.values()) {
         for (const mat of prepared.printMaterials) {
-          mat.userData?.sb2TwoTone?.setColors(colors);
+          mat.userData?.societyTwoTone?.setColors(colors);
         }
       }
     }
@@ -763,7 +763,7 @@ export function createSb2Ensemble({
 
     const _glintProbe = new THREE.Vector3();
     const _glintTint = { r: 1, g: 1, b: 1 };
-    const glintProfile = getSb2MemberGlintProfile(memberId);
+    const glintProfile = getSocietyMemberGlintProfile(memberId);
     let jewelryGlints = undefined;
 
     function clearJewelryGlints() {
@@ -1162,7 +1162,7 @@ export function createSb2Ensemble({
     };
   }
 
-  for (const id of SB2_NPC_MEMBER_IDS) {
+  for (const id of SOCIETY_NPC_MEMBER_IDS) {
     members.set(id, createNpcMemberController(id));
   }
 
@@ -1180,7 +1180,7 @@ export function createSb2Ensemble({
   // Subscribe to central color preset registry so live edits update immediately.
   const unsubscribePresets = colorRegistry.subscribe(event => {
     if (event.action === 'reset-all') {
-      for (const id of SB2_NPC_MEMBER_IDS) {
+      for (const id of SOCIETY_NPC_MEMBER_IDS) {
         const preset = colorRegistry.get(id);
         if (preset) members.get(id)?.setColors(preset);
       }
@@ -1191,7 +1191,7 @@ export function createSb2Ensemble({
     }
   });
 
-  async function ensureMembers(memberIds = SB2_NPC_MEMBER_IDS, form = 'B') {
+  async function ensureMembers(memberIds = SOCIETY_NPC_MEMBER_IDS, form = 'B') {
     const requested = memberIds.filter(id => members.has(id));
     await Promise.all(requested.map(id => members.get(id).ensureForm(form)));
     return requested.map(id => members.get(id));
@@ -1235,8 +1235,8 @@ export function createSb2Ensemble({
   }
 
   /**
-   * Arranges all five SB² members in a gentle showcase arc with VENUS centrally positioned
-   * (SB²-2, SB²-3, SB²-4, VENUS, SB²-5, SB²-6, SB²-7).
+   * Arranges all five Society members in a gentle showcase arc with VENUS centrally positioned
+   * ($PENDA, CA$H, VENU$, XCE$$IVE, ENV££).
    */
   async function arrangeLineup({
     center,
@@ -1246,17 +1246,17 @@ export function createSb2Ensemble({
     animation = 'idle',
     staggerWalkPhases = true,
   } = {}) {
-    await ensureMembers(SB2_NPC_MEMBER_IDS, 'B');
+    await ensureMembers(SOCIETY_NPC_MEMBER_IDS, 'B');
     const rightX = Math.cos(facingYaw);
     const rightZ = -Math.sin(facingYaw);
     const fwdX = Math.sin(facingYaw);
     const fwdZ = Math.cos(facingYaw);
     const placements = [];
 
-    for (let i = 0; i < SB2_PREVIEW_LINEUP_ORDER.length; i++) {
-      const id = SB2_PREVIEW_LINEUP_ORDER[i];
-      const slotOffset = i - (SB2_PREVIEW_LINEUP_ORDER.length - 1) / 2; // VENUS at the center
-      const norm = slotOffset / ((SB2_PREVIEW_LINEUP_ORDER.length - 1) / 2);
+    for (let i = 0; i < SOCIETY_PREVIEW_LINEUP_ORDER.length; i++) {
+      const id = SOCIETY_PREVIEW_LINEUP_ORDER[i];
+      const slotOffset = i - (SOCIETY_PREVIEW_LINEUP_ORDER.length - 1) / 2; // VENUS at the center
+      const norm = slotOffset / ((SOCIETY_PREVIEW_LINEUP_ORDER.length - 1) / 2);
       const lateral = slotOffset * spacing;
       // Gentle forward curve on the outer edges so all 5 face nicely toward the camera.
       const forward = (norm * norm) * arcDepth;
@@ -1266,7 +1266,7 @@ export function createSb2Ensemble({
       const memberYaw = facingYaw - slotOffset * 0.065;
       const phaseOffset = staggerWalkPhases ? (i * 0.17) : 0;
 
-      if (id === 'sb2-venus') {
+      if (id === 'society-venus') {
         venusAdapter?.setPose?.({ position: { x, y, z }, yaw: memberYaw, animation });
       } else {
         await activateMember(id, {
@@ -1276,7 +1276,7 @@ export function createSb2Ensemble({
           phaseOffset,
         });
       }
-      placements.push({ id, displayName: SB2_MEMBER_BY_ID.get(id).displayName, x, y, z, yaw: memberYaw });
+      placements.push({ id, displayName: SOCIETY_MEMBER_BY_ID.get(id).displayName, x, y, z, yaw: memberYaw });
     }
     return placements;
   }
@@ -1361,7 +1361,7 @@ export function createSb2Ensemble({
     group,
     colorRegistry,
     getMember: id => members.get(id) || null,
-    getAllNpcMembers: () => SB2_NPC_MEMBER_IDS.map(id => members.get(id)),
+    getAllNpcMembers: () => SOCIETY_NPC_MEMBER_IDS.map(id => members.get(id)),
     ensureMembers,
     activateMember,
     deactivateMember,

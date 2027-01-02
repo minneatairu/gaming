@@ -23,19 +23,19 @@ import {
 } from './titleStart';
 import { readPreferences, volume } from '../../public/episode-one/preferences';
 import { AuctionContext, AuctionEligibilityContext, RestitutionFmContext } from './AuctionItem';
-import { SisterhoodMissionContext } from './SisterhoodMissionContext';
+import { SocietyMissionContext } from './SocietyMissionContext';
 import {
   clearMissionFromStorage,
-  createSisterhoodMission,
+  createSocietyMission,
   evaluatePlaythroughAchievability,
   isDevelopmentTestingEnabled,
-  logSisterhoodMission,
+  logSocietyMission,
   resolveDevMissionOverride,
   restoreMissionForRetry,
   saveMissionToStorage,
   serializeBeneficiaryIdsParam,
-  type SisterhoodMission,
-} from '@/lib/sisterhood';
+  type SocietyMission,
+} from '@/lib/society';
 import { createRestitutionFmBronzeSelection, type BronzeSelection } from './restitutionFmBronzeSelection';
 import { RestitutionFmBroadcastDirector, connectBroadcastDirectorToGameplay } from './restitutionFmBroadcastDirector';
 import items from '../auctioneer/items.json';
@@ -56,17 +56,17 @@ type EpisodeSceneApi = {
   skipIntroCinematic?: () => unknown;
   stopIntroCinematic?: (options?: { restoreGameplay?: boolean; preservePose?: boolean }) => void;
   subscribeIntroCinematic?: (listener: (state: IntroCinematicState) => void) => () => void;
-  openSb2Preview?: () => Promise<boolean>;
-  closeSb2Preview?: () => boolean;
-  runSb2Benchmark?: (options?: { sampleCount?: number }) => Promise<unknown>;
-  getSb2Ensemble?: () => unknown;
-  getSb2ColorPresets?: () => {
+  openSocietyPreview?: () => Promise<boolean>;
+  closeSocietyPreview?: () => boolean;
+  runSocietyBenchmark?: (options?: { sampleCount?: number }) => Promise<unknown>;
+  getSocietyEnsemble?: () => unknown;
+  getSocietyColorPresets?: () => {
     getAll: () => Record<string, { baseColor: string; spotColor: string }>;
     set: (memberId: string, update: { baseColor?: string; spotColor?: string }) => unknown;
     reset: (memberId?: string | null) => unknown;
   };
-  ensureSisterhoodPortraits?: (options?: { force?: boolean }) => Promise<Record<string, string>>;
-  getSisterhoodPortraits?: () => Record<string, string>;
+  ensureSocietyPortraits?: (options?: { force?: boolean }) => Promise<Record<string, string>>;
+  getSocietyPortraits?: () => Record<string, string>;
 };
 
 export default function EpisodeEntry({ children }: { children: ReactNode }) {
@@ -128,11 +128,11 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   const [countComplete, setCountComplete] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [mission, setMission] = useState<SisterhoodMission | null>(null);
+  const [mission, setMission] = useState<SocietyMission | null>(null);
 
   useEffect(() => {
     if (!preparing || preparedScene.current) return;
-    const baseUrl = '/episode-one.js?v=baked-v1';
+    const baseUrl = '/episode-one.js?v=society-v1';
     const baseBackoffMs = [1200, 2600, 5000, 9000, 14000];
     const rateLimitBackoffMs = [3000, 6000, 10000, 15000, 20000];
 
@@ -208,13 +208,13 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         skipIntroCinematic: module.skipIntroCinematic,
         stopIntroCinematic: module.stopIntroCinematic,
         subscribeIntroCinematic: module.subscribeIntroCinematic,
-        openSb2Preview: module.openSb2Preview,
-        closeSb2Preview: module.closeSb2Preview,
-        runSb2Benchmark: module.runSb2Benchmark,
-        getSb2Ensemble: module.getSb2Ensemble,
-        getSb2ColorPresets: module.getSb2ColorPresets,
-        ensureSisterhoodPortraits: module.ensureSisterhoodPortraits,
-        getSisterhoodPortraits: module.getSisterhoodPortraits,
+        openSocietyPreview: module.openSocietyPreview,
+        closeSocietyPreview: module.closeSocietyPreview,
+        runSocietyBenchmark: module.runSocietyBenchmark,
+        getSocietyEnsemble: module.getSocietyEnsemble,
+        getSocietyColorPresets: module.getSocietyColorPresets,
+        ensureSocietyPortraits: module.ensureSocietyPortraits,
+        getSocietyPortraits: module.getSocietyPortraits,
       };
       sceneApiRef.current = api;
       setSceneError(null);
@@ -505,12 +505,12 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Temporary development-only balance/testing + SB² character preview hooks (never alters production gameplay).
+  // Temporary development-only balance/testing + Society character preview hooks (never alters production gameplay).
   useEffect(() => {
     if (!isDevelopmentTestingEnabled() || typeof window === 'undefined') return;
     const win = window as Window & {
-      __sb2Dev?: {
-        getMission: () => SisterhoodMission | null;
+      __societyDev?: {
+        getMission: () => SocietyMission | null;
         getSoldLotIds: () => string[];
         getCupidCollectedLotIds: () => string[];
         getAchievability: (remainingTargetUSD?: number) => ReturnType<typeof evaluatePlaythroughAchievability>;
@@ -524,7 +524,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         resetColors: (memberId?: string | null) => unknown;
       };
     };
-    win.__sb2Dev = {
+    win.__societyDev = {
       getMission: () => mission,
       getSoldLotIds: () => [...soldLotIdsRef.current],
       getCupidCollectedLotIds: () => [...cupidCollectedLotIdsRef.current],
@@ -538,45 +538,45 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
       testWithCount: (count: number) => {
         const clamped = Math.max(1, Math.min(5, Math.trunc(count)));
         const url = new URL(window.location.href);
-        url.searchParams.delete('sb2Beneficiaries');
-        url.searchParams.set('sb2Count', String(clamped));
-        url.searchParams.delete('sb2IncludeVenus');
+        url.searchParams.delete('societyBeneficiaries');
+        url.searchParams.set('societyCount', String(clamped));
+        url.searchParams.delete('societyIncludeVenus');
         window.location.assign(url.toString());
       },
       openPreview: async () => {
         setStarted(true);
         const api = sceneApiRef.current ?? (preparedScene.current ? await preparedScene.current : null);
-        return Boolean(await api?.openSb2Preview?.());
+        return Boolean(await api?.openSocietyPreview?.());
       },
-      closePreview: () => Boolean(sceneApiRef.current?.closeSb2Preview?.()),
+      closePreview: () => Boolean(sceneApiRef.current?.closeSocietyPreview?.()),
       runBenchmark: async (options?: { sampleCount?: number }) => {
         setStarted(true);
         const api = sceneApiRef.current ?? (preparedScene.current ? await preparedScene.current : null);
-        return api?.runSb2Benchmark?.(options) ?? null;
+        return api?.runSocietyBenchmark?.(options) ?? null;
       },
-      getEnsemble: () => sceneApiRef.current?.getSb2Ensemble?.() ?? null,
-      getColorPresets: () => sceneApiRef.current?.getSb2ColorPresets?.().getAll() ?? null,
+      getEnsemble: () => sceneApiRef.current?.getSocietyEnsemble?.() ?? null,
+      getColorPresets: () => sceneApiRef.current?.getSocietyColorPresets?.().getAll() ?? null,
       setMemberColors: (memberId: string, update: { baseColor?: string; spotColor?: string }) =>
-        sceneApiRef.current?.getSb2ColorPresets?.().set(memberId, update) ?? null,
+        sceneApiRef.current?.getSocietyColorPresets?.().set(memberId, update) ?? null,
       resetColors: (memberId: string | null = null) =>
-        sceneApiRef.current?.getSb2ColorPresets?.().reset(memberId) ?? null,
+        sceneApiRef.current?.getSocietyColorPresets?.().reset(memberId) ?? null,
     };
     return () => {
-      delete win.__sb2Dev;
+      delete win.__societyDev;
     };
   }, [auction, mission]);
 
-  // Allow direct dev entry to the 5-member Igùn Street preview via ?sb2Preview=1.
+  // Allow direct dev entry to the 5-member Igùn Street preview via ?societyPreview=1.
   useEffect(() => {
     if (!isDevelopmentTestingEnabled() || typeof window === 'undefined' || !sceneReady) return;
     const params = new URLSearchParams(window.location.search);
-    const previewParam = params.get('sb2Preview');
+    const previewParam = params.get('societyPreview');
     if (previewParam !== '1' && previewParam !== 'true') return;
     let cancelled = false;
     setStarted(true);
     void (async () => {
       const api = sceneApiRef.current ?? (preparedScene.current ? await preparedScene.current : null);
-      if (!cancelled) await api?.openSb2Preview?.();
+      if (!cancelled) await api?.openSocietyPreview?.();
     })();
     return () => { cancelled = true; };
   }, [sceneReady]);
@@ -594,7 +594,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
     const restoredMission = restoreMissionForRetry(beneficiariesParam);
     if (restoredMission) {
       saveMissionToStorage(restoredMission);
-      logSisterhoodMission(restoredMission, 'chapter-restart');
+      logSocietyMission(restoredMission, 'chapter-restart');
       setMission(restoredMission);
     }
     soldLotIdsRef.current.clear();
@@ -700,9 +700,9 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         const devOverride = typeof window !== 'undefined'
           ? resolveDevMissionOverride(window.location?.search)
           : null;
-        const nextMission = devOverride ?? createSisterhoodMission();
+        const nextMission = devOverride ?? createSocietyMission();
         saveMissionToStorage(nextMission);
-        logSisterhoodMission(nextMission, devOverride ? 'dev-override' : 'new-playthrough');
+        logSocietyMission(nextMission, devOverride ? 'dev-override' : 'new-playthrough');
         soldLotIdsRef.current.clear();
         cupidCollectedLotIdsRef.current.clear();
         setMission(nextMission);
@@ -1318,7 +1318,7 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
   );
 
   return (
-    <SisterhoodMissionContext.Provider value={mission}>
+    <SocietyMissionContext.Provider value={mission}>
       <div
         className="episode-entry-scene"
         style={{
@@ -1354,6 +1354,6 @@ export default function EpisodeEntry({ children }: { children: ReactNode }) {
         {replaying && intro}
       </dialog>
       {screen === 'title' && !started && <GameSettings titleOnly />}
-    </SisterhoodMissionContext.Provider>
+    </SocietyMissionContext.Provider>
   );
 }

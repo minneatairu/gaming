@@ -26,7 +26,7 @@ function fixture() {
 
 test('cinematic cues produce sculpted epic low-pass swells, bronze resonance, and deeper funding impact with no pitch-up arcade sweeps', () => {
   const f = fixture();
-  for (const cue of ['opening', 'restitution', 'venus', 'sisterhood', 'ambition', 'bronze', 'decision', 'mission', 'funding', 'beneficiaries']) {
+  for (const cue of ['opening', 'restitution', 'venus', 'society', 'ambition', 'bronze', 'decision', 'mission', 'funding', 'beneficiaries']) {
     const beforeVoices = f.voices.length;
     const beforeFilters = f.filters.length;
     assert.equal(f.controller.play(cue), true);
@@ -55,7 +55,7 @@ test('mute, suspended audio, missing output and invalid cues allocate no sources
   f.audio.enabled = false; assert.equal(f.controller.play('funding'), false);
   f.audio.enabled = true; f.ctx.state = 'suspended'; assert.equal(f.controller.play('opening'), false);
   f.ctx.state = 'running'; const output = f.audio.output; f.audio.output = null;
-  assert.equal(f.controller.play('sisterhood'), false);
+  assert.equal(f.controller.play('society'), false);
   f.audio.output = output; assert.equal(f.controller.play('unknown'), false);
   assert.equal(f.voices.length, 0);
   assert.equal(f.controller.play('funding'), true);

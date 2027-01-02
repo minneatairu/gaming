@@ -150,23 +150,23 @@ function loadTs(file, imports = {}) {
 test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venus with ground-level Shot 4 leg framing, elevated oblique wide Shot 5 reveal, and immediate deactivation after Shot 5', async () => {
   const {
     createIntroCinematic,
-    SISTERHOOD_FORMATION_SLOTS,
-    SISTERHOOD_PROCESSION_CONFIG,
-    DEFAULT_SISTERHOOD_CINEMATIC_CONFIG,
-    resolveSisterhoodStage,
+    SOCIETY_FORMATION_SLOTS,
+    SOCIETY_PROCESSION_CONFIG,
+    DEFAULT_SOCIETY_CINEMATIC_CONFIG,
+    resolveSocietyStage,
     computeProcessionSlotTransform,
   } = await import('../public/episode-one/intro-cinematic.js');
 
-  // Verify circular formation geometry: Venus centered, 6 Sisterhood members evenly spaced at 90° intervals, staggered walk phases.
-  assert.equal(SISTERHOOD_FORMATION_SLOTS.length, 5);
-  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].memberId, 'sb2-venus');
-  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].isCenter, true);
-  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetX, 0);
-  assert.equal(SISTERHOOD_FORMATION_SLOTS[0].offsetZ, 0);
+  // Verify circular formation geometry: Venus centered, 6 Society members evenly spaced at 90° intervals, staggered walk phases.
+  assert.equal(SOCIETY_FORMATION_SLOTS.length, 5);
+  assert.equal(SOCIETY_FORMATION_SLOTS[0].memberId, 'society-venus');
+  assert.equal(SOCIETY_FORMATION_SLOTS[0].isCenter, true);
+  assert.equal(SOCIETY_FORMATION_SLOTS[0].offsetX, 0);
+  assert.equal(SOCIETY_FORMATION_SLOTS[0].offsetZ, 0);
 
-  const walkers = SISTERHOOD_FORMATION_SLOTS.slice(1);
-  assert.equal(walkers.length, 4, 'four Sisterhood members must orbit Venus');
-  const expectedRadius = SISTERHOOD_PROCESSION_CONFIG.radius;
+  const walkers = SOCIETY_FORMATION_SLOTS.slice(1);
+  assert.equal(walkers.length, 4, 'four Society members must orbit Venus');
+  const expectedRadius = SOCIETY_PROCESSION_CONFIG.radius;
   const expectedStep = (Math.PI * 2) / 4;
   for (let i = 0; i < walkers.length; i++) {
     const slot = walkers[i];
@@ -175,7 +175,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     assert.ok(Math.abs(r - expectedRadius) < 0.01, `${slot.memberId} must lie on radius ${expectedRadius}, got ${r}`);
     const next = walkers[(i + 1) % walkers.length];
     const diff = ((next.baseAngle - slot.baseAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-    assert.ok(Math.abs(diff - expectedStep) < 1e-4, 'adjacent Sisterhood members must be spaced evenly at 90°');
+    assert.ok(Math.abs(diff - expectedStep) < 1e-4, 'adjacent Society members must be spaced evenly at 90°');
   }
   const uniqueWalkPhases = new Set(walkers.map(s => s.phaseOffset));
   assert.equal(uniqueWalkPhases.size, 4, 'all 4 walking members must have distinct staggered walk phase offsets');
@@ -195,7 +195,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   assert.ok(faceDot > 0.99, `walking character must face tangentially along direction of travel (dot=${faceDot})`);
 
   // Verify stage & camera coordinates are configurable for future Unconditional Cathedral relocation.
-  const customStage = resolveSisterhoodStage({
+  const customStage = resolveSocietyStage({
     street: { elevation: () => 0.5 },
     ground: -6,
     cathedralAnchor: { x: 18, z: -120, facingYaw: Math.PI * 0.25 },
@@ -204,10 +204,10 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   assert.equal(customStage.anchor.x, 18);
   assert.equal(customStage.anchor.z, -120);
   assert.equal(customStage.facingYaw, Math.PI * 0.25);
-  assert.ok(DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot4.fov < DEFAULT_SISTERHOOD_CINEMATIC_CONFIG.shot5.fov);
+  assert.ok(DEFAULT_SOCIETY_CINEMATIC_CONFIG.shot4.fov < DEFAULT_SOCIETY_CINEMATIC_CONFIG.shot5.fov);
 
-  // Build mock SB² ensemble mirroring Phase 4B.1 API.
-  const npcIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
+  // Build mock Society ensemble mirroring Phase 4B.1 API.
+  const npcIds = ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'];
   let ensureCalls = 0;
   let updateCalls = 0;
   let deactivateAllCalls = 0;
@@ -236,7 +236,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     return [id, state];
   }));
 
-  const sisterhoodEnsemble = {
+  const societyEnsemble = {
     getMember: id => members.get(id) || null,
     ensureMembers: async () => { ensureCalls += 1; return [...members.values()]; },
     update: dt => { if (dt > 0) updateCalls += 1; },
@@ -309,25 +309,25 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
     controls,
     street,
     player,
-    sisterhoodEnsemble,
-    onSisterhoodStaged: () => { stagedCallbackCount += 1; },
+    societyEnsemble,
+    onSocietyStaged: () => { stagedCallbackCount += 1; },
     ground: -6,
   });
 
   // Shots 1–3: ensemble prewarms clones offscreen and ZERO NPCs are active.
   cinema.start();
   assert.equal(ensureCalls, 1, 'ensemble should prewarm once on cinematic start');
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 1 must have 0 active NPCs');
+  assert.equal(societyEnsemble.getActiveCount(), 0, 'Shot 1 must have 0 active NPCs');
   for (let i = 0; i < 180; i++) cinema.update(0.1); // t = 18.0 (still Shot 3)
   assert.equal(cinema.shot, 3);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shots 1–3 must keep all 4 NPCs inactive');
+  assert.equal(societyEnsemble.getActiveCount(), 0, 'Shots 1–3 must keep all 4 NPCs inactive');
 
   // Shot 4: all 4 NPCs activate synchronously in clockwise circular walk around stationary Venus;
   // camera sits close to street level framing walking legs/feet while concealing upper bodies & Venus.
   for (let i = 0; i < 6; i++) cinema.update(0.1); // t = 18.6 (early Shot 4)
   assert.equal(cinema.shot, 4);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 4, 'all 6 additional SB² members must be active in Shot 4');
-  assert.equal(stagedCallbackCount, 1, 'onSisterhoodStaged should trigger portrait caching once');
+  assert.equal(societyEnsemble.getActiveCount(), 4, 'all 6 additional Society members must be active in Shot 4');
+  assert.equal(stagedCallbackCount, 1, 'onSocietyStaged should trigger portrait caching once');
   assert.equal(lastVenusPose.pos.x, 0, 'Venus must remain stationary at the center in Shot 4');
   assert.equal(lastVenusPose.walking, false, 'Venus must remain stationary with idle animation at center');
 
@@ -362,7 +362,7 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
       assert.ok(headProj.ndcY > 0.82, `Shot 4 must conceal upper bodies of foreground walkers (head ndcY=${headProj.ndcY.toFixed(2)})`);
     }
   }
-  assert.ok(foregroundFeetVisible >= 1, 'Shot 4 must visibly frame foreground Sisterhood legs and feet');
+  assert.ok(foregroundFeetVisible >= 1, 'Shot 4 must visibly frame foreground Society legs and feet');
 
   // Advance to the end of Shot 4 (t = 24.3, one frame before Shot 5 hard cut) and confirm continuous clockwise progress.
   for (let i = 0; i < 57; i++) cinema.update(0.1); // t = 24.3 (last step of Shot 4)
@@ -380,12 +380,12 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   // Hard cut into Shot 5 (t = 24.4 -> 24.5): continuous positions & animations (zero reset), elevated oblique wide reveal.
   cinema.update(0.1); // t = 24.4 (Shot 5 entry frame)
   assert.equal(cinema.shot, 5);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 4, 'all 6 additional SB² members must remain active in Shot 5');
-  assert.equal(stagedCallbackCount, 1, 'Shot 4 -> Shot 5 must not re-stage the Sisterhood');
+  assert.equal(societyEnsemble.getActiveCount(), 4, 'all 6 additional Society members must remain active in Shot 5');
+  assert.equal(stagedCallbackCount, 1, 'Shot 4 -> Shot 5 must not re-stage the Society');
   assert.ok(lastVenusPose.pos.distanceTo(shot4VenusPos) < 1e-4, 'Venus must remain stationary at the center across Shot 4 -> Shot 5');
   assert.equal(lastVenusPose.walking, false);
 
-  const expectedStepArc = expectedRadius * SISTERHOOD_PROCESSION_CONFIG.angularSpeed * 0.1;
+  const expectedStepArc = expectedRadius * SOCIETY_PROCESSION_CONFIG.angularSpeed * 0.1;
   for (const id of npcIds) {
     const m = members.get(id);
     assert.equal(m.setAnimationCalls, 1, `${id} walking animation must NOT reset between Shot 4 and Shot 5`);
@@ -435,30 +435,30 @@ test('Shots 4 & 5 stage a continuous clockwise ceremonial procession around Venu
   }
   assert.ok(updateCalls > 80, 'ensemble walk animations must update continuously during Shots 4 and 5');
 
-  // Shot 6: all 6 additional SB² members are immediately deactivated.
+  // Shot 6: all 6 additional Society members are immediately deactivated.
   for (let i = 0; i < 20; i++) cinema.update(0.1); // t = 30.8 (Shot 6)
   assert.equal(cinema.shot, 6);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'all 6 additional SB² members must be deactivated immediately after Shot 5');
+  assert.equal(societyEnsemble.getActiveCount(), 0, 'all 6 additional Society members must be deactivated immediately after Shot 5');
   assert.ok(deactivateAllCalls >= 1);
 
-  // Shot 7: Venus stands alone, 6 additional SB² members stay deactivated.
+  // Shot 7: Venus stands alone, 6 additional Society members stay deactivated.
   for (let i = 0; i < 70; i++) cinema.update(0.1); // t = 37.8 (Shot 7 settled)
   assert.equal(cinema.shot, 7);
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 7 must keep all 4 NPC instances deactivated');
+  assert.equal(societyEnsemble.getActiveCount(), 0, 'Shot 7 must keep all 4 NPC instances deactivated');
   assert.equal(lastVenusPose.visible, true);
 
-  // Briefing (Shot 9) and Stop (gameplay): 6 additional SB² members stay deactivated.
+  // Briefing (Shot 9) and Stop (gameplay): 6 additional Society members stay deactivated.
   cinema.beginBriefing();
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'Shot 9 briefing must keep all 4 NPC instances deactivated');
+  assert.equal(societyEnsemble.getActiveCount(), 0, 'Shot 9 briefing must keep all 4 NPC instances deactivated');
   cinema.stop({ restoreGameplay: false });
-  assert.equal(sisterhoodEnsemble.getActiveCount(), 0, 'gameplay must have 0 active SB² NPC instances');
+  assert.equal(societyEnsemble.getActiveCount(), 0, 'gameplay must have 0 active Society NPC instances');
 });
 
-test('SB² portrait cache renders 3D instances once, reuses cached data URLs without re-rendering, deactivates NPCs afterward, and invalidates Venus on customization', async () => {
+test('Society portrait cache renders 3D instances once, reuses cached data URLs without re-rendering, deactivates NPCs afterward, and invalidates Venus on customization', async () => {
   const {
-    createSb2PortraitCache,
+    createSocietyPortraitCache,
     computePortraitCameraFrame,
-  } = await import('../public/episode-one/sb2-portraits.js');
+  } = await import('../public/episode-one/society-portraits.js');
 
   // Check editorial 3:4 portrait framing math
   const frame = computePortraitCameraFrame({
@@ -519,7 +519,7 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
     facePosition: out => out.set(0, 3.6, -44),
   };
 
-  const npcIds = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-7'];
+  const npcIds = ['society-spenda', 'society-cash', 'society-xcessive', 'society-envy'];
   const npcMap = new Map(npcIds.map(id => {
     const root = new THREE.Group();
     const visual = new THREE.Group();
@@ -563,7 +563,7 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
     toDataURL: () => `data:image/webp;base64,PORTRAIT_${++snapshotSeq}`,
   });
 
-  const portraitCache = createSb2PortraitCache({
+  const portraitCache = createSocietyPortraitCache({
     THREE,
     scene,
     renderer,
@@ -577,7 +577,7 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
 
   // First ensureAll renders all 5 members once, restores scene/NPC states, and caches results.
   const firstSnap = await portraitCache.ensureAll();
-  assert.equal(Object.keys(firstSnap).length, 5, 'all 5 SB² portraits must be generated');
+  assert.equal(Object.keys(firstSnap).length, 5, 'all 5 Society portraits must be generated');
   assert.equal(renderCalls, 5, 'initial capture should render each of the 5 members exactly once');
   assert.equal(mainFrameRestores, 1, 'main frame should be redrawn after batch capture');
   assert.equal(venusVisual.visible, false, 'Venus prior visibility state must be restored');
@@ -592,12 +592,12 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
   assert.deepEqual(secondSnap, firstSnap);
   assert.equal(renderCalls, 5, 'cached portraits must be reused without continuous re-rendering');
 
-  // Customizing Venus invalidates & re-renders ONLY Venus, keeping SB²-2..SB²-7 cached.
+  // Customizing Venus invalidates & re-renders ONLY Venus, keeping the other members cached.
   styleSig = 'snow|gold|default|earrings:1';
   for (const fn of styleListeners) fn({ signature: styleSig });
   const thirdSnap = await portraitCache.ensureAll();
   assert.equal(renderCalls, 6, 'customizing Venus should re-render only Venus (1 render, not 5)');
-  assert.notEqual(thirdSnap['sb2-venus'], firstSnap['sb2-venus'], 'Venus portrait must refresh after customization');
+  assert.notEqual(thirdSnap['society-venus'], firstSnap['society-venus'], 'Venus portrait must refresh after customization');
   for (const id of npcIds) {
     assert.equal(thirdSnap[id], firstSnap[id], `${id} portrait must stay cached when only Venus changes`);
   }
@@ -605,29 +605,29 @@ test('SB² portrait cache renders 3D instances once, reuses cached data URLs wit
 });
 
 test('Shot 8 keeps selected 3D member name anchors in permanent order without rendering portrait cards', () => {
-  const sisterhood = loadTs('lib/sisterhood.ts');
+  const society = loadTs('lib/society.ts');
   const funding = loadTs('app/one/funding.ts');
-  const sisterhoodContext = loadTs('app/one/SisterhoodMissionContext.tsx', { '@/lib/sisterhood': sisterhood });
-  const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', { '@/lib/sisterhood': sisterhood });
+  const societyContext = loadTs('app/one/SocietyMissionContext.tsx', { '@/lib/society': society });
+  const societyPortrait = loadTs('app/one/SocietyPortrait.tsx', { '@/lib/society': society });
   const gameButton = loadTs('components/GameButton.tsx', {});
   const MissionBriefing = loadTs('app/one/MissionBriefing.tsx', {
     '@/components/GameButton': gameButton,
-    '@/lib/sisterhood': sisterhood,
+    '@/lib/society': society,
     './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
     './funding': funding,
-    './SisterhoodMissionContext': sisterhoodContext,
-    './SisterhoodPortrait': sisterhoodPortrait,
+    './SocietyMissionContext': societyContext,
+    './SocietyPortrait': societyPortrait,
     './missionHints': loadTs('app/one/missionHints.ts'),
   }).default;
 
   const mockPortraits = Object.fromEntries(
-    sisterhood.SISTERHOOD_MEMBERS.map((m, idx) => [m.id, `data:image/webp;base64,SB2_RENDER_${idx + 1}`]),
+    society.SOCIETY_MEMBERS.map((m, idx) => [m.id, `data:image/webp;base64,SOCIETY_RENDER_${idx + 1}`]),
   );
-  const mission = sisterhood.createSisterhoodMission({ beneficiaryIds: ['sb2-venus', 'sb2-3', 'sb2-7'] });
+  const mission = society.createSocietyMission({ beneficiaryIds: ['society-venus', 'society-cash', 'society-envy'] });
 
   const html = renderToStaticMarkup(
     React.createElement(
-      sisterhoodContext.SisterhoodMissionContext.Provider,
+      societyContext.SocietyMissionContext.Provider,
       { value: mission },
       React.createElement(MissionBriefing, {
         cinematic: true,
@@ -641,20 +641,20 @@ test('Shot 8 keeps selected 3D member name anchors in permanent order without re
   );
 
   // The selected models live in the scene; React supplies only their screen-space name anchors.
-  assert.doesNotMatch(html, /sb2-portrait|profile-frame|data:image\/webp/);
+  assert.doesNotMatch(html, /society-portrait|profile-frame|data:image\/webp/);
   for (let i = 1; i <= 5; i++) {
-    assert.equal(html.includes(`data:image/webp;base64,SB2_RENDER_${i}`), false);
+    assert.equal(html.includes(`data:image/webp;base64,SOCIETY_RENDER_${i}`), false);
   }
   const memberIdsInOrder = [...html.matchAll(/data-member-id="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(memberIdsInOrder, ['sb2-venus', 'sb2-3', 'sb2-7']);
+  assert.deepEqual(memberIdsInOrder, ['society-venus', 'society-cash', 'society-envy']);
   assert.equal((html.match(/class="fund-mission-name"/g) || []).length, 3);
   assert.ok(html.includes(`class="intro-subtitle fund-mission-subtitle" data-visible="true">Liquidate ${funding.dollars.format(mission.fundingTargetUSD)} in Benin Bronzes to fund 3 BBLs.</h1>`));
   assert.doesNotMatch(html, /fund-shot8-count|mission-amount/);
 
-  // Verify episode-one.js keeps the Sisterhood ensemble walk silent (no heel-click audio on duplicates).
+  // Verify episode-one.js keeps the Society ensemble walk silent (no heel-click audio on duplicates).
   const runtime = fs.readFileSync('public/episode-one.js', 'utf8');
-  assert.match(runtime, /createSb2PortraitCache/);
-  assert.match(runtime, /sisterhoodEnsemble:\s*sb2Ensemble/);
-  assert.match(runtime, /createSb2Ensemble\(\{[^}]*onHeelStrike/s);
-  assert.match(runtime, /export async function ensureSisterhoodPortraits/);
+  assert.match(runtime, /createSocietyPortraitCache/);
+  assert.match(runtime, /societyEnsemble:\s*societyEnsemble/);
+  assert.match(runtime, /createSocietyEnsemble\(\{[^}]*onHeelStrike/s);
+  assert.match(runtime, /export async function ensureSocietyPortraits/);
 });

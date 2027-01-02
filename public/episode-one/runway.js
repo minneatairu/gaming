@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=baked-v1';
+import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=society-v1';
 import { applyIdiaSilver } from './idia-fits.js?v=soft-shadows-v1';
-import { createIdiaMetalGlints, getSb2MemberGlintProfile, getSharedStarGlintLengthTextures, shoeMeshes } from './idia-metal-glints.js?v=runway-shoe-flares-v2';
+import { createIdiaMetalGlints, getSocietyMemberGlintProfile, getSharedStarGlintLengthTextures, shoeMeshes } from './idia-metal-glints.js?v=society-v1';
 import { createCastLighting } from './cast-lighting.js';
 import { readPreferences } from './preferences.js';
 import { addCupidLighting, applySceneToneMapping, createMetalEnvironment } from './scene-look.js?v=soft-shadows-v1';
@@ -43,7 +43,7 @@ export async function loadRunway() {
     const scene = new THREE.Scene();
     const root = new THREE.Group();
     root.add(player.visual);
-    const venusProfile = getSb2MemberGlintProfile('sb2-venus');
+    const venusProfile = getSocietyMemberGlintProfile('society-venus');
     const shoeA = shoes.length >= 2 ? shoes.filter((_, i) => i % 2 === 0) : shoes;
     const shoeB = shoes.length >= 2 ? shoes.filter((_, i) => i % 2 === 1) : shoes;
     const starLengthTextures = getSharedStarGlintLengthTextures(THREE);

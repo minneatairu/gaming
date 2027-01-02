@@ -21,22 +21,22 @@ function loadTs(file, imports = {}, globals = {}) {
 }
 
 const css = fs.readFileSync('app/one/episode-one.css', 'utf8');
-const sisterhood = loadTs('lib/sisterhood.ts');
+const society = loadTs('lib/society.ts');
 const funding = loadTs('app/one/funding.ts');
-const sisterhoodContext = loadTs('app/one/SisterhoodMissionContext.tsx', {
-  '@/lib/sisterhood': sisterhood,
+const societyContext = loadTs('app/one/SocietyMissionContext.tsx', {
+  '@/lib/society': society,
 });
-const sisterhoodPortrait = loadTs('app/one/SisterhoodPortrait.tsx', {
-  '@/lib/sisterhood': sisterhood,
+const societyPortrait = loadTs('app/one/SocietyPortrait.tsx', {
+  '@/lib/society': society,
 });
 const gameButton = loadTs('components/GameButton.tsx', {});
 const missionBriefingMod = loadTs('app/one/MissionBriefing.tsx', {
   '@/components/GameButton': gameButton,
-  '@/lib/sisterhood': sisterhood,
+  '@/lib/society': society,
   './counterAudio': { playMoneyCounterTick() {}, playMoneyCounterComplete() {} },
   './funding': funding,
-  './SisterhoodMissionContext': sisterhoodContext,
-  './SisterhoodPortrait': sisterhoodPortrait,
+  './SocietyMissionContext': societyContext,
+  './SocietyPortrait': societyPortrait,
   './missionHints': loadTs('app/one/missionHints.ts'),
 });
 const MissionBriefing = missionBriefingMod.default;
@@ -44,7 +44,7 @@ const MissionBriefing = missionBriefingMod.default;
 function renderShot(mission, props = {}) {
   return renderToStaticMarkup(
     React.createElement(
-      sisterhoodContext.SisterhoodMissionContext.Provider,
+      societyContext.SocietyMissionContext.Provider,
       { value: mission },
       React.createElement(MissionBriefing, {
         cinematic: true,
@@ -58,13 +58,13 @@ function renderShot(mission, props = {}) {
 }
 
 test('single funding mission shows the exact objective and only the selected beneficiaries for all five counts', () => {
-  const allIds = sisterhood.SISTERHOOD_MEMBERS.map(m => m.id);
+  const allIds = society.SOCIETY_MEMBERS.map(m => m.id);
 
   for (let count = 1; count <= 5; count++) {
     // Test both Venus-excluded (when count < 5) and Venus-included sets
     const beneficiaryIds = [allIds[0], ...allIds.slice(1, count)];
-    const mission = sisterhood.createSisterhoodMission({ beneficiaryIds });
-    assert.equal(mission.playableLeaderId, 'sb2-venus', 'Venus remains playable even when excluded from beneficiaries');
+    const mission = society.createSocietyMission({ beneficiaryIds });
+    assert.equal(mission.playableLeaderId, 'society-venus', 'Venus remains playable even when excluded from beneficiaries');
 
     const html = renderShot(mission, { initialShot: 8, username: 'Unconditional_Guava' });
     const expectedSubtitle = missionBriefingMod.formatFundMissionSubtitle(mission.fundingTargetUSD, count);
@@ -73,7 +73,7 @@ test('single funding mission shows the exact objective and only the selected ben
     assert.match(html, /data-fund-shot="8"/);
     assert.doesNotMatch(html, /Unconditional_Guava/);
     assert.ok(html.includes(`class="intro-subtitle fund-mission-subtitle" data-visible="true">${expectedSubtitle}</h1>`));
-    assert.doesNotMatch(html, /mission-amount|fund-shot8-count|sb2-mark|sb2-sup/);
+    assert.doesNotMatch(html, /mission-amount|fund-shot8-count/);
     if (count === 1) {
       assert.doesNotMatch(html, /1 BBLs/, 'singular 1 BBL must never read 1 BBLs');
     }
@@ -84,7 +84,7 @@ test('single funding mission shows the exact objective and only the selected ben
     const expectedLabels = ['VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££'].slice(0, count);
     const renderedLabels = [...html.matchAll(/<li class="fund-mission-name" data-member-id="[^"]+">([^<]+)<\/li>/g)].map(m => m[1]);
     assert.deepEqual(renderedLabels, expectedLabels);
-    assert.doesNotMatch(html, /sb2-portrait|profile-frame|<img/);
+    assert.doesNotMatch(html, /society-portrait|profile-frame|<img/);
 
     // Strict Shot 8 exclusions: no unit cost, no progress bar, no checkboxes, no confirmation buttons
     assert.doesNotMatch(html, /role="progressbar"|type="checkbox"|Confirm|Continue/i);
@@ -94,9 +94,9 @@ test('single funding mission shows the exact objective and only the selected ben
   }
 });
 
-test('Shot 8 temporary placeholders for SB²-2..SB²-7 are individually distinguishable and drop-in replaceable by member.portrait', () => {
-  const profiles = sisterhoodPortrait.TEMPORARY_PLACEHOLDER_PROFILES;
-  const keys = ['sb2-2', 'sb2-3', 'sb2-4', 'sb2-5', 'sb2-6', 'sb2-7'];
+test('Shot 8 temporary placeholders for the other members are individually distinguishable and drop-in replaceable by member.portrait', () => {
+  const profiles = societyPortrait.TEMPORARY_PLACEHOLDER_PROFILES;
+  const keys = ['society-spenda', 'society-cash', 'society-xcessive', 'society-bliss', 'society-desire', 'society-envy'];
   const crests = new Set(keys.map(k => profiles[k].crestPath));
   const bgTops = new Set(keys.map(k => profiles[k].bgTop));
   const marks = new Set(keys.map(k => profiles[k].indexMark));
@@ -105,24 +105,24 @@ test('Shot 8 temporary placeholders for SB²-2..SB²-7 are individually distingu
   assert.equal(marks.size, 6, 'each temporary placeholder must have a distinct index mark');
 
   // Verify future portrait asset hook automatically replaces placeholder when member.portrait is populated
-  const customSrc = sisterhoodPortrait.resolveMemberPortraitSrc({
-    id: 'sb2-4',
-    displayName: 'SB²-4',
+  const customSrc = societyPortrait.resolveMemberPortraitSrc({
+    id: 'society-xcessive',
+    displayName: 'XCE$$IVE',
     role: 'Member',
-    portrait: '/assets/sb2-4-final.webp',
+    portrait: '/assets/society-4-final.webp',
     isPlayableLeader: false,
   });
-  assert.equal(customSrc, '/assets/sb2-4-final.webp');
+  assert.equal(customSrc, '/assets/society-4-final.webp');
 });
 
 test('support count follows the portraits and retains singular, plural, unavailable and fading states', () => {
-  const mission = sisterhood.createSisterhoodMission({ beneficiaryIds: ['sb2-venus', 'sb2-3'] });
+  const mission = society.createSocietyMission({ beneficiaryIds: ['society-venus', 'society-cash'] });
   for (const count of [0, 1, 42, 12456]) {
     const html = renderShot(mission, { playerCount: count });
     assert.ok(html.indexOf('fund-mission-support') > html.indexOf('</ol>'));
     assert.ok(html.includes(`<strong>${count.toLocaleString('en-US')}</strong>`));
     assert.ok(html.includes(count === 1 ? 'player supports the BBL fund.' : 'players support the BBL fund.'));
-    assert.doesNotMatch(html, /fund-shot9|Today, you are funding|To fund .*’s BBL|supports? SB²’s BBLs/);
+    assert.doesNotMatch(html, /fund-shot9|Today, you are funding|To fund .*’s BBL|supports? the Society’s BBLs/);
   }
   assert.doesNotMatch(renderShot(mission, { playerCount: null }), /fund-mission-support/);
 });

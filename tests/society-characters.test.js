@@ -4,29 +4,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  DEFAULT_SB2_COLOR_PRESETS,
-  SB2_MEMBER_IDS,
-  SB2_NPC_MEMBER_IDS,
-  SB2_PERMANENT_MEMBERS,
-  SB2_PREVIEW_LINEUP_ORDER,
-  SB2_ACCESSORY_SLOTS,
-  createSb2ColorPresetRegistry,
-} from '../public/episode-one/sb2-presets.js';
+  DEFAULT_SOCIETY_COLOR_PRESETS,
+  SOCIETY_MEMBER_IDS,
+  SOCIETY_NPC_MEMBER_IDS,
+  SOCIETY_PERMANENT_MEMBERS,
+  SOCIETY_PREVIEW_LINEUP_ORDER,
+  SOCIETY_ACCESSORY_SLOTS,
+  createSocietyColorPresetRegistry,
+} from '../public/episode-one/society-presets.js';
 import {
-  SB2_TWO_TONE_LEOPARD_GLSL,
+  SOCIETY_TWO_TONE_LEOPARD_GLSL,
   applyTwoToneLeopardShader,
-  createSb2LeopardMaterial,
+  createSocietyLeopardMaterial,
   getSharedLeopardTexture,
-} from '../public/episode-one/sb2-leopard-material.js';
+} from '../public/episode-one/society-leopard-material.js';
 import {
   createSharedCharacterAssetStore,
-  createSb2Ensemble,
+  createSocietyEnsemble,
   smoothLoopingWalkClip,
-} from '../public/episode-one/sb2-characters.js';
+} from '../public/episode-one/society-characters.js';
 import {
   summarizeBenchmarkSamples,
   buildBenchmarkComparison,
-} from '../public/episode-one/sb2-dev-preview.js';
+} from '../public/episode-one/society-dev-preview.js';
 import { options as venusStyleOptions } from '../public/episode-one/style-options.js';
 
 const ROOT = process.cwd();
@@ -396,64 +396,64 @@ function createMockTHREE() {
   };
 }
 
-test('Phase 4B.1 §1–2: Permanent SB² roster, exact two-tone colorways, central preset updates, and Venus isolation', () => {
-  assert.deepEqual(SB2_MEMBER_IDS, ['sb2-venus', 'sb2-2', 'sb2-3', 'sb2-4', 'sb2-7']);
-  assert.deepEqual(SB2_PERMANENT_MEMBERS.map(m => m.displayName), [
+test('Phase 4B.1 §1–2: Permanent Society roster, exact two-tone colorways, central preset updates, and Venus isolation', () => {
+  assert.deepEqual(SOCIETY_MEMBER_IDS, ['society-venus', 'society-spenda', 'society-cash', 'society-xcessive', 'society-envy']);
+  assert.deepEqual(SOCIETY_PERMANENT_MEMBERS.map(m => m.displayName), [
     'VENU$', '$PENDA', 'CA$H', 'XCE$$IVE', 'ENV££',
   ]);
-  assert.deepEqual(SB2_PREVIEW_LINEUP_ORDER, [
-    'sb2-2', 'sb2-3', 'sb2-venus', 'sb2-4', 'sb2-7',
+  assert.deepEqual(SOCIETY_PREVIEW_LINEUP_ORDER, [
+    'society-spenda', 'society-cash', 'society-venus', 'society-xcessive', 'society-envy',
   ]);
-  assert.equal(SB2_PREVIEW_LINEUP_ORDER[2], 'sb2-venus', 'VENUS sits centrally in the 5-member lineup');
+  assert.equal(SOCIETY_PREVIEW_LINEUP_ORDER[2], 'society-venus', 'VENUS sits centrally in the 5-member lineup');
 
   // Verify exact specification hex values for all six additional members.
   const expectedColors = {
-    'sb2-2': ['#F65AB0', '#3154A5'], // Bubblegum pink / Cobalt blue
-    'sb2-3': ['#19D5E6', '#B45D23'], // Cyan / Copper orange
-    'sb2-4': ['#FFDF36', '#176A75'], // Canary yellow / Deep teal
-    'sb2-5': ['#B6C75A', '#E85B9D'], // Chartreuse / Hot pink
-    'sb2-7': ['#EBA16E', '#244B83'], // Apricot / Royal blue
-    'sb2-7': ['#273B56', '#E7B953'], // Midnight blue / Marigold
+    'society-spenda': ['#F65AB0', '#3154A5'], // Bubblegum pink / Cobalt blue
+    'society-cash': ['#19D5E6', '#B45D23'], // Cyan / Copper orange
+    'society-xcessive': ['#FFDF36', '#176A75'], // Canary yellow / Deep teal
+    'society-bliss': ['#B6C75A', '#E85B9D'], // Chartreuse / Hot pink
+    'society-envy': ['#EBA16E', '#244B83'], // Apricot / Royal blue
+    'society-envy': ['#273B56', '#E7B953'], // Midnight blue / Marigold
   };
   for (const [id, [base, spot]] of Object.entries(expectedColors)) {
-    assert.equal(DEFAULT_SB2_COLOR_PRESETS[id].baseColor, base);
-    assert.equal(DEFAULT_SB2_COLOR_PRESETS[id].spotColor, spot);
+    assert.equal(DEFAULT_SOCIETY_COLOR_PRESETS[id].baseColor, base);
+    assert.equal(DEFAULT_SOCIETY_COLOR_PRESETS[id].spotColor, spot);
   }
 
   // Verify Venus preserves all four existing customizable leopard-print colorways exclusively.
   assert.deepEqual(venusStyleOptions.print.map(p => p.id), ['classic', 'red', 'cream', 'green']);
 
   // Central preset registry supports independent base & spot adjustments + reset.
-  const registry = createSb2ColorPresetRegistry();
+  const registry = createSocietyColorPresetRegistry();
   const events = [];
   const unsub = registry.subscribe(e => events.push(e));
-  registry.set('sb2-2', { baseColor: '#ff00aa' });
-  assert.equal(registry.get('sb2-2').baseColor, '#FF00AA');
-  assert.equal(registry.get('sb2-2').spotColor, '#3154A5', 'spot color stays untouched when base changes');
-  registry.set('sb2-2', { spotColor: '#112233' });
-  assert.equal(registry.get('sb2-2').spotColor, '#112233');
+  registry.set('society-spenda', { baseColor: '#ff00aa' });
+  assert.equal(registry.get('society-spenda').baseColor, '#FF00AA');
+  assert.equal(registry.get('society-spenda').spotColor, '#3154A5', 'spot color stays untouched when base changes');
+  registry.set('society-spenda', { spotColor: '#112233' });
+  assert.equal(registry.get('society-spenda').spotColor, '#112233');
   assert.equal(events.length, 2);
 
-  registry.reset('sb2-2');
-  assert.equal(registry.get('sb2-2').baseColor, '#F65AB0');
-  assert.equal(registry.get('sb2-2').spotColor, '#3154A5');
+  registry.reset('society-spenda');
+  assert.equal(registry.get('society-spenda').baseColor, '#F65AB0');
+  assert.equal(registry.get('society-spenda').spotColor, '#3154A5');
   unsub();
 });
 
 test('Phase 4B.1 §2: Two-tone leopard shader shares /leopard-fur.png texture and shader program while recoloring base & spots independently', () => {
   const { THREE, getTextureLoadCount } = createMockTHREE();
 
-  const matA = createSb2LeopardMaterial(THREE, {
+  const matA = createSocietyLeopardMaterial(THREE, {
     variant: 'B',
     baseColor: '#F65AB0',
     spotColor: '#3154A5',
   });
-  const matB = createSb2LeopardMaterial(THREE, {
+  const matB = createSocietyLeopardMaterial(THREE, {
     variant: 'B',
     baseColor: '#273B56',
     spotColor: '#E7B953',
   });
-  const matQ = createSb2LeopardMaterial(THREE, {
+  const matQ = createSocietyLeopardMaterial(THREE, {
     variant: 'Q',
     baseColor: '#19D5E6',
     spotColor: '#B45D23',
@@ -461,11 +461,11 @@ test('Phase 4B.1 §2: Two-tone leopard shader shares /leopard-fur.png texture an
 
   // /leopard-fur.png loaded only ONCE across Biped & Quadruped materials!
   assert.equal(getTextureLoadCount(), 1);
-  assert.equal(matA.map, matB.map, 'Biped SB² members share exact leopard texture instance');
+  assert.equal(matA.map, matB.map, 'Biped Society members share exact leopard texture instance');
   assert.equal(matQ.map.repeat.x, 3, 'Quadruped form preserves 3x repeat scale');
   assert.equal(matA.roughness, 0.85, 'Biped PBR roughness preserved');
   assert.equal(matQ.roughness, 0.4, 'Quadruped PBR roughness preserved');
-  assert.equal(matA.customProgramCacheKey(), matB.customProgramCacheKey(), 'All SB² members share one WebGL shader program');
+  assert.equal(matA.customProgramCacheKey(), matB.customProgramCacheKey(), 'All Society members share one WebGL shader program');
 
   // Verify GLSL injection preserves map sampling, independent two-tone uniforms, and bronze head blend.
   const fakeMesh = {
@@ -489,15 +489,15 @@ test('Phase 4B.1 §2: Two-tone leopard shader shares /leopard-fur.png texture an
     fragmentShader: 'void main() { #include <map_fragment> #include <roughnessmap_fragment> #include <metalnessmap_fragment> #include <emissivemap_fragment> }',
   };
   headedMat.onBeforeCompile(shader);
-  assert.match(shader.fragmentShader, /uniform vec3 uSb2BaseColor;/);
-  assert.match(shader.fragmentShader, /uniform vec3 uSb2SpotColor;/);
-  assert.match(shader.fragmentShader, /sb2SpotMask/);
+  assert.match(shader.fragmentShader, /uniform vec3 uSocietyBaseColor;/);
+  assert.match(shader.fragmentShader, /uniform vec3 uSocietySpotColor;/);
+  assert.match(shader.fragmentShader, /societySpotMask/);
   assert.match(shader.fragmentShader, /idiaHeadBronze/);
-  assert.ok(SB2_TWO_TONE_LEOPARD_GLSL.includes('mix(sb2RecoloredBase, sb2RecoloredSpot, sb2SpotMask)'));
+  assert.ok(SOCIETY_TWO_TONE_LEOPARD_GLSL.includes('mix(societyRecoloredBase, societyRecoloredSpot, societySpotMask)'));
 
   // Updating colors live updates uniforms without recompiling shaders.
-  headedMat.userData.sb2TwoTone.setColors({ baseColor: '#123456', spotColor: '#ABCDEF' });
-  assert.deepEqual(headedMat.userData.sb2TwoTone.getColors(), {
+  headedMat.userData.societyTwoTone.setColors({ baseColor: '#123456', spotColor: '#ABCDEF' });
+  assert.deepEqual(headedMat.userData.societyTwoTone.getColors(), {
     baseColor: '#123456',
     spotColor: '#ABCDEF',
   });
@@ -525,14 +525,14 @@ test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning,
     modelUrls: { B: 'https://example.test/biped-optimized.glb', Q: 'https://example.test/quaddd.glb' },
   });
 
-  // Simulate Venus acquiring Biped first, then SB²-2..7 cloning from the exact same store.
+  // Simulate Venus acquiring Biped first, then the others cloning from the exact same store.
   const venusClone = await assetStore.acquireClone('B');
   assert.equal(loadCalls.B, 1);
 
   const world = new THREE.Group();
-  const colorRegistry = createSb2ColorPresetRegistry();
+  const colorRegistry = createSocietyColorPresetRegistry();
   const venusPoses = [];
-  const ensemble = createSb2Ensemble({
+  const ensemble = createSocietyEnsemble({
     THREE,
     world,
     assetStore,
@@ -561,20 +561,20 @@ test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning,
   assert.equal(loadCalls.B, 1, 'Biped GLB loaded ONLY ONCE across all 5 characters');
   assert.equal(loadCalls.Q, 0, 'Quadruped GLB not loaded until a member transforms');
   assert.equal(placements.length, 5);
-  assert.equal(placements[2].id, 'sb2-venus');
+  assert.equal(placements[2].id, 'society-venus');
   assert.equal(placements[2].x, 0, 'VENUS is centrally positioned at x=0');
   assert.equal(venusPoses.length, 1);
   assert.equal(ensemble.getActiveCount(), 4);
 
   // Verify shared geometry and independent skeletons + materials across all 6 NPC clones.
-  const m2 = ensemble.getMember('sb2-2');
-  const m3 = ensemble.getMember('sb2-3');
+  const m2 = ensemble.getMember('society-spenda');
+  const m3 = ensemble.getMember('society-cash');
   const m2Body = m2._getFormsMap().get('B').model.children.find(c => c.name === 'museone');
   const m3Body = m3._getFormsMap().get('B').model.children.find(c => c.name === 'museone');
   const venusBody = venusClone.scene.children.find(c => c.name === 'museone');
 
-  assert.equal(m2Body.geometry, venusBody.geometry, 'SB²-2 shares BufferGeometry with Venus');
-  assert.equal(m3Body.geometry, venusBody.geometry, 'SB²-3 shares BufferGeometry with Venus');
+  assert.equal(m2Body.geometry, venusBody.geometry, '$PENDA shares BufferGeometry with Venus');
+  assert.equal(m3Body.geometry, venusBody.geometry, 'CA$H shares BufferGeometry with Venus');
   assert.notEqual(m2Body.skeleton.bones[0], m3Body.skeleton.bones[0], 'Independent cloned skeletons per member');
   assert.notEqual(m2Body.material, m3Body.material, 'Independent two-tone leopard materials per member');
   assert.equal(m2Body.castShadow, true, 'Members cast a shadow like Venus');
@@ -586,29 +586,29 @@ test('Phase 4B.1 §1, §3, §4, §5: Shared GLB loading, skeleton-aware cloning,
 
   // Verify simultaneous walking animation advances every active member's mixer independently.
   ensemble.update(0.05);
-  for (const id of SB2_NPC_MEMBER_IDS) {
+  for (const id of SOCIETY_NPC_MEMBER_IDS) {
     const formB = ensemble.getMember(id)._getFormsMap().get('B');
     assert.ok(formB.mixer.elapsed >= 0.05, `${id} mixer advanced during simultaneous walk`);
   }
 
-  // Verify independent BBL transformation: transforming SB²-3 leaves all other members in Biped ('B')!
+  // Verify independent BBL transformation: transforming CA$H leaves all other members in Biped ('B')!
   await m3.setBblForm('Q');
   assert.equal(loadCalls.Q, 1, 'Quadruped GLB loaded once on first transformation');
   assert.equal(m3.bblForm, 'Q');
   assert.equal(m3.transformed, true);
-  for (const id of SB2_NPC_MEMBER_IDS.filter(x => x !== 'sb2-3')) {
-    assert.equal(ensemble.getMember(id).bblForm, 'B', `${id} remains pre-BBL when SB²-3 transforms`);
+  for (const id of SOCIETY_NPC_MEMBER_IDS.filter(x => x !== 'society-cash')) {
+    assert.equal(ensemble.getMember(id).bblForm, 'B', `${id} remains pre-BBL when CA$H transforms`);
   }
 
-  // Central preset update propagates live to BOTH Biped & Quadruped materials of SB²-3 only!
-  colorRegistry.set('sb2-3', { baseColor: '#11AAFF', spotColor: '#FF4400' });
+  // Central preset update propagates live to BOTH Biped & Quadruped materials of CA$H only!
+  colorRegistry.set('society-cash', { baseColor: '#11AAFF', spotColor: '#FF4400' });
   for (const mat of m3.printMaterials) {
-    assert.deepEqual(mat.userData.sb2TwoTone.getColors(), {
+    assert.deepEqual(mat.userData.societyTwoTone.getColors(), {
       baseColor: '#11AAFF',
       spotColor: '#FF4400',
     });
   }
-  assert.deepEqual(m2.printMaterials[0].userData.sb2TwoTone.getColors(), {
+  assert.deepEqual(m2.printMaterials[0].userData.societyTwoTone.getColors(), {
     baseColor: '#F65AB0',
     spotColor: '#3154A5',
   });
@@ -691,24 +691,24 @@ test('Phase 4B.1 §6–8: Benchmark report builder and episode-one / EpisodeEntr
   assert.match(idiaPlayerSrc, /export const Q_MODEL_URL/);
   assert.match(idiaPlayerSrc, /loadSharedAsset/);
   assert.match(episodeScript, /createSharedCharacterAssetStore/);
-  assert.match(episodeScript, /createSb2Ensemble/);
-  assert.match(episodeScript, /createSb2DevPreview/);
-  assert.match(episodeScript, /export async function openSb2Preview/);
-  assert.match(episodeScript, /export async function runSb2Benchmark/);
-  assert.match(episodeScript, /if \(sb2Ensemble\.hasActiveMembers\)/);
+  assert.match(episodeScript, /createSocietyEnsemble/);
+  assert.match(episodeScript, /createSocietyDevPreview/);
+  assert.match(episodeScript, /export async function openSocietyPreview/);
+  assert.match(episodeScript, /export async function runSocietyBenchmark/);
+  assert.match(episodeScript, /if \(societyEnsemble\.hasActiveMembers\)/);
   assert.match(entryTsx, /openPreview:/);
   assert.match(entryTsx, /runBenchmark:/);
-  assert.match(entryTsx, /sb2Preview/);
-  assert.match(css, /\.sb2-dev-preview/);
-  assert.match(css, /\.sb2-preview-dock-wrap/);
-  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('earrings'));
-  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('hairstyle'));
-  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('sunglasses'));
-  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('handbag'));
-  assert.ok(Object.keys(SB2_ACCESSORY_SLOTS).includes('shoes'));
+  assert.match(entryTsx, /societyPreview/);
+  assert.match(css, /\.society-dev-preview/);
+  assert.match(css, /\.society-preview-dock-wrap/);
+  assert.ok(Object.keys(SOCIETY_ACCESSORY_SLOTS).includes('earrings'));
+  assert.ok(Object.keys(SOCIETY_ACCESSORY_SLOTS).includes('hairstyle'));
+  assert.ok(Object.keys(SOCIETY_ACCESSORY_SLOTS).includes('sunglasses'));
+  assert.ok(Object.keys(SOCIETY_ACCESSORY_SLOTS).includes('handbag'));
+  assert.ok(Object.keys(SOCIETY_ACCESSORY_SLOTS).includes('shoes'));
 });
 
-test('Sisterhood walk smoothing eliminates single-frame knee IK snaps, closes loop seams, and keeps vertical grounding rock-steady during walking', async () => {
+test('Society walk smoothing eliminates single-frame knee IK snaps, closes loop seams, and keeps vertical grounding rock-steady during walking', async () => {
   // Build a synthetic 30-frame walk clip reproducing a 45° 1-frame knee snap, sign flip, and loop seam jump.
   const count = 30;
   const times = new Float32Array(count);
@@ -809,7 +809,7 @@ test('Sisterhood walk smoothing eliminates single-frame knee IK snaps, closes lo
     });
 
     const world = new THREE.Group();
-    const ensemble = createSb2Ensemble({
+    const ensemble = createSocietyEnsemble({
       THREE,
       world,
       assetStore,
@@ -817,15 +817,15 @@ test('Sisterhood walk smoothing eliminates single-frame knee IK snaps, closes lo
       groundAt: () => 0,
     });
 
-    await ensemble.ensureMembers(['sb2-2', 'sb2-3'], 'B');
-    const m2 = ensemble.getMember('sb2-2');
-    const m3 = ensemble.getMember('sb2-3');
+    await ensemble.ensureMembers(['society-spenda', 'society-cash'], 'B');
+    const m2 = ensemble.getMember('society-spenda');
+    const m3 = ensemble.getMember('society-cash');
 
     // Both clones share the exact same single smoothed walk clip instance.
     assert.equal(
       m2._getFormsMap().get('B').walk.getClip(),
       m3._getFormsMap().get('B').walk.getClip(),
-      'all Sisterhood clones must share the single smoothed walk AnimationClip',
+      'all Society clones must share the single smoothed walk AnimationClip',
     );
     assert.notEqual(
       m2._getFormsMap().get('B').walk.getClip(),
@@ -833,7 +833,7 @@ test('Sisterhood walk smoothing eliminates single-frame knee IK snaps, closes lo
       'shared Biped master should replace raw walk clip with the smoothed clip',
     );
 
-    // Activate SB²-2 in walk and simulate mid-stride shoe lift oscillation + circular path movement.
+    // Activate $PENDA in walk and simulate mid-stride shoe lift oscillation + circular path movement.
     m2.setPosition(16.5, -6, -44);
     m2.setActive(true);
     m2.setAnimation('walk', { timeScale: 0.66, phaseOffset: 0.1 });
@@ -857,7 +857,7 @@ test('Sisterhood walk smoothing eliminates single-frame knee IK snaps, closes lo
   }
 });
 
-test('SB² duplicates trigger Venus heel-click sound in exact sync with their walk animation footsteps and stay silent when idle or deactivated', async () => {
+test('Society duplicates trigger Venus heel-click sound in exact sync with their walk animation footsteps and stay silent when idle or deactivated', async () => {
   const { THREE, SkeletonUtils, makeMockRig } = createMockTHREE();
   const masterRig = makeMockRig('B');
   // A 1.0s walk clip; rigs without foot bones step at t = 0.0s and t = 0.5s.
@@ -872,7 +872,7 @@ test('SB² duplicates trigger Venus heel-click sound in exact sync with their wa
 
   const strikeTimes = [];
   let simTime = 0;
-  const ensemble = createSb2Ensemble({
+  const ensemble = createSocietyEnsemble({
     THREE,
     world: new THREE.Group(),
     assetStore,
@@ -881,9 +881,9 @@ test('SB² duplicates trigger Venus heel-click sound in exact sync with their wa
     onHeelStrike: () => { strikeTimes.push(Number(simTime.toFixed(3))); },
   });
 
-  await ensemble.ensureMembers(['sb2-2', 'sb2-3'], 'B');
-  const m2 = ensemble.getMember('sb2-2');
-  const m3 = ensemble.getMember('sb2-3');
+  await ensemble.ensureMembers(['society-spenda', 'society-cash'], 'B');
+  const m2 = ensemble.getMember('society-spenda');
+  const m3 = ensemble.getMember('society-cash');
 
   // Inactive members never fire heel clicks.
   for (let i = 0; i < 10; i++) {
