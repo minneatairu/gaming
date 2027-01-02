@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), home = path.join(root, 'public/episode-one');
 export const OUTPUT = path.join(home, 'venus.glb');
-export const SOURCES = ['arms', 'hands', 'forearms', 'mend', 'armpits', 'glasses', 'legs', 'feet', 'heels', 'mules', 'slingbacks', 'toenails', 'face', 'swing'].map(name => `venus-${name}.js`);
+export const SOURCES = ['arms', 'hands', 'forearms', 'mend', 'armpits', 'muscle', 'glasses', 'legs', 'feet', 'heels', 'mules', 'slingbacks', 'toenails', 'face', 'swing'].map(name => `venus-${name}.js`);
 // The sculpting as it stands. Cache labels do not count.
 export const fingerprint = () => createHash('sha256').update(SOURCES.map(name => fs.readFileSync(path.join(home, name), 'utf8').replace(/\?v=[\w-]+/g, '')).join('\n')).digest('hex').slice(0, 16);
 
@@ -88,7 +88,7 @@ async function bake(source) {
   // By the same labels as the files use for each other, so that none is loaded twice.
   const label = new Map(fs.readdirSync(home).filter(name => name.endsWith('.js')).flatMap(name => [...fs.readFileSync(path.join(home, name), 'utf8').matchAll(/'\.\/([\w-]+\.js)(\?v=[\w-]+)'/g)].map(m => [m[1], m[2]])));
   const load = name => import(pathToFileURL(path.join(home, name)).href + (label.get(name) ?? ''));
-  const [arms, hand, forearms, mend, armpits, glasses, legs, feet, heels, mules, slingbacks, toenails, face, swing] = await Promise.all(SOURCES.map(load));
+  const [arms, hand, forearms, mend, armpits, muscle, glasses, legs, feet, heels, mules, slingbacks, toenails, face, swing] = await Promise.all(SOURCES.map(load));
   const { MODEL_URL } = await load('venus-source.js'), { smoothLoopingWalkClip } = await load('society-characters.js'), { findGumBone } = await load('bubble-gum.js');
 
   const raw = source ? fs.readFileSync(source) : Buffer.from(await (await fetch(MODEL_URL)).arrayBuffer());
@@ -104,6 +104,7 @@ async function bake(source) {
   const hands = hand.giveHands(THREE, model), { body } = hands, shoes = model.getObjectByName('shoes'), gum = model.getObjectByName('Circle');
   mend.mendSkin(THREE, body, model.getObjectByName('model002'));
   armpits.shapeArmpits(THREE, body);
+  muscle.buildShoulders(THREE, body);
   forearms.rebuildArms(THREE, hands);
   animations = hand.looseFingers(THREE, hands, animations);
   animations = legs.straightenLegs(THREE, model, animations);

@@ -6,7 +6,7 @@
 export const PER_ARM = 5, WIRE = .0024;
 const GRAVITY = 13, STEP = 1 / 120, HANDOFF = .97, CREASE = .07;
 // How thick her forearm is, elbow (0) to wrist (1), and where its middle lies from the bone.
-const THICKNESS = [[.05, .0575], [.14, .056], [.3, .0515], [.46, .046], [.62, .041], [.78, .0375], [.94, .0355], [1.1, .047]];
+const THICKNESS = [[.05, .066], [.14, .071], [.3, .068], [.46, .060], [.62, .051], [.78, .0415], [.94, .0355], [1.1, .047]];
 const MIDDLE = { l: [0, 0, .003], r: [0, 0, .003] };
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

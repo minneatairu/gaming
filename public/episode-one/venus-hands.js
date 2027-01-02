@@ -10,14 +10,15 @@ export const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLow
 // knuckle, how far each joint curls toward the palm, how far the finger fans toward the thumb,
 // the length of each segment, its thickness from knuckle to tip, and how far the nail runs past it.
 export const FINGERS = {
-  index: { at: [.0395, .088, -.005], curl: [10, 16, 8], fan: 7, bones: [.047, .030, .024], thick: [.0132, .0094], nail: .030 },
-  middle: { at: [.0135, .094, 0], curl: [18, 20, 10], fan: 1.5, bones: [.052, .034, .025], thick: [.0135, .0096], nail: .031 },
-  ring: { at: [-.0125, .089, -.001], curl: [22, 24, 10], fan: -4, bones: [.048, .032, .024], thick: [.0128, .0091], nail: .030 },
-  pinky: { at: [-.0365, .078, -.006], curl: [16, 20, 10], fan: -11, bones: [.037, .024, .021], thick: [.0113, .0081], nail: .026 },
+  index: { at: [.0423, .0942, -.0054], curl: [10, 16, 8], fan: 7, bones: [.0526, .0336, .0269], thick: [.0156, .0111], nail: .0321 },
+  middle: { at: [.0144, .1006, 0], curl: [18, 20, 10], fan: 1.5, bones: [.0582, .0381, .028], thick: [.0159, .0113], nail: .0332 },
+  ring: { at: [-.0134, .0952, -.0011], curl: [22, 24, 10], fan: -4, bones: [.0538, .0358, .0269], thick: [.0151, .0107], nail: .0321 },
+  pinky: { at: [-.0391, .0835, -.0064], curl: [16, 20, 10], fan: -11, bones: [.0414, .0269, .0235], thick: [.0133, .0096], nail: .0278 },
 };
-export const THUMB = { from: [.016, .012, -.012], at: [.044, .046, -.026], lean: [.50, .82, -.26], back: [.62, 0, .78], bend: -6, bones: [.034, .030], thick: [.0150, .0116], nail: .028 };
+export const THUMB = { from: [.0171, .0128, -.0128], at: [.0471, .0492, -.0278], lean: [.50, .82, -.26], back: [.62, 0, .78], bend: -6, bones: [.0381, .0336], thick: [.0177, .0137], nail: .03 };
 const CUT = .008, WELD = -.03;
-const CELL = .0038; // How finely they are made. Her print or her sleeves always cover them, so they need no more.
+const PALM = 1.07; // How much bigger the rest of her hand is than its measurements below.
+const CELL = .0041; // How finely they are made. Her print or her sleeves always cover them, so they need no more.
 
 const mix = (a, b, t) => a + (b - a) * t;
 export const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -93,16 +94,17 @@ export function poseHand(THREE) {
 
 // How far a point is from her skin; negative inside.
 export function createHandShape(fingers) {
-  const palm = Object.values(FINGERS).map(({ at: [x, y, z] }) => [x * .52, .012, -.003, x * .97, y - .010, z - .004, .0185, .0106]);
+  // All of it is laid out at its measured size, and made bigger at the end.
+  const fit = list => list.map(v => v / PALM), four = Object.values(FINGERS).map(({ at, thick }) => ({ at: fit(at), thick: fit(thick) }));
+  const palm = four.map(({ at: [x, y, z] }) => [x * .52, .012, -.003, x * .97, y - .010, z - .004, .0185, .0106]);
   const heel = [-.020, .018, -.012, -.030, .055, -.012, .0165, .0145];
-  const thenar = [...THUMB.from, ...THUMB.at, .0200, .0158];
-  const four = Object.values(FINGERS);
+  const thenar = [...fit(THUMB.from), ...fit(THUMB.at), .0200, .0158];
   // On the back of her hand, a tendon runs to each knuckle and the knuckle stands up under the skin.
   const tendons = four.map(({ at: [x, y, z] }) => [x * .42, .022, .0155, x * .96, y - .006, z + .0085, .0030, .0042]);
   const knuckles = four.map(({ at: [x, y, z], thick: [r] }) => [x * .985, y - .006, z + .0018, x, y + .003, z + .0010, r * .96, r * .92]);
   // And skin joins each finger to the next a third of the way to its first joint.
   const webs = four.slice(1).map((_, i) => {
-    const [a, b] = [fingers[i], fingers[i + 1]].map(({ limbs: [l] }) => [0, 1, 2].map(n => mix(l[n], l[n + 3], .20) - (n === 2 ? .0030 : 0)));
+    const [a, b] = [fingers[i], fingers[i + 1]].map(({ limbs: [l] }) => [0, 1, 2].map(n => mix(l[n], l[n + 3], .20) / PALM - (n === 2 ? .0030 : 0)));
     return [...a, ...b, .0062, .0062];
   });
   // Her wrist is wider than it is deep.
@@ -120,8 +122,8 @@ export function createHandShape(fingers) {
   };
   return (x, y, z) => {
     // Out among her fingers her palm is too far off to matter.
-    const beyond = Math.sqrt(x * x + (y - .035) * (y - .035) + z * z) - .082;
-    const hand = beyond > .024 && y > .035 ? beyond : palmAt(x, y, z);
+    const beyond = Math.sqrt(x * x + (y - .037) * (y - .037) + z * z) - .088;
+    const hand = beyond > .024 && y > .037 ? beyond : palmAt(x / PALM, y / PALM, z / PALM) * PALM;
     let apart = Infinity;
     for (let n = 0; n < fingers.length; n++) {
       const { parts, middle, reach } = fingers[n], a = x - middle[0], b = y - middle[1], c = z - middle[2], off = Math.sqrt(a * a + b * b + c * c) - reach;
@@ -139,7 +141,7 @@ export function sculptHand(THREE) {
   const fingers = poseHand(THREE), shape = createHandShape(fingers);
   // Her hand starts under her sleeve and comes out through it, so the join is a line with no step.
   const inset = (x, y, z) => shape(x, y, z) + .0025 * (1 - ramp(-.018, -.004, y));
-  const low = [-.075, -.022, -.115], size = [.175, .245, .155].map(v => Math.ceil(v / CELL));
+  const low = [-.082, -.022, -.128], size = [.190, .275, .172].map(v => Math.ceil(v / CELL));
   const [nx, ny, nz] = size, at = (i, j, k) => i + nx * (j + ny * k), field = new Float32Array(nx * ny * nz);
   // Most of the grid is nowhere near her skin: one look at the middle of a block settles all of it.
   const BLOCK = 4, far = CELL * BLOCK * .87 + .004;
