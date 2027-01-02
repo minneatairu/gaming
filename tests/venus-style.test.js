@@ -52,6 +52,7 @@ test('style follows Biped and Quad, persists, resets and excludes upgrades', () 
   const equip = (variant, item) => controller.equip({ variant, metals: new Map([[item, silver]]), prints: [], shoes: [{}] });
   equip('B', b);
   assert.equal(button('thong').disabled, true, 'only where they can be made');
+  assert.equal(button('slingback').disabled, true);
   button('gold').onclick();
   button('cream').onclick();
   assert.equal(b.material, gold);
@@ -175,6 +176,7 @@ test('made shoes are built once when chosen, keep their own finish and swap back
   assert.deepEqual([original.visible, heels.visible], [true, false]);
   button('thong').onclick();
   assert.equal(made, 1);
+  assert.equal(button('slingback').disabled, true, 'a style she has no maker for stays off');
   reset.onclick();
   assert.deepEqual([original.visible, heels.visible], [true, false]);
 });

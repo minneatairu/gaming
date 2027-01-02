@@ -26,6 +26,7 @@ export const options = {
     { id: 'original', label: 'Original sandals', models: {} },
     // Made for her own feet when first chosen; see venus-heels.js.
     { id: 'thong', label: 'Black thong heels', models: {}, made: 'thong' },
+    { id: 'slingback', label: 'Clear slingback pumps', models: {}, made: 'slingback' }, // See venus-slingbacks.js.
     // Supply shoe-only GLBs per rig, e.g. { B: '/shoes/b.glb', Q: '/shoes/q.glb' }.
     // Export with matching mesh names, local space, bind pose and joint order.
   ],

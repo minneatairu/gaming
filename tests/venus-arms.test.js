@@ -42,3 +42,11 @@ test('only Venus gets her sandals made again, as geometry of her own, and toenai
   assert.match(heels, /shoes\.geometry = geometry;/);
   assert.doesNotMatch(heels, /shoes\.geometry\.(?:set|dispose|delete)/);
 });
+
+test('every shoe style that is made for Venus has its maker', async () => {
+  const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
+  const { options } = await import('../public/episode-one/style-options.js');
+  const made = options.shoes.filter(shoe => shoe.made).map(shoe => shoe.made);
+  assert.deepEqual(made, ['thong', 'slingback']);
+  for (const name of made) assert.match(player, new RegExp(`${name}: \\(\\) => create\\w+\\(THREE, hands\\.body, shoes\\[0\\], silverEnvMap\\)`));
+});
