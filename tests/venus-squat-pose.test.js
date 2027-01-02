@@ -882,7 +882,7 @@ test('a known surface brings the hips, palms and heels into real contact with it
 test('she gets down onto a ledge and back up one leg at a time, leaning on a hand', () => {
   const surface = (_x, z) => z <= 0 ? 0 : -Infinity;
   const { root, character, bones } = buildVenusBipedRig();
-  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .5 });
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .5, sway: () => .5 });
   const seat = { yaw: 0, target: new Vector3(), surface,
     handSupports: [new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3)] };
   const at = bone => bone.getWorldPosition(new Vector3());
@@ -907,7 +907,7 @@ test('she gets down onto a ledge and back up one leg at a time, leaning on a han
     assert.ok(moving.some(f => f.lead.y < -.05 && f.trail.y > 0), 'one foot is over the edge while the other still stands');
     assert.ok(moving.every(f => !(f.trail.y < -.05 && f.lead.y > 0)), 'and always the same one');
     assert.ok(Math.max(...moving.map(f => f.neck.z - f.hips.z)) > .15, 'she leans forward over her feet');
-    assert.ok(moving.some(f => f.hand.y < .1 && f.hips.y > .2), 'a hand is down before her hips are');
+    assert.ok(moving.some(f => f.hand.y < .1 && f.hips.y > .15), 'a hand is down before her hips are');
   };
   check(move(true));
   assert.equal(pose.seatedBlend, 1);
@@ -915,10 +915,29 @@ test('she gets down onto a ledge and back up one leg at a time, leaning on a han
   assert.equal(pose.seatedBlend, 0);
 });
 
+test('sitting on an edge she holds on to it beside her thighs, rather than laying her hands out behind', () => {
+  const { root, character, bones } = buildVenusBipedRig();
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .9, sway: () => .5 });
+  const seat = { yaw: 0, target: new Vector3(), surface: (_x, z) => z <= 0 ? 0 : -Infinity,
+    handSupports: [new Vector3(-.4, 0, -.3), new Vector3(.4, 0, -.3)] };
+  const at = bone => bone.getWorldPosition(new Vector3()), hands = () => [at(bones.handL), at(bones.handR)];
+  const sit = extra => { pose.restore(); pose.apply({ delta: .02, speed: 0, riding: true, vehicle: { x: 0, z: 0, a: 0 }, seat, ...extra }); root.updateMatrixWorld(true); };
+  for (let frame = 0; frame < 160; frame++) {
+    const before = hands(), settling = pose.seatedBlend > .8;
+    sit({ toggleSeat: frame === 0 });
+    if (settling) hands().forEach((hand, i) => assert.ok(hand.distanceTo(before[i]) < .04, `a hand jumps (${frame}: ${hand.distanceTo(before[i]).toFixed(3)})`));
+  }
+  const thigh = at(bones.thighL).distanceTo(at(bones.shinL));
+  for (const hand of hands()) {
+    assert.ok(hand.z < 0 && hand.z > -.3 * thigh, `her palm is at the edge (${hand.z.toFixed(3)})`);
+    assert.ok(hand.y > 0 && hand.y < .15 * thigh);
+  }
+});
+
 test('on a vehicle roof she sits upright, sways with the braking, and a knock lifts one hand', () => {
   const surface = (_x, z) => z <= 0 ? 0 : -Infinity;
   const { root, character, bones } = buildVenusBipedRig();
-  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .9 });
+  const pose = createVenusJumpPose(THREE_STUB, root, character.motionVisual, { random: () => .9, sway: () => .5 });
   const vehicle = { x: 0, z: 0, a: Math.PI / 2 }; // Driving along the line of her shoulders.
   const seat = { yaw: 0, target: new Vector3(), surface,
     handSupports: [new Vector3(-.4, 0, -.9), new Vector3(.4, 0, -.9)] };

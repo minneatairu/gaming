@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHeightProfile, reachableContact, measureSeatPadding, DEFAULT_SEAT_PADDING } from '../public/episode-one/surface-contact.js';
+import { createHeightProfile, reachableContact, rimAhead, measureSeatPadding, DEFAULT_SEAT_PADDING } from '../public/episode-one/surface-contact.js';
 import { createStreetPlayer } from '../public/episode-one/street-player.js';
 
 const vertex = (x, y, z) => [x, y, z, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -26,6 +26,14 @@ test('a palm slides in to the farthest surface the arm can touch, or reports not
   assert.ok(reach <= 1.2 && reach > 1.15, `reach=${reach}`);
   assert.equal(reachableContact({ ...base, arm: .8, floorAt: () => 0 }), null);
   assert.equal(reachableContact({ ...base, floorAt: () => -Infinity }), null);
+});
+
+test('a hand finds the edge it can hook over, sharp or rounded, and only where there is one', () => {
+  const line = { x: .3, z: 0, dx: 0, dz: 1, from: -.4, to: .3, level: 0, drop: .1 };
+  assert.ok(Math.abs(rimAhead({ ...line, floorAt: (_x, z) => z <= .05 ? 0 : -Infinity }) - .05) < .005);
+  assert.ok(Math.abs(rimAhead({ ...line, floorAt: (_x, z) => -4 * Math.max(0, z + .1) ** 2 }) - (Math.sqrt(.025) - .1)) < .005);
+  assert.equal(rimAhead({ ...line, floorAt: () => 0 }), null, 'the roof carries on');
+  assert.equal(rimAhead({ ...line, floorAt: () => -1 }), null, 'nothing to hold');
 });
 
 test('seat padding falls back safely without a skinned model', () => {

@@ -159,3 +159,19 @@ export function reachableContact({ shoulder, palm, arm, lift, floorAt, level, to
   }
   return null;
 }
+
+// How far along a level line the surface ends, for a hand to hook over: from `from` to `to`, out from a point. Null when it
+// has no edge there, or there is nothing to hold at the start.
+export function rimAhead({ x, z, dx, dz, from, to, floorAt, level, drop }) {
+  const solid = t => { const y = floorAt(x + dx * t, z + dz * t); return Number.isFinite(y) && Math.abs(y - level) <= drop; };
+  if (!solid(from)) return null;
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    let far = from + (to - from) * i / steps;
+    if (solid(far)) continue;
+    let near = from + (to - from) * (i - 1) / steps;
+    for (let n = 0; n < 7; n++) { const middle = (near + far) / 2; if (solid(middle)) near = middle; else far = middle; }
+    return near;
+  }
+  return null;
+}

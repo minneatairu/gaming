@@ -229,7 +229,10 @@ const NAMES = ['index', 'middle', 'ring', 'pinky', 'thumb'];
 export const POSES = {
   // Hanging at her sides: fingers together, each a little more curled than the one before.
   loose: { index: [9, 15, 7], middle: [13, 18, 8], ring: [17, 20, 9], pinky: [20, 21, 10], thumb: [6, 2, 8], spread: .3, near: 15 },
-  flat: { index: [2, 3, 2], middle: [2, 3, 2], ring: [2, 4, 2], pinky: [2, 4, 2], thumb: [-4, 0, 2], spread: 1.25 },
+  // Leaning on them: soft, not pressed out straight.
+  flat: { index: [3, 11, 6], middle: [5, 13, 7], ring: [6, 14, 7], pinky: [6, 14, 7], thumb: [2, 2, 6], spread: .7, near: 6 },
+  // Palms on top of an edge she sits on, fingers hooked down over it.
+  rim: { index: [48, 34, 14], middle: [52, 36, 14], ring: [55, 38, 15], pinky: [57, 38, 15], thumb: [4, 4, 8], spread: .45, near: 10 },
   ledge: { index: [34, 26, 12], middle: [34, 28, 12], ring: [36, 28, 12], pinky: [38, 28, 12], thumb: [4, 8, 10], spread: 1 },
   grip: { index: [52, 62, 30], middle: [56, 64, 30], ring: [58, 64, 30], pinky: [60, 62, 28], thumb: [26, 26, 24], spread: .4 },
   fist: { index: [74, 86, 34], middle: [78, 88, 34], ring: [80, 88, 34], pinky: [80, 86, 32], thumb: [34, 34, 36], spread: .1 },
