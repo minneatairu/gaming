@@ -2,7 +2,7 @@ import { roofKnockLift } from './roof-knock.js';
 import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch-v1';
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
-import { leanToReach, measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact } from './surface-contact.js?v=seated-hands-v1';
+import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact } from './surface-contact.js?v=upright-sit-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
 
@@ -36,8 +36,7 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
   const plantedHands = new Map();
   const handRest = [0, 0];
   let lapHeight = null;
-  let breeze = 0; // Head tipped back while she leans on her hands.
-  let seatLean = null, seatPalms = null, lean = 0; // The lean that lets her palms reach, where they land, and how far she has leaned.
+  const wantsRest = [0, 0];
   let clinging = 0, braceHold = 0, caught = null; // Holding on while the vehicle brakes, pulls away or turns.
   let feetDown = false; // Something below the seat is close enough to stand her feet on.
   const SIT_DOWN_DURATION = .96;
@@ -1045,39 +1044,21 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             root.updateMatrixWorld(true);
           }
         }
-        if (floorAt && seat.handSupports && lowerSpine && chains.every(c => c.arm && c.forearm && c.hand)) {
-          const local = bone => root.worldToLocal(bone.getWorldPosition(v()));
-          if (p < 1 || seatSettle > 0) seatLean = seatPalms = null;
-          else if (seatLean === null) {
-            hipWidth ??= measureHipWidth(THREE, visual, chains, hips);
-            // A little short of full stretch, so her palms stay down while she sways.
-            const arm = Math.min(...chains.map(c => local(c.arm).distanceTo(local(c.forearm)) + local(c.forearm).distanceTo(local(c.hand)))) * .95;
-            const reach = leanToReach({ pivot: local(lowerSpine), shoulders: chains.map(c => local(c.arm)), forward, arm,
-              out: (hipWidth + HAND_ROOM) * thighLength, lift: thighLength * .09, floorAt, level: seatFloor, tolerance: thighLength * .6 });
-            seatLean = reach?.lean ?? 0;
-            // Kept from the seat, so they stay put while she sways.
-            seatPalms = reach?.palms.map(palm => v().set(palm.x, palm.y, palm.z).sub(root.worldToLocal(seat.target.clone()))) ?? null;
-          }
-          // She sits up to hold her knee or stretch, and drops straight back to knock or hold on.
-          const wantedLean = (seatLean ?? 0) * (crossKeepHandsOnRoof ? 1 : 1 - crossWeight) * (1 - .6 * stretch);
-          lean += (wantedLean - lean) * (reducedMotion ? 1 : 1 - Math.exp(-(knock || braceHold ? 14 : 4) * delta));
+        if (floorAt && seat.handSupports && lowerSpine && balance && vehicle && !reducedMotion) {
           const tip = (axis, angle) => {
             lowerSpine.quaternion.premultiply(q().setFromAxisAngle(axis.clone().applyQuaternion(lowerSpine.parent.getWorldQuaternion(q()).invert()), angle));
             root.updateMatrixWorld(true);
           };
-          tip(pitchAxis, -lean * reclineWeight);
-          if (balance && vehicle && !reducedMotion) {
-            // Thrown by the jolt first, then leaning against it. Street z runs opposite to world z.
-            const sin = Math.sin(vehicle.a), cos = Math.cos(vehicle.a);
-            const force = v().set(sin * balance.forward + cos * balance.lateral, 0, sin * balance.lateral - cos * balance.forward)
-              .applyQuaternion(rootFrame.clone().invert());
-            caught ??= v().set(0, 0, 0);
-            caught.lerp(force, 1 - Math.exp(-3 * delta));
-            const sway = caught.clone().multiplyScalar(5.4).addScaledVector(force, -4.3);
-            sway.multiplyScalar(reclineWeight * Math.min(1, .25 / Math.max(.25, sway.length())));
-            tip(pitchAxis, sway.dot(forward));
-            tip(rollAxis, -sway.dot(lateral));
-          }
+          // Thrown by the jolt first, then leaning against it. Street z runs opposite to world z.
+          const sin = Math.sin(vehicle.a), cos = Math.cos(vehicle.a);
+          const force = v().set(sin * balance.forward + cos * balance.lateral, 0, sin * balance.lateral - cos * balance.forward)
+            .applyQuaternion(rootFrame.clone().invert());
+          caught ??= v().set(0, 0, 0);
+          caught.lerp(force, 1 - Math.exp(-3 * delta));
+          const sway = caught.clone().multiplyScalar(5.4).addScaledVector(force, -4.3);
+          sway.multiplyScalar(reclineWeight * Math.min(1, .25 / Math.max(.25, sway.length())));
+          tip(pitchAxis, sway.dot(forward));
+          tip(rollAxis, -sway.dot(lateral));
         }
         const seatLocal = root.worldToLocal(seat.target.clone());
         // Solve the supporting leg first so the raised knee can target the
@@ -1249,16 +1230,14 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
       });
       if (seatedForward && head) {
         // Counter the lean inherited from the torso and neck while keeping
-        // her sideways gaze. She tips it back to stretch, and to enjoy the breeze as she leans on her hands.
-        const basking = seatPalms && !knock && !braceHold ? (crossKeepHandsOnRoof ? 1 : 1 - crossWeight) * (1 - stretch) : 0;
-        breeze += (basking - breeze) * (reducedMotion ? 1 : 1 - Math.exp(-(braceHold || knock ? 8 : 2) * delta));
+        // her sideways gaze. Only the arm stretch adds a backward tilt.
         root.updateMatrixWorld(true);
         const frame = root.getWorldQuaternion(q());
         const up = v().set(0, 1, 0).applyQuaternion(head.getWorldQuaternion(q())).applyQuaternion(frame.clone().invert());
         const pitch = Math.atan2(up.dot(seatedForward), up.y);
         const axis = v().set(seatedForward.z, 0, -seatedForward.x).applyQuaternion(frame)
           .applyQuaternion(head.parent.getWorldQuaternion(q()).invert());
-        head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .31 * stretch - .38 * breeze) * seatHeadLevelWeight));
+        head.quaternion.premultiply(q().setFromAxisAngle(axis, (-pitch - .31 * stretch) * seatHeadLevelWeight));
       }
       plantedHands.clear();
       if (seatedForward && seat.handSupports) {
@@ -1304,7 +1283,6 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
             const out = (hipWidth + HAND_ROOM) * thighLength;
             beside.addScaledVector(side, Math.max(0, out - side.dot(beside.clone().sub(center))));
             palm.addScaledVector(side, Math.max(0, out - side.dot(palm.clone().sub(center))));
-            if (seatPalms) palm.copy(root.worldToLocal(seat.target.clone())).add(seatPalms[chainIndex]);
             const spot = reachableContact({ shoulder, palm, near: beside, arm, lift: thighLength * .09, floorAt: handFloor,
               level: seatLevel, tolerance: thighLength * .6 });
             if (spot) {
@@ -1316,9 +1294,11 @@ export function createVenusJumpPose(THREE, root, visual, { random = Math.random 
               };
               palmNormal = v().set(-slope(e, 0), 1, -slope(0, e)).normalize();
             } else palm.set(beside.x, seatLevel, beside.z); // Reach straight down until it is.
-            // Nothing solid in reach, however she leans: ease the hand onto her own leg.
-            const wanted = !spot && seatLean === 0 ? 1 : 0;
-            offSurface = handRest[chainIndex] += (wanted - handRest[chainIndex]) * (1 - Math.exp(-6 * delta));
+            // Nothing solid in reach once she is down: ease the hand onto her own leg.
+            // Decided while she sits still, so a hand never hops off the roof as she sways.
+            if (seatBlend < .96) wantsRest[chainIndex] = 0;
+            else if (!knock && clinging < .05) wantsRest[chainIndex] = spot ? 0 : 1;
+            offSurface = handRest[chainIndex] += (wantsRest[chainIndex] - handRest[chainIndex]) * (1 - Math.exp(-6 * delta));
             if (striking) offSurface = 0;
           }
           const wrist = palm.clone().addScaledVector(fingers, -thighLength * .09);
