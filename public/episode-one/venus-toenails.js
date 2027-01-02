@@ -1,6 +1,6 @@
 // Short rounded-square toenails, laid on each of Venus's own toes, which were modelled without any. They share her
 // fingernails' polish, so the nail colour she is given in the wardrobe is on both.
-import { footSkin, hold, MIDDLE } from './venus-heels.js?v=pole-v1';
+import { footSkin, hold, MIDDLE } from './venus-heels.js?v=baked-v1';
 
 // From the big toe to the little one: how far across (as for her left foot), half the nail's width, and how round the toe's end is.
 const TOES = {
@@ -10,7 +10,7 @@ const TOES = {
 const BACK = -.16, FRONT = 1.14; // How far over the end of the toe each nail runs, in radians from straight up.
 const ACROSS = 14, ALONG = 18, THICK = .0011;
 
-export function createToenails(THREE, body, shoes, material) {
+export function createToenails(THREE, body, shoes) {
   const skin = footSkin(THREE, body), places = [], index = [];
   for (const [foot, toes] of Object.entries(TOES)) {
     const side = foot === 'left' ? 1 : -1;
@@ -60,9 +60,8 @@ export function createToenails(THREE, body, shoes, material) {
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   hold(THREE, geometry, places.map(() => 1), shoes, body);
-  const mesh = new THREE.SkinnedMesh(geometry, material);
+  const mesh = new THREE.SkinnedMesh(geometry);
   mesh.name = 'toe-polish';
-  mesh.frustumCulled = false;
   mesh.bind(shoes.skeleton, shoes.bindMatrix);
   shoes.parent.add(mesh);
   return mesh;

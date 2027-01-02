@@ -6,16 +6,14 @@ import { BODY_HEIGHT, FOREARM, UPPER_ARM } from '../public/episode-one/venus-arm
 import { createHandShape, poseHand, THUMB, sculptHand } from '../public/episode-one/venus-hands.js';
 
 test('Venus alone gets longer arms and a manicure, after she has been measured', () => {
-  const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
+  const tool = fs.readFileSync('tools/bake-venus.mjs', 'utf8');
   const sisters = fs.readFileSync('public/episode-one/sb2-characters.js', 'utf8');
   assert.ok(Math.abs(UPPER_ARM / FOREARM - 1.27) < .02, 'her upper arm is longer than her forearm, as on a real person');
   assert.ok(Math.abs((UPPER_ARM + FOREARM) / BODY_HEIGHT - .332) < .005);
-  const measured = player.indexOf('const bounds = new THREE.Box3().setFromObject(model, true)');
-  const lengthened = player.indexOf("if (variant === 'B') animations = lengthenArms(THREE, model, animations)");
+  const measured = tool.indexOf('const bounds = new THREE.Box3()');
+  const lengthened = tool.indexOf('animations = arms.lengthenArms(THREE, model, animations)');
   assert.ok(measured > 0 && lengthened > measured, 'her height and footprint come from the original model');
-  assert.ok(player.indexOf('mixer.clipAction(walkClip)') > lengthened, 'her clips are adjusted before they play');
-  assert.ok(player.indexOf('giveHands(THREE, model)') > lengthened, 'her hands go on the longer arms');
-  assert.match(player, /const nails = hands \? createNails\(THREE, hands, silverEnvMap\) : null/);
+  assert.ok(tool.indexOf('giveHands(THREE, model)') > lengthened, 'her hands go on the longer arms');
   assert.doesNotMatch(sisters, /venus-arms|venus-hands/);
 });
 
@@ -42,17 +40,17 @@ test('her hands say where their joints, backs and palms are, for the folds in th
 });
 
 test('only Venus gets her sandals made again, as geometry of her own, and toenails in her nail polish', () => {
-  const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
+  const tool = fs.readFileSync(new URL('../tools/bake-venus.mjs', import.meta.url), 'utf8');
   const heels = fs.readFileSync(new URL('../public/episode-one/venus-heels.js', import.meta.url), 'utf8');
-  assert.match(player, /if \(hands && shoes\.length === 1 && shoes\[0\]\.isSkinnedMesh\) \{\s*plantFeet\(THREE, hands\.body\);\s*tidySandals\(THREE, hands\.body, shoes\[0\]\);\s*createToenails\(THREE, hands\.body, shoes\[0\], nails\.material\);/);
+  assert.match(tool, /feet\.plantFeet\(THREE, body\);\s*heels\.tidySandals\(THREE, body, shoes\);\s*toenails\.createToenails\(THREE, body, shoes\);/);
   assert.match(heels, /shoes\.geometry = geometry;/);
   assert.doesNotMatch(heels, /shoes\.geometry\.(?:set|dispose|delete)/);
 });
 
 test('every shoe style that is made for Venus has its maker', async () => {
-  const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
+  const model = fs.readFileSync(new URL('../public/episode-one/venus-model.js', import.meta.url), 'utf8');
   const { options } = await import('../public/episode-one/style-options.js');
   const made = options.shoes.filter(shoe => shoe.made).map(shoe => shoe.made);
   assert.deepEqual(made, ['thong', 'slingback', 'mule']);
-  for (const name of made) assert.match(player, new RegExp(`${name}: (?:\\(\\)|ready) => create\\w+\\(THREE, hands\\.body, shoes\\[0\\], silverEnvMap`));
+  for (const name of made) assert.match(model, new RegExp(`${name}: (?:\\(\\)|ready) => create\\w+\\(THREE, shape\\('[\\w-]+'\\), shoes, envMap`));
 });
