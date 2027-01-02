@@ -1,6 +1,7 @@
 // Venus's climbing poses. Her hands and feet are placed on the rim or pole itself, so they stay
 // put while her body moves past them. Distances are street metres; `scale` turns them into world units.
-import { poseFingers } from './venus-hands.js?v=cuff-v1';
+import { poseFingers } from './venus-hands.js?v=pole-v1';
+import { FOOT, FOOT_SIZE, HANDS, HAND_SIZE, HIP, TURN, createPoleRoutine } from './venus-pole.js?v=pole-v1';
 
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const smooth = (n, a = 0, b = 1) => { const t = clamp((n - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -25,7 +26,7 @@ const REAR_FOOT = [[0, .32, -1.93, .8], [.18, .36, -1.55, .5], [.38, .36, -1.1, 
 // Hips dropped, whole-body lean, spine bend, head tilt (all positive forward or down).
 const BODY = [[0, 0, 0, -.04, -.5], [.32, .02, .1, .12, -.4], [.5, .04, .42, .3, -.35], [.7, .1, .62, .42, -.45], [.86, .2, .4, .3, -.3], [1, 0, 0, 0, 0]];
 
-// One hand or foot on a pole: held still for half of each cycle, then reaching for the next hold.
+// One hand moving along a rim, or up a pole: held still for half of each cycle, then reaching for the next hold.
 export function poleGrip(phase, stride = .72) {
   const p = frac(phase), swing = p < .5 ? 0 : (p - .5) * 2;
   const top = stride / 4;
@@ -93,12 +94,12 @@ export function createVenusClimb(THREE, root, visual) {
     for (const bone of spine) rotate(bone, pitch(bend).multiply(Q().setFromAxisAngle(V(0, 1, 0), -twist * .5)));
     rotate(head, pitch(look));
   }
-  function setFoot(i, target, toesDown, knee, amount) {
+  function setFoot(i, target, toesDown, knee, amount, turned = null) {
     const l = limbs[i];
     if (amount <= .001) return;
     const rest = at(l.foot), flat = l.foot.getWorldQuaternion(Q());
     reach(l.thigh, l.shin, l.foot, rest.lerp(target, amount), knee);
-    const sole = frame().multiply(pitch(toesDown)).multiply(soles[i]);
+    const sole = (turned ? frame().multiply(turned) : frame()).multiply(pitch(toesDown)).multiply(soles[i]);
     l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(Q()).invert().multiply(flat.slerp(sole, amount)));
     refresh(l.foot);
   }
@@ -150,19 +151,28 @@ export function createVenusClimb(THREE, root, visual) {
       setFoot(i, target, foot[2] * (c.phase === 'reach' ? smooth(c.t) : 1), V(side * (.22 + .9 * splay + .2 * out), .1 - .35 * out, 1 - .6 * splay - .1 * out), settle);
     });
   }
-  function solvePole(c, scale) {
-    const cycle = c.foot / .72 + c.turned * .25, near = c.standOff, sway = Math.sin(cycle * Math.PI * 2);
-    setBody(.02, .05, .1, .05, -.3, sway * .1, scale);
+  const routine = createPoleRoutine();
+  function solvePole(c, scale, delta) {
+    const { pose, spin } = routine.step(delta, c), around = Q().setFromAxisAngle(V(0, 1, 0), spin);
+    const point = n => V(Math.sin(pose[n]) * pose[n + 1], pose[n + 2], Math.cos(pose[n]) * pose[n + 1]).applyQuaternion(around).add(V(0, 0, c.standOff)).multiplyScalar(scale);
+    const [yaw, lean, roll, bend, nod, look, tilt] = pose.slice(TURN, HANDS), Y = V(0, 1, 0), Z = V(0, 0, 1);
+    const tip = (x, y, z) => around.clone().multiply(Q().setFromAxisAngle(Y, y)).multiply(Q().setFromAxisAngle(Z, z)).multiply(pitch(x)).multiply(around.clone().invert());
+    hips.position.copy(hips.parent.worldToLocal(root.localToWorld(point(HIP))));
+    refresh(hips);
+    rotate(hips, tip(lean, yaw, roll).multiply(around));
+    for (const bone of spine) rotate(bone, tip(bend, 0, 0));
+    rotate(head, tip(nod, look, tilt));
     limbs.forEach((l, i) => {
-      const side = i ? -1 : 1, hand = poleGrip(cycle + i * .5), step = poleGrip(cycle + (1 - i) * .5);
-      const grip = V(side * (c.radius * .75 + .025 + hand.free * .07), 2.03 + hand.lift, near - .05 - hand.free * .07).multiplyScalar(scale);
-      reach(l.arm, l.forearm, l.hand, grip, V(side, -.55, -.35));
-      turnHand(l, side, V(-side * .15, .45, 1), V(-side, 0, .1).normalize());
-      poseFingers(l.hand, 'grip', 1 - .7 * hand.free);
+      const side = i ? -1 : 1, h = HANDS + i * HAND_SIZE, f = FOOT + i * FOOT_SIZE, free = pose[h + 3];
+      const out = V(Math.sin(pose[h]), 0, Math.cos(pose[h])), high = smooth(pose[h + 2], 1.9, 2.4);
+      reach(l.arm, l.forearm, l.hand, point(h), V(side, -.55 + .3 * high, -.35).applyQuaternion(around));
+      // Laid against the pole and curled as far round as it is thin, or open and soft, palm down.
+      const along = V(-side * out.z, .3, side * out.x).lerp(out.clone().add(V(0, -.05, 0)), free), palm = out.clone().negate().lerp(V(0, -1, .3), free);
+      turnHand(l, side, along.applyQuaternion(around), palm.applyQuaternion(around).normalize());
+      poseFingers(l.hand, 'grip', (1 - free) * Math.min(1, .05 / c.radius));
       refresh(l.hand);
-      // Ankles clasp the pole with the knees turned out.
-      const ankle = V(side * (c.radius * .8 + .06 + step.free * .06), .7 + step.lift, near - .06 - step.free * .05).multiplyScalar(scale);
-      setFoot(i, ankle, .45, V(side * .85, .15, .75), 1);
+      const [toes, turned, x, y, z] = pose.slice(f + 3, f + FOOT_SIZE);
+      setFoot(i, point(f), toes, V(x, y, z).applyQuaternion(around), 1, around.clone().multiply(Q().setFromAxisAngle(Y, turned)));
     });
   }
 
@@ -175,18 +185,19 @@ export function createVenusClimb(THREE, root, visual) {
   return {
     get active() { return weight > .01; },
     restore,
-    reset() { restore(); weight = 0; },
+    reset() { restore(); weight = 0; routine.reset(); },
     // `climb` is null when she is not climbing; her last hold then melts into whatever comes next.
     update(delta, climb, scale) {
       restore();
       clock += delta;
       weight = clamp(weight + (climb ? delta / .13 : -delta / .22));
-      if (weight <= .001) return false;
+      if (weight <= .001) { routine.reset(); return false; }
+      if (climb?.kind !== 'pole') routine.reset();
       root.updateMatrixWorld(true);
       moved.forEach((bone, i) => saved[i].copy(bone.quaternion));
       savedHip.copy(hips.position);
       if (climb) {
-        if (climb.kind === 'pole') solvePole(climb, scale); else solveEdge(climb, scale);
+        if (climb.kind === 'pole') solvePole(climb, scale, delta); else solveEdge(climb, scale);
         moved.forEach((bone, i) => solved[i].copy(bone.quaternion));
         solvedHip.copy(hips.position);
         // Changing hold, such as from a pole to a roof, eases from one to the other.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=cuff-v1';
+import { loadPlayerAsset, createPlayerPreparer, leopardMaterial } from './idia-player.js?v=pole-v1';
 import { applyIdiaSilver } from './idia-fits.js?v=soft-shadows-v1';
 import { createIdiaMetalGlints, getSb2MemberGlintProfile, getSharedStarGlintLengthTextures, shoeMeshes } from './idia-metal-glints.js?v=runway-shoe-flares-v2';
 import { createCastLighting } from './cast-lighting.js';
