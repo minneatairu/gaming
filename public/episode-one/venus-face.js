@@ -6,6 +6,10 @@ import { findHole, patch, ramp } from './venus-mend.js?v=nape-v1';
 // In the pose she was modelled in, where her face is turned a little to her right.
 const MOUTH = { at: [-.0197, 1.846, .143], turn: 15 / 57.3 };
 const JAW = { back: .105, up: .035, angle: 13 / 57.3 }; // Its hinge, from her mouth, and how far it drops.
+// A full smile: her lips' edges hang from its corners in two curves, the lower one a deep U. `corner` is how high
+// the corners rise and `upper` and `lower` how far each lip hangs below them in the middle; `wide` and `back` are
+// how far the corners are drawn out and round her face.
+const SMILE = { corner: .0120, upper: .0062, lower: .0165, wide: .0100, back: .0075 };
 const SHAPES = ['open', 'purse', 'smile'];
 const MOUTH_BONE = /^Bone_?\.?0(?:0[4-9]|1[0-2]|14)$/; // 013 is the one that blows the bubble up.
 
@@ -94,6 +98,18 @@ export function giveFace(THREE, body) {
     const angle = JAW.angle * share, y = v - JAW.up, z = w + JAW.back, c = Math.cos(angle), s = Math.sin(angle);
     return [0, y * c - z * s - y, y * s + z * c - z];
   };
+  // Her lips' edges at rest, by how far across they are, for the smile to bend.
+  const half = Math.min(-points[edge[ends[0]]][0], points[edge[ends[1]]][0]);
+  const resting = list => {
+    const line = [...list, ...ends].map(k => points[edge[k]]);
+    return u => {
+      let sum = 0, total = 0;
+      for (const p of line) { const near = bell([p[0] - Math.max(-half, Math.min(half, u)), .003]) + 1e-9; sum += p[1] * near; total += near; }
+      return sum / total;
+    };
+  };
+  const restUpper = resting(upper), restLower = resting(lower);
+
   // How each shape moves a point of her skin: across, up and out.
   const shapes = {
     open: (p, share) => {
@@ -105,10 +121,14 @@ export function giveFace(THREE, body) {
       return [-u * .36 * near, (1 - 2 * share) * .0022 * near * bell([u, .026]) - v * .1 * near, .010 * near * bell([u, .035]) + .002 * near];
     },
     smile: ([u, v, w], share) => {
-      const side = Math.max(-1, Math.min(1, u / .028)), front = ramp(-.075, -.04, w);
-      const corner = bell([Math.abs(u) - .034, .02], [v, .020]) * front, cheek = bell([Math.abs(u) - .050, .022], [v - .024, .022]) * front;
-      const lip = bell([u, .030], [v, .013]) * front;
-      return [side * .0085 * corner, (.0062 - .0020 * share) * corner + .003 * cheek + (share > .5 ? -.0068 : .0026) * lip, -.0045 * corner + .003 * cheek - .002 * lip];
+      const t = Math.min(1, Math.abs(u) / half), hang = 1 - t ** 2.1, above = restUpper(u), below = restLower(u);
+      const meet = (above + below) / 2; // The edges curl in behind her lips, which touch between them.
+      const rise = (SMILE.corner - SMILE.upper * hang - meet) * (1 - share) + (SMILE.corner - SMILE.lower * hang - meet) * share;
+      // Her lips go with their edges; the pull fades out over her cheeks and chin.
+      const off = v > above ? v - above : v < below ? below - v : 0;
+      const pull = (1 - ramp(.008, .050, Math.hypot(off, Math.max(0, Math.abs(u) - half)))) * ramp(-.085, -.045, w);
+      const cheek = bell([Math.abs(u) - .050, .020], [v - .030, .020]) * ramp(-.085, -.045, w);
+      return [Math.sign(u) * SMILE.wide * t ** 1.4 * pull, rise * pull + .002 * cheek, (-SMILE.back * t ** 3 - .0015 * (1 - t)) * pull + .004 * cheek];
     },
   };
 
@@ -254,7 +274,7 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
   for (const row of ['upper', 'lower']) {
     const { out, bend } = ARCH[row], down = row === 'upper' ? -1 : 1, moveOf = row === 'upper' ? () => fixed : onJaw;
     // The biting edges rise a little to either side, as a smile does.
-    const tip = u => (row === 'upper' ? -.0042 : -.0047) + 1.4 * u * u, curve = u => out - bend * u * u;
+    const tip = u => (row === 'upper' ? -.0042 : -.0047) + 7 * u * u, curve = u => out - bend * u * u;
     const between = [row === 'upper' ? 0 : null], middles = [];
     let u = row === 'upper' ? GAP / 2 : 0;
     for (const [n, [width, height, short, edge, neck]] of TEETH[row].entries()) {
@@ -274,7 +294,7 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
         }, i => {
           // Warmer and shaded where it meets its neighbours and her gums.
           const rim = Math.min(1, Math.sin(Math.min(i, .5) * Math.PI)) ** 9;
-          return [1 - .30 * rim, 1 - .42 * rim, 1 - .52 * rim].map((v, k) => v * COLOURS.tooth[k]);
+          return [1 - .30 * rim, 1 - .42 * rim, 1 - .52 * rim].map((v, k) => v * COLOURS.tooth[k] * (1 - .55 * ramp(.018, .036, centre)));
         }, moveOf, true);
       }
     }
@@ -287,7 +307,7 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
       const y = (low + high) / 2 + power(Math.sin(turnBy), .8) * (high - low) / 2;
       const z = power(Math.cos(turnBy), .7) * .0030 + .0005 * near(middles, v, .0028) * ramp(.007, .012, y);
       return [v + slant / long * z, tip(v) - down * y, curve(v) - .0046 + z / long];
-    }, COLOURS.gum, moveOf, true);
+    }, i => COLOURS.gum.map(v => v * (1 - .85 * ramp(.012, .032, Math.abs(i * 2 - 1) * reach))), moveOf, true); // Her cheeks shade the sides.
   }
 
   // Her tongue lies in her lower jaw.
