@@ -49,7 +49,8 @@ export function addCapri(THREE, body, material) {
         bronzeHead = max(bronzeHead, 1.0 - cloth);
         capriSkin = vPrintAt.y > 1.70 ? 0.0 : 1.0 - cloth;
       }`).replace('#include <emissivemap_fragment>', `// Softer than her face, which catches the light far better than her shins do.
-      metalnessFactor = mix(metalnessFactor, 0.65, capriSkin);
+      metalnessFactor = mix(metalnessFactor, 0.30, capriSkin);
+      roughnessFactor = mix(roughnessFactor, 0.46, capriSkin);
       #include <emissivemap_fragment>`).replace('#include <opaque_fragment>', `if (capriOn > 0.5) { // The cloth shades the skin just beneath its edge.
         float skinAt = abs(vCapriArm) > 0.5 ? -dot(vec4(vPrintAt, 1.0), vCapriArm > 0.0 ? capriLeft : capriRight) : vPrintAt.y - ${HEM};
         outgoingLight *= 1.0 - 0.55 * smoothstep(-0.010, 0.0, skinAt) * (1.0 - step(0.0, skinAt));

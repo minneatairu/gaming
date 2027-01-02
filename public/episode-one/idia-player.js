@@ -6,6 +6,7 @@ import { rebuildArms } from './venus-forearms.js?v=capri-v1';
 import { mendSkin } from './venus-mend.js?v=nape-v1';
 import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
 import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
+import { handSkin } from './venus-hand-skin.js?v=capri-v1';
 import { addCapri } from './venus-capri.js?v=capri-v1';
 import { plantFeet } from './venus-feet.js?v=capri-v1';
 import { createMules } from './venus-mules.js?v=capri-v1';
@@ -1872,7 +1873,10 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           if (finish.map === leopardMap) {
             if (hands) {
               seamlessPrint(finish);
-              if (headMask) wear = addCapri(THREE, node, finish);
+              if (headMask) {
+                wear = addCapri(THREE, node, finish);
+                handSkin(finish);
+              }
             }
             prints.add(finish);
           }

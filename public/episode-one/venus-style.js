@@ -23,7 +23,7 @@ export function readStyle() {
 export function paintNails(material, { color, chrome = false }) {
   material.color.set(color);
   material.emissive.set(color);
-  material.emissiveIntensity = chrome ? 0 : .2;
+  material.emissiveIntensity = chrome ? 0 : .1;
   material.metalness = chrome ? 1 : 0;
   material.envMapIntensity = chrome ? 1 : .2;
 }

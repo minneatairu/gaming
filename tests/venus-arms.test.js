@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import * as THREE from 'three';
 import { BODY_HEIGHT, FOREARM, UPPER_ARM } from '../public/episode-one/venus-arms.js';
-import { createHandShape, FINGERS, THUMB } from '../public/episode-one/venus-hands.js';
+import { createHandShape, poseHand, THUMB, sculptHand } from '../public/episode-one/venus-hands.js';
 
 test('Venus alone gets longer arms and a manicure, after she has been measured', () => {
   const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
@@ -19,20 +20,25 @@ test('Venus alone gets longer arms and a manicure, after she has been measured',
 });
 
 test('each hand has four separate fingers and a thumb', () => {
-  const straight = Object.values(FINGERS).map(({ at: [x, y, z], fan, bones, thick }) => {
-    const long = bones.reduce((sum, bone) => sum + bone, 0), lean = fan * Math.PI / 180;
-    return { limbs: [[x, y, z, x + Math.sin(lean) * long, y + Math.cos(lean) * long, z, ...thick]] };
-  });
-  const shape = createHandShape(straight);
+  const shape = createHandShape(poseHand(THREE)), cut = x => Array.from({ length: 60 }, (_, i) => shape(x, .138, -.06 + i * .0015)).some(far => far < 0);
   let fingers = 0, inside = false;
   for (let x = -.09; x < .09; x += .0005) {
-    const now = shape(x, .15, -.003) < 0;
+    const now = cut(x);
     if (now && !inside) fingers++;
     inside = now;
   }
   assert.equal(fingers, 4, 'daylight between every finger');
   assert.ok(shape(...THUMB.at) < 0, 'the thumb grows out of the palm');
   assert.ok(shape(0, .04, 0) < 0 && shape(0, 0, 0) < 0, 'the palm runs unbroken to the wrist');
+});
+
+test('her hands say where their joints, backs and palms are, for the folds in the skin', () => {
+  const { points, marks } = sculptHand(THREE);
+  assert.equal(marks.length, points.length);
+  assert.ok(marks.every(([joint, facing, on]) => joint >= 0 && joint <= 3 && Math.abs(facing) < 1.01 && on > .7));
+  const reach = Math.max(...points.map(([, y]) => y)), tip = points.findIndex(([, y]) => y === reach);
+  assert.ok(marks[tip][0] > 2.5, 'her longest finger ends past its last joint');
+  assert.ok(points.every(([, y], i) => y > 0 || marks[i][0] < .05), 'and her wrist has none');
 });
 
 test('only Venus gets her sandals made again, as geometry of her own, and toenails in her nail polish', () => {
