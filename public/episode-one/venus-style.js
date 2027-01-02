@@ -1,4 +1,5 @@
 import { jewelryOptions, options } from './style-options.js?v=jewelry';
+import { PRINT_SAMPLED } from './seamless-print.js?v=seamless-v1';
 
 const storageKey = 'bbl.venus.style.v1';
 const defaults = Object.fromEntries(Object.entries(options).map(([key, list]) => [key, list[0].id]));
@@ -26,8 +27,9 @@ export function tintPrint(material, uniform) {
   material.onBeforeCompile = function(shader, renderer) {
     compile.call(this, shader, renderer);
     shader.uniforms.venusTint = uniform;
+    const sampled = shader.fragmentShader.includes(PRINT_SAMPLED) ? PRINT_SAMPLED : '#include <map_fragment>';
     shader.fragmentShader = 'uniform vec3 venusTint;\n' + shader.fragmentShader.replace(
-      '#include <map_fragment>', `#include <map_fragment>
+      sampled, `${sampled}
       if (venusTint.x >= 0.0) {
         float furLight = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
         diffuseColor.rgb = furLight * venusTint;

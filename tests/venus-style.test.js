@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 function setup() {
-  const files = ['style-options', 'idia-bodysuit', 'venus-style'].map(name =>
+  const files = ['style-options', 'idia-bodysuit', 'seamless-print', 'venus-style'].map(name =>
     fs.readFileSync('public/episode-one/' + name + '.js', 'utf8')
       .replace(/^import .*$/gm, '').replaceAll('export ', '')).join('\n');
   const storage = new Map();

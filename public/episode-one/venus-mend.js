@@ -1,10 +1,9 @@
 // The model has a hole torn in the outside of Venus's right thigh, a pucker in the skin behind it, and a
-// neck crumpled into ridges, where her print is cut into slivers.
+// neck crumpled into ridges.
 // Places are in the pose she was modelled in. Her geometry must already be her own, not her sisters'.
 const HOLE = { at: [-.256, 1.112, -.009], reach: .075 };
 const PUCKER = { at: [-.264, 1.145, -.066], reach: .014 };
 const NECK = { at: [.02, 1.75, -.02], reach: .14 };
-const PRINT = 1.77; // Her bodysuit's print runs 1.77 repeats to a unit.
 
 const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 
@@ -62,7 +61,7 @@ function fillHole(THREE, geometry) {
   const flat = points.map(point => new THREE.Vector2(point.dot(across), point.dot(up)));
   const { count } = position, index = [...geometry.index.array];
   for (const face of THREE.ShapeUtils.triangulateShape(flat, [])) index.push(...face.map(i => i + count));
-  extend(THREE, geometry, loop, flat.map(({ x, y }) => [x * PRINT, y * PRINT]), index);
+  extend(THREE, geometry, loop, index);
 }
 
 // Lets the puckered skin settle level with the skin around it.
@@ -91,7 +90,7 @@ function smoothPucker(geometry) {
   }
 }
 
-// Irons the ridges out of her neck without thinning it, and wraps one piece of print around it.
+// Irons the ridges out of her neck without thinning it.
 function smoothNeck(THREE, geometry) {
   const { corners, of, triangles } = patch(geometry, NECK), { position, normal, skinIndex, skinWeight } = geometry.attributes;
   const [cx, , cz] = NECK.at, places = corners.map(([i]) => [position.getX(i), position.getY(i), position.getZ(i)]);
@@ -147,35 +146,14 @@ function smoothNeck(THREE, geometry) {
       }
     }
   });
-
-  // One repeat of the print goes exactly once round, so it meets itself behind her.
-  const around = 1 / (2 * Math.PI * .068), made = new Map(), from = [], uvs = [], index = [...geometry.index.array], count = position.count;
-  const sheet = triangle => triangle.every(i => of.has(i) && share[of.get(i)] > .12);
-  for (let t = 0; t < index.length; t += 3) {
-    const triangle = [index[t], index[t + 1], index[t + 2]];
-    if (!sheet(triangle)) continue;
-    const turns = triangle.map(i => { const [x, , z] = skin[of.get(i)]; return Math.atan2(x - cx, z - cz) / (2 * Math.PI); });
-    const split = Math.max(...turns) - Math.min(...turns) > .5;
-    triangle.forEach((i, k) => {
-      const lap = split && turns[k] < 0 ? 1 : 0, key = of.get(i) * 2 + lap;
-      if (!made.has(key)) {
-        made.set(key, count + from.length);
-        from.push(i);
-        const [x, y, z] = skin[of.get(i)];
-        uvs.push([turns[k] + lap, (y - Math.max(0, Math.hypot(x - cx, z - cz) - .068)) * around]); // Runs on down the slope of her shoulders.
-      }
-      index[t + k] = made.get(key);
-    });
-  }
-  extend(THREE, geometry, from, uvs, index);
 }
 
-// Adds copies of the corners in `from`, each with its own place on the print.
-function extend(THREE, geometry, from, uvs, index) {
+// Adds copies of the corners in `from`. Her print ignores the unwrapping; see seamless-print.js.
+function extend(THREE, geometry, from, index) {
   for (const [name, attribute] of Object.entries(geometry.attributes)) {
     const { array, itemSize, normalized, count } = attribute, values = new array.constructor((count + from.length) * itemSize);
     values.set(array);
-    from.forEach((i, n) => { for (let k = 0; k < itemSize; k++) values[(count + n) * itemSize + k] = name === 'uv' ? uvs[n][k] : array[i * itemSize + k]; });
+    from.forEach((i, n) => { for (let k = 0; k < itemSize; k++) values[(count + n) * itemSize + k] = array[i * itemSize + k]; });
     geometry.setAttribute(name, new THREE.BufferAttribute(values, itemSize, normalized));
   }
   geometry.setIndex(index);

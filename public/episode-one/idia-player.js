@@ -1,8 +1,9 @@
 import { LEAP, leapShot } from './exit-leap.js?v=exit-leap-v1';
 import { createBangles } from './bangles.js?v=blue-signs-v1';
 import { lengthenArms } from './venus-arms.js?v=proportions-v1';
-import { createNails, giveHands } from './venus-hands.js?v=hands-v1';
-import { mendSkin } from './venus-mend.js?v=neck-v1';
+import { createNails, giveHands } from './venus-hands.js?v=seamless-v1';
+import { mendSkin } from './venus-mend.js?v=seamless-v1';
+import { seamlessPrint } from './seamless-print.js?v=seamless-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
@@ -1849,7 +1850,10 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
             finish.emissiveIntensity = 0.4;
           }
           if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
-          if (finish.map === leopardMap) prints.add(finish);
+          if (finish.map === leopardMap) {
+            if (hands) seamlessPrint(finish);
+            prints.add(finish);
+          }
           return finish;
         };
         node.material = Array.isArray(node.material) ? node.material.map(prepare) : prepare(node.material);

@@ -15,7 +15,7 @@ export const FINGERS = {
   pinky: { at: [-.0365, .078, -.006], curl: [16, 20, 10], fan: -11, bones: [.037, .024, .021], thick: [.0102, .0070], nail: .026 },
 };
 export const THUMB = { from: [.016, .012, -.012], at: [.044, .046, -.026], lean: [.42, .86, -.28], back: [.62, 0, .78], bend: 8, bones: [.034, .030], thick: [.0138, .0092], nail: .028 };
-const CUT = .008, WELD = -.03, CELL = .0032, PRINT = 1.77; // Her bodysuit's print runs 1.77 repeats to a unit.
+const CUT = .008, WELD = -.03, CELL = .0032;
 
 const mix = (a, b, t) => a + (b - a) * t;
 const ramp = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -168,25 +168,16 @@ export function giveHands(THREE, model) {
         normal.setXYZ(i, point.x, point.y, point.z);
       }
     }
-    // The print wraps round from the back of her hand and fingers; its only seams are on the palm side.
-    const made = new Map();
-    for (const corners of hand.faces) {
-      const flat = corners.reduce((sum, c) => sum + hand.normals[c][2], 0) < -2.4 ? 1 : 0;
-      const placed = corners.map(c => {
-        const key = c * 2 + flat;
-        if (!made.has(key)) {
-          const [x, y, z] = hand.points[c], [nx, , nz] = hand.normals[c], round = Math.atan2(nx, nz), weight = ramp(-.02, .012, y);
-          made.set(key, count + extra.position.length / 3);
-          extra.position.push(...point.set(x * mirror, y, z).applyMatrix4(toModel).toArray());
-          extra.normal.push(...point.set(hand.normals[c][0] * mirror, hand.normals[c][1], hand.normals[c][2]).transformDirection(toModel).toArray());
-          extra.uv.push((flat ? x : x + .011 * (round - Math.sin(round))) * PRINT, y * PRINT + which * .37);
-          extra.skinIndex.push(bone, arm, 0, 0);
-          extra.skinWeight.push(weight, 1 - weight, 0, 0);
-        }
-        return made.get(key);
-      });
-      faces.push(...(which ? placed.reverse() : placed));
-    }
+    const first = count + extra.position.length / 3;
+    hand.points.forEach(([x, y, z], i) => {
+      const [nx, ny, nz] = hand.normals[i], weight = ramp(-.02, .012, y);
+      extra.position.push(...point.set(x * mirror, y, z).applyMatrix4(toModel).toArray());
+      extra.normal.push(...point.set(nx * mirror, ny, nz).transformDirection(toModel).toArray());
+      extra.uv.push(x, y); // Her print ignores the unwrapping; see seamless-print.js.
+      extra.skinIndex.push(bone, arm, 0, 0);
+      extra.skinWeight.push(weight, 1 - weight, 0, 0);
+    });
+    for (const [a, b, c] of hand.faces) faces.push(first + a, first + (which ? c : b), first + (which ? b : c));
   });
   const index = [], from = geometry.index;
   for (let i = 0; i < from.count; i += 3) {
