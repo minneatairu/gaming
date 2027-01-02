@@ -135,6 +135,7 @@ export function createStreetPlayer({
   let climbPress = 0, grabRest = 0, grabHeld = false, now = 0;
   // Her drawn size, in street metres. `height` is a much smaller tuning figure for movement.
   const POLE_REACH = 2.03;    // From her soles up to her hands on a pole.
+  const POLE_ENTRANCE = .6;   // Seconds; the same as ENTRANCE in venus-pole.js.
   const HANG = 2.25;          // From the rim she holds down to her soles, arms straight.
   const HOP = 1.2;            // How far up she can spring to catch one.
   const CLIMB_HEADROOM = 1.5; // Room she needs above the place she climbs onto.
@@ -914,8 +915,8 @@ export function createStreetPlayer({
       pole,
       theta,
       standOff,
-      foot: startFoot,
-      from: { x: player.x, z: player.z }, time: 0, turned: 0,
+      foot: startFoot, caught: startFoot, ground: groundAt,
+      from: { x: player.x, z: player.z }, time: 0,
       cycle: 0,
       lastStepIndex: 0,
       progress: 0.15,
@@ -1052,17 +1053,18 @@ export function createStreetPlayer({
       };
     }
 
-    const climbVel = verticalInput > 0 ? 1.95 * speedScale : verticalInput < 0 ? -2.35 * speedScale : 0;
+    // She strikes her opening line before she climbs out of it, then goes up a pull at a time.
+    const climbVel = verticalInput > 0 ? (pc.time < POLE_ENTRANCE ? 0 : 1.5 * speedScale) : verticalInput < 0 ? -2.35 * speedScale : 0;
     if (orbitInput) {
       const nextTheta = angle(pc.theta + orbitInput * 2.15 * dt);
       const nx = pole.x + Math.sin(nextTheta) * pc.standOff;
       const nz = pole.z + Math.cos(nextTheta) * pc.standOff;
-      if (Math.abs(nx) < 8.02 || pc.foot >= 3.0) { pc.theta = nextTheta; pc.turned += orbitInput * 2.15 * dt; }
+      if (Math.abs(nx) < 8.02 || pc.foot >= 3.0) { pc.theta = nextTheta; }
     }
 
     const px = pole.x + Math.sin(pc.theta) * pc.standOff;
     const pz = pole.z + Math.cos(pc.theta) * pc.standOff;
-    const groundAt = humpHeight(px, pz);
+    const groundAt = pc.ground = humpHeight(px, pz);
     pc.foot += climbVel * dt;
 
     if (climbVel > 0 && pole.stallRoof && pc.foot >= pole.maxY - POLE_REACH + 0.1) {

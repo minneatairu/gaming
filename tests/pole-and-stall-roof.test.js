@@ -66,11 +66,12 @@ test('Venus can grab a utility pole, climb up, orbit around, and slide back down
   assert.equal(motion.poleClimbing, true);
   assert.equal(motion.climbing?.kind, 'pole');
 
-  // Hold W (forward) to climb upward.
+  // Hold W (forward) to climb upward, once she has struck her opening line.
   const startFoot = motion.footHeight();
   let sawClimbStep = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 90; i++) {
     const res = motion.step(0.025, new Set(['forward']), false, 1.8, null, false, false, false);
+    if (i < 20) assert.equal(motion.footHeight(), startFoot);
     if (res.climbStep) sawClimbStep = true;
   }
   const climbedFoot = motion.footHeight();

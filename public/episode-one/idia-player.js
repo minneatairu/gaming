@@ -1,27 +1,27 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createBangles } from './bangles.js?v=cuff-v1';
+import { createBangles } from './bangles.js?v=pole-v1';
 import { lengthenArms } from './venus-arms.js?v=proportions-v1';
-import { createNails, giveHands, looseFingers } from './venus-hands.js?v=cuff-v1';
-import { rebuildArms } from './venus-forearms.js?v=cuff-v1';
+import { createNails, giveHands, looseFingers } from './venus-hands.js?v=pole-v1';
+import { rebuildArms } from './venus-forearms.js?v=pole-v1';
 import { mendSkin } from './venus-mend.js?v=nape-v1';
 import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
 import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
-import { handSkin } from './venus-hand-skin.js?v=cuff-v1';
-import { addCapri } from './venus-capri.js?v=cuff-v1';
-import { straightenLegs } from './venus-legs.js?v=cuff-v1';
-import { plantFeet } from './venus-feet.js?v=cuff-v1';
-import { createMules } from './venus-mules.js?v=cuff-v1';
-import { createThongHeels, tidySandals } from './venus-heels.js?v=cuff-v1';
-import { createSlingbacks } from './venus-slingbacks.js?v=cuff-v1';
-import { createToenails } from './venus-toenails.js?v=cuff-v1';
+import { handSkin } from './venus-hand-skin.js?v=pole-v1';
+import { addCapri } from './venus-capri.js?v=pole-v1';
+import { straightenLegs } from './venus-legs.js?v=pole-v1';
+import { plantFeet } from './venus-feet.js?v=pole-v1';
+import { createMules } from './venus-mules.js?v=pole-v1';
+import { createThongHeels, tidySandals } from './venus-heels.js?v=pole-v1';
+import { createSlingbacks } from './venus-slingbacks.js?v=pole-v1';
+import { createToenails } from './venus-toenails.js?v=pole-v1';
 import { giveFace, quietMouth } from './venus-face.js?v=grin-v1';
-import { seamlessPrint } from './seamless-print.js?v=cuff-v1';
+import { seamlessPrint } from './seamless-print.js?v=pole-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
-import { createVenusClimb } from './venus-climb.js?v=cuff-v1';
+import { createVenusClimb } from './venus-climb.js?v=pole-v1';
 import { createVenusFall } from './venus-fall.js?v=push-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=cuff-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=pole-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -1203,7 +1203,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       (street.entranceZ - point.z) * street.scale,
     );
     const climbPose = c => !c ? null : c.kind === 'pole' ? {
-      kind: 'pole', foot: c.foot, turned: c.turned, radius: c.pole.radius, standOff: c.standOff,
+      kind: 'pole', climbed: c.foot - c.caught, height: c.foot - c.ground, radius: c.pole.radius, standOff: c.standOff, reducedMotion: reducedMotion(),
     } : {
       kind: 'edge', phase: c.phase, s: c.s, t: c.phase === 'reach' ? c.t : 1, crouch: c.dip, lead: c.lead,
       hung: c.hung, slide: c.slide, shuffle: c.shuffle, swing: reducedMotion() ? 0 : c.swing,
