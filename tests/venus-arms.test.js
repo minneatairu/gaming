@@ -14,7 +14,7 @@ test('Venus alone gets longer arms and a manicure, after she has been measured',
   assert.ok(measured > 0 && lengthened > measured, 'her height and footprint come from the original model');
   assert.ok(player.indexOf('mixer.clipAction(walkClip)') > lengthened, 'her clips are adjusted before they play');
   assert.ok(player.indexOf('giveHands(THREE, model)') > lengthened, 'her hands go on the longer arms');
-  assert.match(player, /if \(hands\) createNails\(THREE, hands, silverEnvMap\)/);
+  assert.match(player, /const nails = hands \? createNails\(THREE, hands, silverEnvMap\) : null/);
   assert.doesNotMatch(sisters, /venus-arms|venus-hands/);
 });
 

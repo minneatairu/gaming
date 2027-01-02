@@ -1,4 +1,4 @@
-import { jewelryOptions, options } from './style-options.js?v=jewelry';
+import { jewelryOptions, options } from './style-options.js?v=nails-v1';
 import { PRINT_SAMPLED } from './seamless-print.js?v=seamless-v1';
 
 const storageKey = 'bbl.venus.style.v1';
@@ -17,6 +17,15 @@ export function readStyle() {
     }
   } catch { /* Storage may be disabled. */ }
   return style;
+}
+
+// Paints her nails. The polish glows a little of its own colour so it reads at night; chrome only reflects.
+export function paintNails(material, { color, chrome = false }) {
+  material.color.set(color);
+  material.emissive.set(color);
+  material.emissiveIntensity = chrome ? 0 : .2;
+  material.metalness = chrome ? 1 : 0;
+  material.envMapIntensity = chrome ? 1 : .2;
 }
 
 // Recolor only the sampled fur. The existing head shader mixes bronze in afterwards.
@@ -80,7 +89,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
   const listeners = new Set();
   function getSignature() {
     const jewelrySig = jewelryOptions.map(({ id }) => `${id}:${style.jewelry[id] ? 1 : 0}`).join(',');
-    return `${style.print}|${style.metal}|${style.shoes}|${jewelrySig}`;
+    return `${style.print}|${style.metal}|${style.nails}|${style.shoes}|${jewelrySig}`;
   }
   function notifyStyleChange() {
     const signature = getSignature();
@@ -133,8 +142,8 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
     for (const button of buttons) {
       const key = button.dataset.style;
       const choice = options[key].find(item => item.id === button.value);
-      button.disabled = !supported || (key === 'shoes' && !shoeAvailable(choice));
-      button.setAttribute('aria-pressed', String(supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
+      button.disabled = !supported || (key === 'shoes' && !shoeAvailable(choice)) || (key === 'nails' && !character.nails);
+      button.setAttribute('aria-pressed', String(!(key === 'nails' && button.disabled) && supported && button.value === (key === 'shoes' ? shoes.id : style[key])));
       button.title = button.disabled ? choice.label + ' · Unavailable' : choice.label;
     }
     for (const button of jewelryButtons) {
@@ -162,6 +171,7 @@ export function createVenusStyle(THREE, loader, preview, cupidGold) {
         ? (Array.isArray(silver) ? silver.map(() => cupidGold) : cupidGold)
         : silver;
     }
+    if (character.nails) paintNails(character.nails.material, options.nails.find(item => item.id === style.nails));
     for (const material of prints) applyPrint(material, print);
     if (!cache.has(character)) cache.set(character, new Map());
     const assets = cache.get(character);

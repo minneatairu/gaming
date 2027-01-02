@@ -130,3 +130,30 @@ test('jewelry can be toggled independently, follows the existing shared look, an
   equip('walker', new Map());
   assert.equal(button('earrings').disabled, true);
 });
+
+test('her nails take the chosen colour, are remembered, reset, and are left alone where she has none', async () => {
+  const { createVenusStyle, button, reset, readStyle, options } = setup();
+  const { NAIL_COLOR } = await import('../public/episode-one/venus-hands.js');
+  assert.equal(options.nails[0].color, NAIL_COLOR, 'the first is the colour she starts with');
+  const paint = () => ({ set(color) { this.value = color; } });
+  const material = { color: paint(), emissive: paint() };
+  const controller = createVenusStyle({ Vector3: class { fromArray() {} } }, {}, { invalidate() {}, setModel() {} }, {});
+  const equip = (variant, nails) => controller.equip({ variant, nails, metals: new Map(), prints: [], shoes: [] });
+  equip('B', { material });
+  assert.equal(material.color.value, NAIL_COLOR);
+  const before = controller.getSignature();
+  button('nails-black').onclick();
+  assert.equal(material.color.value, '#0b0a0c');
+  assert.equal(material.metalness, 0);
+  assert.notEqual(controller.getSignature(), before, 'her portrait is drawn again');
+  button('nails-gold').onclick();
+  assert.equal(material.metalness, 1);
+  assert.equal(readStyle().nails, 'nails-gold');
+  equip('Q');
+  assert.equal(button('nails-gold').disabled, true);
+  equip('B', { material });
+  assert.equal(button('nails-gold')['aria-pressed'], 'true');
+  reset.onclick();
+  assert.equal(material.color.value, NAIL_COLOR);
+  assert.equal(material.metalness, 0);
+});

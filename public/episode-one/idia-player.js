@@ -1867,7 +1867,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       });
     }
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
-    if (hands) createNails(THREE, hands, silverEnvMap);
+    const nails = hands ? createNails(THREE, hands, silverEnvMap) : null;
     const face = hands ? giveFace(THREE, hands.body) : null;
     if (face) {
       animations = quietMouth(animations, gumBone?.name);
@@ -1954,7 +1954,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       mixer,
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
-      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face,
+      shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,
