@@ -1,7 +1,7 @@
 // Venus's climbing poses. Her hands and feet are placed on the rim or pole itself, so they stay
 // put while her body moves past them. Distances are street metres; `scale` turns them into world units.
-import { POINTED, ankleBend } from './venus-limbs.js?v=ankles-v1';
-import { poseFingers } from './venus-hands.js?v=ankles-v1';
+import { POINTED, ankleBend } from './venus-limbs.js?v=falls-v1';
+import { poseFingers } from './venus-hands.js?v=falls-v1';
 import { FOOT, FOOT_SIZE, HANDS, HAND_SIZE, HIP, TURN, createPoleRoutine } from './venus-pole.js?v=baked-v1';
 
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));

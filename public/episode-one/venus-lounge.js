@@ -2,7 +2,7 @@
 // knees hugged, a hand on her knee, her shoes seen to, a look back over her shoulder, or leaning back on a hand.
 //
 // Her feet go on the real surface, so she first slides back far enough to make room for them, and doesn't if there is none.
-import { POINTED, ankleBend, createLimbs, ease, swell } from './venus-limbs.js?v=ankles-v1';
+import { POINTED, ankleBend, createLimbs, ease, swell } from './venus-limbs.js?v=falls-v1';
 
 // `back` is how far behind the edge her hips need to be; `sink`, how far she settles once her thighs are off the surface; `time`, the least she stays so and up to how much more.
 export const LOUNGES = {

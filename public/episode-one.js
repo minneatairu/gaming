@@ -27,7 +27,7 @@ import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
 import { createHomeWorld } from '/episode-one/home-world.js?v=bliss-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=ankles-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=falls-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-biolab-v1';
@@ -54,7 +54,7 @@ import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCup
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
 import { createVenusStyle } from '/episode-one/venus-style.js?v=baked-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=ankles-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=falls-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,
@@ -64,7 +64,7 @@ import {
 import { createInteractionPromptController } from '/episode-one/interaction-prompts.js?v=controls-v1';
 import { createStarredBronzesStore, starIconSvg, resolveBronzeThumbnail } from '/episode-one/starred-bronzes.js?v=starred-bronzes-v1';
 import { societyColorPresets } from '/episode-one/society-presets.js?v=bliss-v1';
-import { createSharedCharacterAssetStore, createSocietyEnsemble } from '/episode-one/society-characters.js?v=ankles-v1';
+import { createSharedCharacterAssetStore, createSocietyEnsemble } from '/episode-one/society-characters.js?v=falls-v1';
 import { createSocietyPortraitCache } from '/episode-one/society-portraits.js?v=bliss-v1';
 import { createSocietyDevPreview } from '/episode-one/society-dev-preview.js?v=bliss-v1';
 
@@ -2004,7 +2004,7 @@ import { createSocietyDevPreview } from '/episode-one/society-dev-preview.js?v=b
             source.connect(output);
             source.addEventListener('ended', () => { source.disconnect(); output.disconnect(); }, { once: true });
             // Her knees and hands arrive a moment after her feet do.
-            source.start(ctx.currentTime + .06);
+            source.start(ctx.currentTime + .06 + (fall.delay || 0));
         }
         function playRoofKnock(point, strike) {
             if (audioCtx?.state !== 'running' || !masterGainNode || !globalVolume) return;

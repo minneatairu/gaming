@@ -3,7 +3,7 @@
 //
 // Her fingertips are placed on the thing itself, wherever her head and body have taken it. Lengths are in the model's own
 // units (she stands 2.35 tall), in her own frame: x to her left, y up, z ahead of her.
-import { createLimbs, ease, swell } from './venus-limbs.js?v=ankles-v1';
+import { createLimbs, ease, swell } from './venus-limbs.js?v=falls-v1';
 
 // How long each takes, and whether she needs to be standing with both hands free.
 export const FUSSES = {

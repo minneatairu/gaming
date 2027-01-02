@@ -18,10 +18,11 @@ function street(traffic, options = {}) {
 }
 const step = (m, keys = [], jump = false) => m.step(1 / 60, new Set(keys), jump, 1.7);
 // Stand her on a vehicle, walk her off its side, and report how she arrives.
-function walkOff(roofHeight, { jump = false, gentle = false, options, speed = 0 } = {}) {
+function walkOff(roofHeight, { jump = false, gentle = false, options, speed = 0, mishaps = false } = {}) {
   const bus = { type: 'bus', x: 0, z: 0, a: 0, width: 2, length: 5, roofHeight };
   const m = street([bus], options);
   m.gentleFalls = gentle;
+  m.mishaps = mishaps;
   Object.assign(m.player, { x: 0, z: 0, y: roofHeight + .3, vy: 0 });
   const drive = () => { bus.z -= speed / 60; };
   for (let i = 0; i < 60; i++) { drive(); step(m); }
@@ -36,18 +37,58 @@ function walkOff(roofHeight, { jump = false, gentle = false, options, speed = 0 
   return { m, fall: result.fall, slipped };
 }
 
-test('stepping off a parked or slow vehicle is a plain drop, however high', () => {
-  for (const [roof, speed] of [[2.4, 0], [2.4, 4.6], [1.3, 6], [.7, 0]]) {
-    const { m, fall, slipped } = walkOff(roof, { speed });
-    assert.ok(!slipped && !fall && !m.fallen, `${roof} at ${speed}`);
+test('dropping off something high without jumping is a fall, and a low step off is not', () => {
+  const high = walkOff(2.4);
+  assert.ok(high.slipped && high.fall?.full && high.fall.kind !== 'thrown' && high.m.fallen);
+  for (const roof of [1.3, .7]) {
+    const { m, fall, slipped } = walkOff(roof, { speed: 6 });
+    assert.ok(!slipped && !fall && !m.fallen, `${roof}`);
   }
 });
 
-test('coming off the roof of a speeding vehicle is a fall, and a jump never is', () => {
+test('a low step off can turn her ankle, when the street is allowed to trip her', () => {
+  const unlucky = walkOff(1.3, { mishaps: true, options: { random: () => 0 } });
+  assert.equal(unlucky.fall?.kind, 'misstep');
+  assert.ok(unlucky.fall.full);
+  assert.ok(!walkOff(1.3, { mishaps: true, options: { random: () => .99 } }).fall);
+});
+
+test('a speeding roof throws her rolling, and a jump is never a fall', () => {
   const thrown = walkOff(2.4, { speed: 6 });
-  assert.ok(thrown.slipped && thrown.fall?.full && thrown.m.fallen);
+  assert.equal(thrown.fall?.kind, 'thrown');
+  assert.ok(thrown.fall.full && thrown.m.fallen);
   const jumped = walkOff(2.4, { speed: 6, jump: true });
   assert.ok(!jumped.slipped && !jumped.fall && !jumped.m.fallen);
+});
+
+// Runs her along open ground and gathers every time she loses her footing.
+function run({ seconds = 5, keys = () => ['forward', 'shift'], mishaps = true, traffic = [], ...options }) {
+  const m = street(traffic, options), falls = [];
+  m.mishaps = mishaps;
+  for (let i = 0; i < seconds * 60; i++) { const { fall } = step(m, keys(i / 60)); if (fall) falls.push({ ...fall, at: i / 60 }); }
+  return { m, falls };
+}
+const seeded = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+test('kerbs, sudden turns and vehicles each bring her down their own way', () => {
+  const kerb = height => (x, z) => (z > 2 ? height : 0);
+  const first = options => run({ random: () => .001, seconds: 2, ...options }).falls[0]?.kind;
+  const unlucky = { random: () => .1 }; // Too lucky to trip over nothing.
+  assert.equal(first({ ...unlucky, humpHeight: kerb(.15) }), 'trip');
+  assert.equal(first({ ...unlucky, humpHeight: (x, z) => (z > 2 ? 0 : .15) }), 'misstep');
+  assert.equal(first({ ...unlucky, keys: t => (t < 1 ? ['forward', 'shift'] : ['backward', 'shift']) }), 'slip');
+  const wall = { type: 'bus', x: 0, z: 5, a: 0, width: 6, length: 2, roofHeight: 2.4 };
+  assert.equal(first({ ...unlucky, traffic: [wall], seconds: 3 }), 'backward');
+  assert.equal(first({ ...unlucky }), undefined);
+});
+
+test('running in heels trips her now and then, walking hardly ever, and never when it is not allowed', () => {
+  const falls = Array.from({ length: 6 }, (_, i) => run({ seconds: 300, random: seeded(i + 1) }).falls).flat();
+  const down = falls.filter(fall => fall.full);
+  assert.ok(falls.length > 10 && falls.length < 70, `${falls.length} in half an hour`);
+  assert.ok(down.length && down.length < falls.length && new Set(down.map(fall => fall.kind)).size > 1);
+  assert.equal(run({ seconds: 300, keys: () => ['forward'], random: seeded() }).falls.length, 0);
+  assert.equal(run({ seconds: 120, mishaps: false, random: () => 0 }).falls.length, 0);
 });
 
 test('she does not fall again soon after', () => {
@@ -76,8 +117,8 @@ test('she stays down, keeps still, then gets up sooner if the player presses som
     return frames / 60;
   };
   const patient = time([]), eager = time(['forward']);
-  assert.ok(patient > 1.5 && patient < 2.1, `${patient}`);
-  assert.ok(eager < 1, `${eager}`);
+  assert.ok(patient > 1.5 && patient < 2.6, `${patient}`);
+  assert.ok(eager < 1.3, `${eager}`);
   const { m } = walkOff(2.4, { speed: 6 });
   for (let i = 0; i < 40; i++) step(m);
   const { x, z } = m.player;
@@ -90,10 +131,15 @@ test('reduced motion and tight spaces give a stumble instead', () => {
   assert.equal(walkOff(2.4, { speed: 6, options: { clear: x => x < 2 } }).fall.full, false);
 });
 
-test('every fall moves smoothly, ends standing, and never puts a hand or shoe underground', async () => {
-  const { FALLS, GET_UP, fallPoseAt, ankleClearance } = await load;
-  const end = GET_UP.at(-1).at;
+test('every fall moves smoothly, ends standing when she can walk, and never puts a hand or shoe underground', async () => {
+  const { FALLS, GET_UPS, fallPoseAt, ankleClearance } = await load;
+  const source = fs.readFileSync('public/episode-one/street-player.js', 'utf8');
+  const downTime = Object.fromEntries([...source.match(/DOWN_TIME = \{(.*?)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)].map(([, kind, time]) => [kind, +time]));
+  assert.deepEqual(Object.keys(downTime).sort(), Object.keys(FALLS).sort());
+  const lying = new Set();
   for (const kind of Object.keys(FALLS)) {
+    const end = [...FALLS[kind], ...GET_UPS[kind]].at(-1).at;
+    assert.ok(Math.abs(end - downTime[kind]) < .005, `${kind} lets her go at ${downTime[kind]} and ends at ${end}`);
     let last = fallPoseAt(kind, 0);
     for (let t = 1 / 120; t <= end; t += 1 / 120) {
       const pose = fallPoseAt(kind, t);
@@ -103,7 +149,11 @@ test('every fall moves smoothly, ends standing, and never puts a hand or shoe un
       last = pose;
     }
     assert.ok(fallPoseAt(kind, end)[1] > 1);
-    assert.ok(fallPoseAt(kind, .6)[1] < .35);
+    if (kind !== 'stumble') {
+      assert.ok(fallPoseAt(kind, .6)[1] < .5, `${kind} goes down`);
+      lying.add(fallPoseAt(kind, .7).map(n => n.toFixed(1)).join());
+    } else assert.ok(fallPoseAt(kind, .3)[1] > .9, 'she keeps her feet');
   }
+  assert.ok(lying.size >= 7, 'she does not always end up the same way');
   assert.ok(ankleClearance(0) > ankleClearance(2.5));
 });

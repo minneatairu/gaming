@@ -1,6 +1,6 @@
 // Venus's own hands and feet, for whatever places them by hand: her fussing, and the ways she lounges on an edge.
 // Lengths are in the model's own units (she stands 2.35 tall), in her own frame: x to her left, y up, z ahead of her.
-import { poseFingers } from './venus-hands.js?v=ankles-v1';
+import { poseFingers } from './venus-hands.js?v=falls-v1';
 
 const clean = name => String(name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));

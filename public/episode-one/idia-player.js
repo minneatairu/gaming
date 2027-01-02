@@ -1,17 +1,17 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createVenusLounge } from './venus-lounge.js?v=ankles-v1';
-import { createVenusFuss } from './venus-fuss.js?v=ankles-v1';
-import { createBangles } from './bangles.js?v=ankles-v1';
-import { addCapri } from './venus-capri.js?v=ankles-v1';
-import { VENUS_URL, wakeVenus } from './venus-model.js?v=ankles-v1';
+import { createVenusLounge } from './venus-lounge.js?v=falls-v1';
+import { createVenusFuss } from './venus-fuss.js?v=falls-v1';
+import { createBangles } from './bangles.js?v=falls-v1';
+import { addCapri } from './venus-capri.js?v=falls-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=falls-v1';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=society-v1';
-import { createArmDrift } from './venus-arm-drift.js?v=ankles-v1';
-import { createVenusClimb } from './venus-climb.js?v=ankles-v1';
-import { createVenusFall } from './venus-fall.js?v=push-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=ankles-v1';
+import { createArmDrift } from './venus-arm-drift.js?v=falls-v1';
+import { createVenusClimb } from './venus-climb.js?v=falls-v1';
+import { createVenusFall } from './venus-fall.js?v=falls-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=falls-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -888,6 +888,8 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     character.fall?.restore();
     character.jumpPose?.restore();
     motion.gentleFalls = reducedMotion() || character.variant !== 'B' || !character.fall;
+    const danger = getThreatContext?.();
+    motion.mishaps = Boolean(danger?.enabled) && !danger.encircled && !danger.harassing && !entranceCamera && levitationBlend < .01;
     if (motion.fallen) seatRequested = false;
     advancePush(step);
     // She has no say until she lands.
@@ -1227,7 +1229,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     }
     if (!motion.airborne && !motion.climbing && !character.jumpPose?.seated && (runningPose || character.jumpPose?.recovering || onRoofNow)) alignShoesToGround();
     character.climb?.update(step, climbPose(motion.climbing), street.scale);
-    character.fall?.update(step, { slip: reducedMotion() ? null : motion.slip, fallen: levitationBlend > .05 ? null : motion.fallen });
+    character.fall?.update(step, { slip: reducedMotion() ? null : motion.slip, fallen: levitationBlend > .05 ? null : motion.fallen ?? motion.stumbling });
     if (fall?.full) onBodyFall?.(root.position, fall);
     if (character.variant === 'Q') {
       if (hopped) character.squash.set(0.8, 1.28, 0.8);

@@ -48,6 +48,7 @@ export function createStreetPlayer({
   onVehicleCollision = () => {},
   worldScale = 6.5,
   jumpTuning = {},
+  random = Math.random,
 }) {
   const { lowHeightRatio = .45, highHeightScale = 1, flipSeconds = .82 } = jumpTuning;
   let upgrade = null, flip = null;
@@ -127,11 +128,19 @@ export function createStreetPlayer({
   const MAX_STEP_UP = 0.44;
   const AIR_STEP_LIP = 0.18;
   const CLIMB_PRESS_GRACE = 0.25;
-  // Stepping off an edge is a plain drop she lands on her feet. She only goes down when she comes
-  // off the roof of a speeding vehicle without jumping, and not again for a good while after.
-  const FALL_DROP = 1.7, FALL_RIDE_SPEED = 5, FALL_REST = 45, GET_UP_TIME = 1.9, STUMBLE_TIME = 0.5;
+  // She is only human. Dropping off something high without jumping, or off a speeding roof, always
+  // puts her down. Kerbs, sudden turns, parked cars and long runs in heels only sometimes do. A jump
+  // never does, and she gets a while on her feet between one fall and the next.
+  const FALL_DROP = 1.7, FALL_RIDE_SPEED = 5, FALL_REST = 22, CATCH_REST = 7, STUMBLE_TIME = 0.5;
+  const LOW_DROP = .55, KERB = .06; // The least that turns an ankle, and the least that catches a toe.
+  // Seconds until she can walk again, by how she fell: the ends of the get-ups in venus-fall.js.
+  const DOWN_TIME = { forward: 1.9, sideways: 1.9, pushed: 2.26, trip: 2.26, backward: 2.28, slip: 2.28, misstep: 1.54, thrown: 2.45, stumble: .62 };
+  // How long before her body meets the ground when she goes down from standing.
+  const HITS = { trip: .36, slip: .36, backward: .1, misstep: .24 };
+  const ODDS = { kerbUp: .16, kerbDown: .12, lowDrop: .5, turn: .2, bump: .5, run: 1 / 50 };
   let fallRest = 0;
   let slip = null, fallen = null, stumble = null, gentleFalls = false;
+  let mishaps = false, wasReversing = false;
   let climbPress = 0, grabRest = 0, grabHeld = false, now = 0;
   // Her drawn size, in street metres. `height` is a much smaller tuning figure for movement.
   const POLE_REACH = 2.03;    // From her soles up to her hands on a pole.
@@ -749,28 +758,56 @@ export function createStreetPlayer({
     return bestY;
   }
   function startSlip(foot, ride) {
-    if (!ride || fallRest > 0 || foot - supportHeightBelow(player.x, player.z, foot) < FALL_DROP) return;
-    const carried = vehicleVelocity(ride);
-    if (Math.hypot(carried.vx, carried.vz) < FALL_RIDE_SPEED) return;
+    const drop = foot - supportHeightBelow(player.x, player.z, foot);
+    if (fallRest > 0 || drop < LOW_DROP) return;
+    const low = drop < FALL_DROP;
+    if (low && (!mishaps || random() >= ODDS.lowDrop)) return;
+    const carried = vehicleVelocity(ride), fast = !low && Math.hypot(carried.vx, carried.vz) >= FALL_RIDE_SPEED;
     let vx = player.vx + carried.vx, vz = player.vz + carried.vz;
     const speed = Math.hypot(vx, vz), keep = speed > 4.5 ? 4.5 / speed : 1;
     vx *= keep; vz *= keep;
     // Which way she topples: 0 is straight ahead, and positive is toward her right.
     const toward = speed > .3 ? angle(Math.atan2(vx, vz) - player.a) : 0;
-    const kind = Math.abs(toward) < .9 ? 'forward' : Math.abs(toward) > 2.2 ? 'backward' : 'sideways';
+    const kind = low ? 'misstep' : fast && Math.abs(toward) <= 2.2 ? 'thrown' : Math.abs(toward) < .9 ? 'forward' : Math.abs(toward) > 2.2 ? 'backward' : 'sideways';
     slip = {
       from: foot, vx, vz, time: 0, kind, side: toward > 0 ? 'right' : 'left',
       heading: kind === 'sideways' ? player.a + toward - Math.sign(toward) * Math.PI / 2
         : kind === 'backward' ? Math.atan2(-vx, -vz) : speed > .3 ? Math.atan2(vx, vz) : player.a,
     };
   }
-  // Somewhere flat with room for her whole body, lying the way she faces.
-  function roomToFall() {
+  // Going down where she stands, or nearly: `kind` is how.
+  function goDown(kind) {
+    if (kind !== 'stumble' && (gentleFalls || !roomToFall(.5, kind === 'backward'))) kind = 'stumble';
+    if (gentleFalls) return null;
+    const back = kind === 'backward', hold = back ? -.9 : kind === 'slip' ? .5 : .8;
+    const vx = back ? Math.sin(player.a) * WALK_SPEED * hold : pace.x * hold, vz = back ? Math.cos(player.a) * WALK_SPEED * hold : pace.z * hold;
+    const side = random() < .5 ? 'left' : 'right', full = kind !== 'stumble';
+    if (full) fallen = { time: 0, vx, vz, kind, side };
+    else stumble = { time: 0, vx, vz, kind, side };
+    fallRest = full ? FALL_REST : CATCH_REST;
+    return { full, kind, side, drop: 0, delay: HITS[kind] ?? 0 };
+  }
+  // What could trip her up on the ground this step. `rose` is how far the ground came up under her.
+  function mishap(dt, { rose, bumped, speed }) {
+    const turned = pace.reversing && !wasReversing;
+    wasReversing = pace.reversing;
+    if (!mishaps || fallRest > 0 || slip || fallen || stumble || player.ride || player.stallRoof || player.platform?.kind === 'houseRoof') return null;
+    const fast = speed > RUN_SPEED * speedScale * .7;
+    if (bumped && fast) return random() < ODDS.bump ? goDown('backward') : null;
+    if (rose > KERB && speed > .5) return random() < ODDS.kerbUp * (fast ? 1 : .4) ? goDown(fast ? 'trip' : 'stumble') : null;
+    if (rose < -KERB && speed > .5) return random() < ODDS.kerbDown * (fast ? 1 : .4) ? goDown('misstep') : null;
+    if (turned && fast) return random() < ODDS.turn ? goDown('slip') : null;
+    if (!fast || random() >= ODDS.run * dt) return null;
+    const pick = random();
+    return goDown(pick < .45 ? 'trip' : pick < .6 ? 'slip' : 'stumble');
+  }
+  // Somewhere flat with room for her whole body, lying the way she faces. Half over a kerb will do for a trip.
+  function roomToFall(least = 0, behind = false) {
     if (player.ride || player.stallRoof || player.platform?.kind === 'houseRoof') return false;
-    const foot = footHeight(), sin = Math.sin(player.a), cos = Math.cos(player.a), reach = height * .42;
-    return [-1, -.5, .5, 1].every(d => {
+    const foot = footHeight(), sin = Math.sin(player.a), cos = Math.cos(player.a), reach = Math.max(least, height * .42);
+    return (behind ? [-1, -.5] : [-1, -.5, .5, 1]).every(d => {
       const x = player.x + sin * reach * d, z = player.z + cos * reach * d;
-      return !blocked(x, z, foot, false, false) && Math.abs(supportHeightBelow(x, z, foot) - foot) < .1;
+      return !blocked(x, z, foot, false, false) && Math.abs(supportHeightBelow(x, z, foot) - foot) < (least ? .2 : .1);
     });
   }
   function carryRider() {
@@ -1814,7 +1851,7 @@ export function createStreetPlayer({
       // Any press gets her up faster, so she never feels stuck.
       const hurry = held.size > 0 || jumpRequested || mantleRequested;
       fallen.time += dt * (hurry ? 2 : 1);
-      if (fallen.time >= GET_UP_TIME || player.ride || isAirborne()) fallen = null;
+      if (fallen.time >= DOWN_TIME[fallen.kind] || player.ride || isAirborne()) fallen = null;
       else { held = new Set(); jumpRequested = false; mantleRequested = false; }
     }
     if (poleClimb) {
@@ -2096,15 +2133,16 @@ export function createStreetPlayer({
       const skid = fallen ?? (dx || dz ? null : stumble);
       if (skid && !jumped) {
         // What is left of that speed drags her along the ground, or into a few quick steps.
-        const left = fallen ? Math.exp(-9 * skid.time) : Math.max(0, 1 - skid.time / STUMBLE_TIME) * .8;
+        const left = fallen ? Math.exp(-(skid.kind === 'thrown' || skid.kind === 'backward' ? 6 : skid.kind === 'trip' || skid.kind === 'slip' ? 7 : 9) * skid.time) : Math.max(0, 1 - skid.time / STUMBLE_TIME) * .8;
         airX = skid.vx * left;
         airZ = skid.vz * left;
         if (Math.hypot(airX, airZ) < .15 || supportHeightBelow(p.x + airX * .1, p.z + airZ * .1, prevFoot) < prevFoot - .2) airX = airZ = 0;
         pace = { x: airX, z: airZ, braking: false, reversing: false };
       }
-      if (stumble && (stumble.time += dt) >= STUMBLE_TIME) stumble = null;
+      if (stumble && (stumble.time += dt) >= (stumble.kind ? DOWN_TIME.stumble : STUMBLE_TIME)) stumble = null;
     }
-    let slid = false;
+    let slid = false, rose = 0;
+    const wantedSpeed = Math.hypot(airX, airZ);
     if (airX || airZ) {
       let nx = p.x + airX * dt,
         nz = p.z + airZ * dt,
@@ -2193,6 +2231,7 @@ export function createStreetPlayer({
           setFootHeight(support.y);
           p.vy = 0;
           const deltaY = support.y - prevFoot;
+          rose = deltaY;
           if (support.kind !== 'houseRoof' && Math.abs(deltaY) > 0.015) {
             stepSmoothOffset = C(stepSmoothOffset - deltaY, -MAX_STEP_UP, MAX_STEP_UP);
           }
@@ -2323,9 +2362,13 @@ export function createStreetPlayer({
     }
     if (supported && !jumped && !quadruped && isAirborne()) startSlip(prevFoot, rideBefore);
     let fall = null;
+    if (supported && grounded && !jumped && !quadruped && !isAirborne()) {
+      const bumped = slid && distance < wantedSpeed * dt * .3 && traffic.some(v => !v.remove && footHeight() < vehicleTop(v) - .4 && pedClearance(v, v.x, v.z, v.a, p.x, p.z) < vehicleMargin + .12);
+      fall = mishap(dt, { rose, bumped, speed: wantedSpeed });
+    }
     if (slip && !isAirborne()) {
       const drop = slip.from - footHeight();
-      const hard = slip.kind === 'pushed' || drop >= FALL_DROP, down = !gentleFalls && hard && roomToFall();
+      const hard = slip.kind === 'pushed' || slip.kind === 'misstep' || drop >= FALL_DROP, down = !gentleFalls && hard && roomToFall();
       fall = { full: down, kind: slip.kind, side: slip.side, drop };
       if (down) fallRest = FALL_REST;
       if (down) fallen = { time: 0, vx: slip.vx, vz: slip.vz, kind: slip.kind, side: slip.side };
@@ -2950,6 +2993,9 @@ export function createStreetPlayer({
     // Set while she drops off something she did not jump from, and while she is down.
     get slip() { return slip; },
     get fallen() { return fallen; },
+    get stumbling() { return stumble?.kind ? stumble : null; },
+    // Whether the street can trip her up, and not only a high drop.
+    set mishaps(on) { mishaps = on; },
     set gentleFalls(gentle) { gentleFalls = gentle; },
     get canClimbPole() { return climbTarget()?.kind === 'pole'; },
     get canClimbLedge() { const target = climbTarget(); return target?.kind === 'edge' && !target.vehicle && !target.down; },
