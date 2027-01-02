@@ -159,25 +159,3 @@ export function reachableContact({ shoulder, palm, arm, lift, floorAt, level, to
   }
   return null;
 }
-
-// How far back she has to lean, turning about her lower spine, before both palms can press on
-// the surface beside her, and where they land. Null when no comfortable lean gets them there.
-// Shoulders and pivot are in one Y-up frame; forward is the way she faces, flat and unit length.
-export function leanToReach({ pivot, shoulders, forward, arm, out, lift, floorAt, level, tolerance, most = .8 }) {
-  const landing = (shoulder, lean) => {
-    const dx = shoulder.x - pivot.x, dy = shoulder.y - pivot.y, dz = shoulder.z - pivot.z;
-    const ahead = dx * forward.x + dz * forward.z;
-    const back = ahead * Math.cos(lean) - dy * Math.sin(lean) - ahead;
-    const beside = dx * forward.z - dz * forward.x; // Along her own left-right line.
-    const wider = Math.sign(beside) * Math.max(0, out - Math.abs(beside));
-    const x = shoulder.x + forward.x * back + forward.z * wider, z = shoulder.z + forward.z * back - forward.x * wider;
-    const y = floorAt(x, z);
-    return Number.isFinite(y) && Math.abs(y - level) <= tolerance &&
-      Math.hypot(wider, pivot.y + dy * Math.cos(lean) + ahead * Math.sin(lean) - y - lift) <= arm ? { x, y, z } : null;
-  };
-  for (let lean = 0; lean <= most; lean += .02) {
-    const palms = shoulders.map(shoulder => landing(shoulder, lean));
-    if (palms.every(Boolean)) return { lean, palms };
-  }
-  return null;
-}

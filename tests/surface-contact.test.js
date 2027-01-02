@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHeightProfile, leanToReach, reachableContact, measureSeatPadding, DEFAULT_SEAT_PADDING } from '../public/episode-one/surface-contact.js';
+import { createHeightProfile, reachableContact, measureSeatPadding, DEFAULT_SEAT_PADDING } from '../public/episode-one/surface-contact.js';
 import { createStreetPlayer } from '../public/episode-one/street-player.js';
 
 const vertex = (x, y, z) => [x, y, z, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -99,18 +99,4 @@ test('palms come down beside the hip, never pulled in through it', () => {
   assert.ok(clear.x >= .35, 'stays outside the hip');
   assert.ok(Math.hypot(clear.x - .2, clear.z, .46) <= .55, 'and within reach of the arm');
   assert.equal(reachableContact({ ...reach, near: { x: .8, y: .5, z: 0 } }), null, 'gives up when only the body is in reach');
-});
-
-test('she leans back only as far as her palms need, and gives up when nothing is there', () => {
-  const sit = { pivot: { x: 0, y: .5, z: 0 }, shoulders: [{ x: -.2, y: 1, z: 0 }, { x: .2, y: 1, z: 0 }],
-    forward: { x: 0, y: 0, z: 1 }, out: .35, lift: .04, floorAt: () => 0, level: 0, tolerance: .1 };
-  assert.equal(leanToReach({ ...sit, arm: 1.2 }).lean, 0, 'long arms need no lean');
-  const { lean, palms } = leanToReach({ ...sit, arm: .9 });
-  assert.ok(lean > .2 && lean < .8, `lean=${lean}`);
-  palms.forEach((palm, i) => {
-    assert.ok(Math.abs(palm.x - [-.35, .35][i]) < 1e-9, 'each palm lands outside her own hip');
-    assert.ok(palm.z < 0, 'and behind her');
-  });
-  assert.equal(leanToReach({ ...sit, arm: .5 }), null);
-  assert.equal(leanToReach({ ...sit, arm: .9, floorAt: () => -Infinity }), null);
 });
