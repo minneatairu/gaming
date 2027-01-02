@@ -3,7 +3,7 @@ import { createRoofBalance } from './venus-roof-balance.js?v=moving-roof-stretch
 import { createStrideWeight } from './venus-stride.js?v=stride-v1';
 import { createLandingResponse, placeLandingFoot } from './venus-landing.js?v=landing-v1';
 import { measureHipWidth, measureLapHeight, measureSeatPadding, reachableContact } from './surface-contact.js?v=upright-sit-v1';
-import { poseFingers } from './venus-hands.js?v=legs-v1';
+import { poseFingers } from './venus-hands.js?v=cuff-v1';
 // Visual pose only: the street player retains ownership of trajectory and contacts.
 const HAND_ROOM = .2; // Half a hand plus her cuff, as a fraction of thigh length.
 

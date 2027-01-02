@@ -1,10 +1,10 @@
 // Venus's capri set: a long-sleeved top with a high neck, and leggings that stop below her knee. It is drawn on her
 // skin where the print already is, leaving her hands, shins and feet in the same bronze as her face.
-import { clean } from './venus-hands.js?v=legs-v1';
+import { clean } from './venus-hands.js?v=cuff-v1';
 
 const HEM = .665, WAIST = 1.335, BAND = .042; // Heights in the model's own units: below her knee, and the waistband's top and depth.
 const COLLAR = 1.772; // Of the high neck, in front; it is higher behind.
-const CUFF = .004; // How far past her wrist the sleeves reach.
+const CUFF = .056; // How far past her wrist the sleeves reach: halfway down her hands, just short of where her thumbs part from them.
 const BRONZE = 'float bronzeHead = smoothstep(0.15, 0.85, vIdiaHeadMask);';
 const BROWN = [.50, .46, .98]; // Takes the gold out of the classic print.
 
@@ -15,9 +15,9 @@ export function addCapri(THREE, body, material) {
   for (let i = 0; i < position.count; i++) for (let k = 0; k < 4; k++) arms[i] += isArm[skinIndex.getComponent(i, k)] * skinWeight.getComponent(i, k);
   geometry.setAttribute('capriArm', new THREE.BufferAttribute(arms, 1));
   const cuffs = ['l', 'r'].map(side => {
-    const hand = names.indexOf('hand' + side), fore = names.indexOf('forearmstretch' + side);
-    if (hand < 0 || fore < 0) return new THREE.Vector4(0, 0, 0, -1);
-    const at = spot(hand), way = at.clone().sub(spot(fore)).normalize();
+    const hand = names.indexOf('hand' + side);
+    if (hand < 0) return new THREE.Vector4(0, 0, 0, -1);
+    const at = spot(hand), way = new THREE.Vector3(0, 1, 0).transformDirection(skeleton.boneInverses[hand].clone().invert()); // Along her hand.
     return new THREE.Vector4(way.x, way.y, way.z, -way.dot(at) - CUFF);
   });
   const uniforms = { capriOn: { value: 0 }, capriTone: { value: new THREE.Vector3(1, 1, 1) }, capriLeft: { value: cuffs[0] }, capriRight: { value: cuffs[1] } };

@@ -1,6 +1,6 @@
 // Short rounded-square toenails, laid on each of Venus's own toes, which were modelled without any. They share her
 // fingernails' polish, so the nail colour she is given in the wardrobe is on both.
-import { footSkin, hold, MIDDLE } from './venus-heels.js?v=legs-v1';
+import { footSkin, hold, MIDDLE } from './venus-heels.js?v=cuff-v1';
 
 // From the big toe to the little one: how far across (as for her left foot), half the nail's width, and how round the toe's end is.
 const TOES = {
