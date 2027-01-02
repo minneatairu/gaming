@@ -36,6 +36,7 @@ export function quietMouth(animations, gumBone = 'Bone013', bubble = .2) {
   });
 }
 
+// Returns her new mouth, or null for a model without this face.
 export function giveFace(THREE, body) {
   const { geometry, skeleton } = body;
   const head = skeleton.bones.findIndex(bone => /^headx$/i.test(bone.name.replace(/[^a-z]/gi, '')));
@@ -170,7 +171,11 @@ export function giveFace(THREE, body) {
   geometry.morphTargetsRelative = true;
   body.updateMorphTargets();
 
-  const mouth = buildMouth(THREE, body, head, { edge: edge.map((c, k) => ({ at: points[c], upper: upper.includes(k), moves: SHAPES.map(name => moves[name][c]) })), world, turned, drop });
+  return buildMouth(THREE, body, head, { edge: edge.map((c, k) => ({ at: points[c], upper: upper.includes(k), moves: SHAPES.map(name => moves[name][c]) })), world, turned, drop });
+}
+
+// Brings a made face to life: her skin and her mouth share the same three shapes.
+export function liveFace(body, mouth) {
   const face = createExpression();
   const pose = () => SHAPES.forEach((name, k) => { body.morphTargetInfluences[k] = mouth.morphTargetInfluences[k] = face[name]; });
   return {
@@ -376,19 +381,21 @@ function buildMouth(THREE, body, head, { edge, world, turned, drop }) {
   geometry.computeVertexNormals();
   geometry.morphAttributes.position = moves.map((values, k) => Object.assign(new THREE.Float32BufferAttribute(values, 3), { name: SHAPES[k] }));
   geometry.morphTargetsRelative = true;
+  const mouth = new THREE.SkinnedMesh(geometry);
+  mouth.name = 'mouth';
+  body.parent.add(mouth);
+  mouth.position.copy(body.position); mouth.quaternion.copy(body.quaternion); mouth.scale.copy(body.scale);
+  mouth.updateMatrixWorld(true);
+  mouth.bind(body.skeleton, body.bindMatrix);
+  return mouth;
+}
+
+export function mouthFinish(THREE) {
   const material = new THREE.MeshStandardMaterial({ name: 'mouth', vertexColors: true, roughness: .32, metalness: 0, fog: false, side: THREE.DoubleSide });
   // Only what is near her lips is wet enough to shine.
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>',
       '#include <roughnessmap_fragment>\n  roughnessFactor = mix(1., roughnessFactor, smoothstep(.1, .4, vColor.r));');
   };
-  const mouth = new THREE.SkinnedMesh(geometry, material);
-  mouth.name = 'mouth';
-  mouth.castShadow = false;
-  mouth.frustumCulled = body.frustumCulled;
-  body.parent.add(mouth);
-  mouth.position.copy(body.position); mouth.quaternion.copy(body.quaternion); mouth.scale.copy(body.scale);
-  mouth.updateMatrixWorld(true);
-  mouth.bind(body.skeleton, body.bindMatrix);
-  return mouth;
+  return material;
 }

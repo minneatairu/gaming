@@ -27,7 +27,7 @@ import { createStreetAudio } from '/episode-one/street-audio.js?v=no-generators-
 import { publishRestitutionPaPose } from '/episode-one/restitution-pa-audio.js?v=generators-v1';
 import { createHomeWorld } from '/episode-one/home-world.js?v=push-v1';
 import { createStarField } from '/episode-one/star-field.js?v=stars-v2';
-import { createIgunStreet } from '/episode-one/igun-street.js?v=steady-v1';
+import { createIgunStreet } from '/episode-one/igun-street.js?v=baked-v1';
 import { createPowerReaction } from '/episode-one/power-reactions.js?v=no-generators-v1';
 import { attachMinimapCartography, computeWaypointEdgeIndicator } from '/episode-one/minimap-cartography.js?v=expanded-spaces-v1';
 import { createTacticalMap } from '/episode-one/tactical-map.js?v=restitution-biolab-v1';
@@ -52,9 +52,9 @@ import { createPerchShadow } from '/episode-one/perch-shadow.js?v=vehicle-motion
 import { createVanityMirror } from '/episode-one/vanity-mirror.js?v=mirror-reflection-v1';
 import { createCupidFinishes, finishCupidMesh, chooseCupidColor, chooseOrangeCupidCount } from '/episode-one/cast.js?v=chameleon-cupid-color-v1';
 import { createStylePreview } from '/episode-one/style-preview.js?v=orbit-hint-v1';
-import { createVenusStyle } from '/episode-one/venus-style.js?v=steady-v1';
+import { createVenusStyle } from '/episode-one/venus-style.js?v=baked-v1';
 import { createPlayerMenu } from '/episode-one/player-menu.js?v=unified-menu-v1';
-import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=steady-v1';
+import { createIdiaPlayer, MODEL_URL, Q_MODEL_URL } from '/episode-one/idia-player.js?v=baked-v1';
 import {
     createIdiaMetalGlints,
     cupidEarringMeshes,

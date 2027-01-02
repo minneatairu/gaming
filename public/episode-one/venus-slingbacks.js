@@ -1,7 +1,7 @@
 // Slingback pumps for Venus: a pointed shell and a strap behind her ankle in leopard print, black piping and sole,
 // and a heel in whichever metal she is wearing. Fitted to her own feet like her other shoes; see venus-heels.js.
-import { seamlessPrint } from './seamless-print.js?v=steady-v1';
-import { SOLE, along, build, circle, stretch } from './venus-heels.js?v=steady-v1';
+import { seamlessPrint } from './seamless-print.js?v=baked-v1';
+import { SOLE, along, build, circle, stretch } from './venus-heels.js?v=baked-v1';
 
 // The sole runs on past her toes to a sharp point. Rows are as in SOLE.
 const POINTED = [
@@ -17,8 +17,8 @@ const PIPING = .0017, CLEAR = .0030;
 const REPEAT = 4.4; // Smaller spots than on her skin, to suit a shoe.
 const METAL = 2; // The heel's place among the materials.
 
-export function createSlingbacks(THREE, body, shoes, envMap = null, ready = undefined) {
-  const geometry = build(THREE, body, shoes, shoe => {
+export function shapeSlingbacks(THREE, body, shoes) {
+  return build(THREE, body, shoes, shoe => {
     const { place, edge, fit, band, cord, paint, add, face, facing, places } = shoe;
     const ACROSS = 14, FAN = 72, rows = [];
     for (let i = 0; i <= 44; i++) rows.push([POINT + (THROAT - POINT) * i / 44, Infinity]);
@@ -114,7 +114,10 @@ export function createSlingbacks(THREE, body, shoes, envMap = null, ready = unde
     const rim = tip.map(p => add(p.clone(), 0)), clockwise = tip[0].x < tip[24].x;
     for (let i = 0; i < 24; i++) face(heart, ...(clockwise ? [rim[i + 1], rim[i]] : [rim[i], rim[i + 1]]));
   }, { sole: POINTED, heel: [[0, 40, METAL]], reach: .42 });
-  if (!geometry) return null;
+}
+
+// Finishes a shape made by the function above.
+export function createSlingbacks(THREE, geometry, shoes, envMap = null, ready = undefined) {
   const black = new THREE.MeshStandardMaterial({ name: 'Black patent', color: '#08080a', roughness: .13, metalness: .25, envMap, envMapIntensity: .55, fog: false });
   const print = seamlessPrint(new THREE.MeshStandardMaterial({
     name: 'Leopard', roughness: .32, metalness: 0, envMap, envMapIntensity: .35, side: THREE.DoubleSide, fog: false,

@@ -1,27 +1,15 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
-import { createBangles } from './bangles.js?v=steady-v1';
-import { lengthenArms } from './venus-arms.js?v=proportions-v1';
-import { createNails, giveHands, looseFingers } from './venus-hands.js?v=steady-v1';
-import { rebuildArms } from './venus-forearms.js?v=steady-v1';
-import { mendSkin } from './venus-mend.js?v=nape-v1';
-import { shapeArmpits } from './venus-armpits.js?v=nape-v1';
-import { polishGlasses } from './venus-glasses.js?v=glasses-v1';
-import { handSkin } from './venus-hand-skin.js?v=steady-v1';
-import { addCapri } from './venus-capri.js?v=steady-v1';
-import { straightenLegs } from './venus-legs.js?v=steady-v1';
-import { plantFeet } from './venus-feet.js?v=steady-v1';
-import { createMules } from './venus-mules.js?v=steady-v1';
-import { createThongHeels, tidySandals } from './venus-heels.js?v=steady-v1';
-import { createSlingbacks } from './venus-slingbacks.js?v=steady-v1';
-import { createToenails } from './venus-toenails.js?v=steady-v1';
-import { giveFace, quietMouth } from './venus-face.js?v=grin-v1';
-import { seamlessPrint } from './seamless-print.js?v=steady-v1';
+import { createBangles } from './bangles.js?v=baked-v1';
+import { handSkin } from './venus-hand-skin.js?v=baked-v1';
+import { addCapri } from './venus-capri.js?v=baked-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=baked-v1';
+import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
 import { finishBubbleGum, findGumBone } from './bubble-gum.js?v=sisters-v1';
-import { createVenusClimb } from './venus-climb.js?v=steady-v1';
+import { createVenusClimb } from './venus-climb.js?v=baked-v1';
 import { createVenusFall } from './venus-fall.js?v=push-v1';
-import { createVenusJumpPose } from './venus-jump-pose.js?v=steady-v1';
+import { createVenusJumpPose } from './venus-jump-pose.js?v=baked-v1';
 import { createPlayerGamepadInput } from './player-gamepad.js?v=controls-v1';
 import { actionText } from './input-labels.js?v=controls-v1';
 import { createWalkFootsteps } from './walk-footsteps.js?v=vehicle-damage-v1';
@@ -45,7 +33,8 @@ import { applyIdiaSilver, applyIdiaFit } from '/episode-one/idia-fits.js?v=soft-
 import { applyBodysuitHead, createHeadMask } from '/episode-one/idia-bodysuit.js?v=playable-head-finish';
 
 export const Q_MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/quaddd.glb';
-export const MODEL_URL = 'https://pub-36e8ee32ae6c4abcbbbdc04c56be492c.r2.dev/biped-optimized.glb';
+import { MODEL_URL } from './venus-source.js';
+export { MODEL_URL };
 
 import { PLAYER_HEIGHT } from './architecture-scale.js';
 export { PLAYER_HEIGHT } from './architecture-scale.js';
@@ -557,7 +546,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   const prepare = createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, playerRoot: root, reducedMotion });
 
   function loadFormAsset(key, onProgress) {
-    if (loadSharedAsset && (key === 'B' || key === 'Q')) {
+    if (loadSharedAsset && key === 'Q') {
       return loadSharedAsset(key, onProgress);
     }
     return loadPlayerAsset(loader, key);
@@ -608,10 +597,10 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
         const onProgress = ({ loaded, total } = {}) => {
           if (total > 0) loadPercent = Math.min(100, Math.floor(100 * loaded / total));
         };
-        if (loadSharedAsset && (variant === 'B' || variant === 'Q')) {
+        if (loadSharedAsset && variant === 'Q') {
           return loadSharedAsset(variant, onProgress);
         }
-        return loader.loadAsync(variant === 'Q' ? Q_MODEL_URL : MODEL_URL, onProgress);
+        return loader.loadAsync(variant === 'Q' ? Q_MODEL_URL : VENUS_URL, onProgress);
       };
       loadPromise ??= initialLoad().then(({ scene: model, animations }) => {
         const initial = prepare(model, animations, variant);
@@ -1741,7 +1730,9 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
   let gold;
 
   return function prepare(model, animations, variant) {
-    const bounds = new THREE.Box3().setFromObject(model, true);
+    const venus = variant === 'B' ? wakeVenus(THREE, model) : null;
+    // She is measured as she was first modelled, so that longer arms change neither her size nor how close she can stand to things.
+    const bounds = venus?.bounds ?? new THREE.Box3().setFromObject(model, true);
     const height = bounds.max.y - bounds.min.y;
     if (!Number.isFinite(height) || height <= 0) throw new Error('Player has invalid model bounds.');
     const visual = new THREE.Group();
@@ -1750,18 +1741,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
     const playerHeight = variant === 'Q' ? PLAYER_HEIGHT * QUADRUPED_HEIGHT_SCALE : PLAYER_HEIGHT;
     visual.scale.setScalar(playerHeight / height);
     visual.position.set(-center.x, -bounds.min.y, -center.z).multiplyScalar(visual.scale.x);
-    // After she is measured, so longer arms change neither her size nor how close she can stand to things.
-    if (variant === 'B') animations = lengthenArms(THREE, model, animations);
-    const hands = variant === 'B' ? giveHands(THREE, model) : null;
     let wear = null; // Puts an outfit on her.
-    if (hands) {
-      mendSkin(THREE, hands.body, model.getObjectByName('model002'));
-      shapeArmpits(THREE, hands.body);
-      rebuildArms(THREE, hands);
-      animations = looseFingers(THREE, hands, animations);
-      animations = straightenLegs(THREE, model, animations);
-      polishGlasses(THREE, model.getObjectByName('glasses'));
-    }
     const shoes = [];
     let gumMesh = null;
     let gumBone = null;
@@ -1873,7 +1853,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
           }
           if (headMask) applyBodysuitHead(THREE, node, finish, headMask);
           if (finish.map === leopardMap) {
-            if (hands) {
+            if (venus) {
               seamlessPrint(finish);
               if (headMask) {
                 wear = addCapri(THREE, node, finish);
@@ -1888,17 +1868,8 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       });
     }
     model.traverse(node => { if (node.isMesh) node.castShadow = true; });
-    const nails = hands ? createNails(THREE, hands, silverEnvMap) : null;
-    if (hands && shoes.length === 1 && shoes[0].isSkinnedMesh) {
-      plantFeet(THREE, hands.body);
-      tidySandals(THREE, hands.body, shoes[0]);
-      createToenails(THREE, hands.body, shoes[0], nails.material);
-    }
-    const face = hands ? giveFace(THREE, hands.body) : null;
-    if (face) {
-      animations = quietMouth(animations, gumBone?.name);
-      face.follow(gumBone, reducedMotion);
-    }
+    const { nails = null, face = null } = venus?.dress(silverEnvMap) ?? {};
+    face?.follow(gumBone, reducedMotion);
     // Loose rings that slide and jingle take the place of the cuff she was modelled with.
     const cuff = variant === 'B' ? jewelry.get('bracelet') : null;
     const bangles = cuff ? createBangles({ THREE, model, material: metals.get(cuff[0]) }) : null;
@@ -1981,11 +1952,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
       shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails, wear,
-      shoeMakers: hands && shoes.length === 1 && shoes[0].isSkinnedMesh ? {
-        thong: () => createThongHeels(THREE, hands.body, shoes[0], silverEnvMap),
-        slingback: ready => createSlingbacks(THREE, hands.body, shoes[0], silverEnvMap, ready),
-        mule: ready => createMules(THREE, hands.body, shoes[0], silverEnvMap, ready),
-      } : null,
+      shoeMakers: venus?.shoeMakers(silverEnvMap) ?? null,
       headBone: resolvedHeadBone,
       neckBone: resolvedNeckBone,
       chestBone: resolvedChestBone,
@@ -2141,12 +2108,12 @@ export function createWalkWithoutGumClip(THREE, walkClip, gumBoneName = null, gu
 
 export function loadPlayerAsset(loader, key) {
   const files = {
-    B: [MODEL_URL],
+    B: [VENUS_URL],
     Q: [Q_MODEL_URL],
     walker: ['walker.glb', 'walkerwithcowrieanklet.glb'],
     mother: ['mothershipwithrest.glb', 'mothership.glb'],
   }[key];
-  const load = file => loader.loadAsync(new URL(file, MODEL_URL).href);
+  const load = file => loader.loadAsync(file.startsWith('/') ? file : new URL(file, MODEL_URL).href);
   if (!files) throw new Error('Unknown embodiment');
   return load(files[0]).catch(error => {
     if (!files[1]) throw error;

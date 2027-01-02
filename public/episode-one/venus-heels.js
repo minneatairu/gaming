@@ -257,8 +257,8 @@ export function tidySandals(THREE, body, shoes) {
   shoes.geometry = geometry;
 }
 
-export function createThongHeels(THREE, body, shoes, envMap = null) {
-  const geometry = build(THREE, body, shoes, ({ side, place, edge, fit, anchor, band, loft }) => {
+export function shapeThongHeels(THREE, body, shoes) {
+  return build(THREE, body, shoes, ({ side, place, edge, fit, anchor, band, loft }) => {
     const onto = (from, to) => fit(from, to.clone().sub(from).normalize());
     const post = onto(place(POST.across, .2, POST.along), place(POST.across, 0, POST.along));
     if (!post) return false;
@@ -291,7 +291,10 @@ export function createThongHeels(THREE, body, shoes, envMap = null) {
       });
     }), true);
   });
-  if (!geometry) return null;
+}
+
+// Finishes a shape made by the function above.
+export function createThongHeels(THREE, geometry, shoes, envMap = null) {
   const material = new THREE.MeshStandardMaterial({ name: 'Patent', color: '#9c0018', roughness: .13, metalness: .25, envMap, envMapIntensity: .55, fog: false });
   const mesh = new THREE.SkinnedMesh(geometry, material);
   mesh.userData.finish = ({ color, chrome = false }) => {

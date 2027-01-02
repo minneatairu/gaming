@@ -1,7 +1,7 @@
 // Leopard mules for Venus, the pair that comes with her capri set: a pointed oval sole, one broad strap over the base
 // of her toes with a flat bow folded across it, and a slim black heel. See venus-heels.js.
-import { seamlessPrint } from './seamless-print.js?v=steady-v1';
-import { SOLE, build, stretch } from './venus-heels.js?v=steady-v1';
+import { seamlessPrint } from './seamless-print.js?v=baked-v1';
+import { SOLE, build, stretch } from './venus-heels.js?v=baked-v1';
 
 // Rows are as in SOLE.
 const OVAL = [
@@ -14,8 +14,8 @@ const LAST = BACK + SWEEP[1]; // As far back as it goes.
 const CLEAR = .0032, PIPING = .0014, REPEAT = 3.2;
 const TONE = [.66, .60, 1.05]; // Browner than the fur on her skin, like her capri set.
 
-export function createMules(THREE, body, shoes, envMap = null, ready = undefined) {
-  const geometry = build(THREE, body, shoes, shoe => {
+export function shapeMules(THREE, body, shoes) {
+  return build(THREE, body, shoes, shoe => {
     const { place, edge, fit, band, cord, paint, add, face, places } = shoe, FAN = 60, DEEP = 18, SLICES = 30;
     // How far her foot stands from the middle of the sole, pulled taut, at each step along it.
     let slices = Array.from({ length: SLICES + 1 }, (_, n) => {
@@ -69,7 +69,10 @@ export function createMules(THREE, body, shoes, envMap = null, ready = undefined
     for (const side of [...folds, ...knot]) cord(side, .0009, () => .9); // Its edges, so that it stands out from the strap.
     for (const i of [0, DEEP]) cord(Array.from({ length: FAN + 1 }, (_, j) => on(span(i, j / FAN), j / FAN)), PIPING, held);
   }, { sole: OVAL, heel: [[0, 9, 0], [9, 40, 1]] });
-  if (!geometry) return null;
+}
+
+// Finishes a shape made by the function above.
+export function createMules(THREE, geometry, shoes, envMap = null, ready = undefined) {
   const print = seamlessPrint(new THREE.MeshStandardMaterial({ name: 'Mule leopard', color: new THREE.Color(...TONE), roughness: .5, metalness: 0, envMap, envMapIntensity: .3, side: THREE.DoubleSide, fog: false }), REPEAT);
   const map = new THREE.TextureLoader().load('/leopard-fur.png', () => { print.map = map; print.needsUpdate = true; ready?.(); });
   map.colorSpace = THREE.SRGBColorSpace;

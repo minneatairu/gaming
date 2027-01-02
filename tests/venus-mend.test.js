@@ -27,8 +27,8 @@ test('a gap in the skin is found once, edge to edge, and whole skin is left alon
 });
 
 test('only Venus is mended, once her skin is her own', () => {
-  const player = fs.readFileSync('public/episode-one/idia-player.js', 'utf8');
-  assert.match(player, /const hands = variant === 'B' \? giveHands\(THREE, model\) : null;[^\n]*\n[^\n]*\n\s+if \(hands\) \{\s+mendSkin\(THREE, hands\.body, model\.getObjectByName\('model002'\)\);/);
+  const tool = fs.readFileSync('tools/bake-venus.mjs', 'utf8');
+  assert.match(tool, /hand\.giveHands\(THREE, model\)[^\n]*\n\s+mend\.mendSkin\(THREE, body, model\.getObjectByName\('model002'\)\);/);
 });
 
 test('the dip in the back of her neck is filled, and her necklace moves out with it', () => {

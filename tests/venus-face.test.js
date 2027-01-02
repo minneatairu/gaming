@@ -45,8 +45,9 @@ test('with reduced motion her mouth rests, but still blows', () => {
 });
 
 test('only Venus gets the face, and after her skin is finished', () => {
-  const source = readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
-  assert.match(source, /const face = hands \? giveFace\(THREE, hands\.body\) : null;/);
-  assert.ok(source.indexOf('giveFace(THREE, hands.body)') > source.indexOf('applyBodysuitHead(THREE, node'));
-  assert.ok(source.indexOf('animations = quietMouth(') < source.indexOf('const bubbleIdleClip ='));
+  const tool = readFileSync(new URL('../tools/bake-venus.mjs', import.meta.url), 'utf8');
+  assert.match(tool, /face\.giveFace\(THREE, body\);\s+animations = face\.quietMouth\(/);
+  assert.ok(tool.indexOf('face.giveFace(') > tool.indexOf('mend.mendSkin(') && tool.indexOf('face.giveFace(') > tool.indexOf('feet.plantFeet('));
+  const player = readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
+  assert.ok(player.indexOf('venus?.dress(') > player.indexOf('applyBodysuitHead(THREE, node'));
 });

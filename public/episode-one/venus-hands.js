@@ -453,7 +453,7 @@ function addNail(THREE, out, toModel, mirror, bone, { thin, last, nail, frame },
 }
 
 // Draws all ten nails as one mesh on her own skeleton.
-export function createNails(THREE, { body, bones, tips, fingers, shape }, envMap = null) {
+export function shapeNails(THREE, { body, bones, tips, fingers, shape }) {
   const { skeleton } = body, out = { positions: [], joints: [], weights: [], index: [] };
   bones.forEach((bone, which) => {
     const mirror = which ? -1 : 1, toModel = skeleton.boneInverses[bone].clone().invert().scale(new THREE.Vector3(mirror, 1, 1));
@@ -465,15 +465,15 @@ export function createNails(THREE, { body, bones, tips, fingers, shape }, envMap
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.weights, 4));
   geometry.setIndex(out.index);
   geometry.computeVertexNormals();
-  const material = new THREE.MeshStandardMaterial({
-    name: 'Nail polish', color: NAIL_COLOR, emissive: NAIL_COLOR, emissiveIntensity: .1,
-    roughness: .14, metalness: 0, envMap, envMapIntensity: .2, fog: false,
-  });
-  const mesh = new THREE.SkinnedMesh(geometry, material);
+  const mesh = new THREE.SkinnedMesh(geometry);
   mesh.name = 'nails';
-  mesh.frustumCulled = false;
-  mesh.castShadow = true;
   mesh.bind(skeleton, body.bindMatrix);
   body.parent.add(mesh);
   return mesh;
 }
+
+// Shared by her fingernails and toenails.
+export const nailPolish = (THREE, envMap = null) => new THREE.MeshStandardMaterial({
+  name: 'Nail polish', color: NAIL_COLOR, emissive: NAIL_COLOR, emissiveIntensity: .1,
+  roughness: .14, metalness: 0, envMap, envMapIntensity: .2, fog: false,
+});

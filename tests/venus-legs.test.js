@@ -56,8 +56,8 @@ test('Venus stands on nearly straight legs, knees over her feet and feet where t
 });
 
 test('only Venus has her clips straightened', () => {
-  const player = fs.readFileSync(new URL('../public/episode-one/idia-player.js', import.meta.url), 'utf8');
-  assert.match(player, /if \(hands\) \{[^}]*straightenLegs\(THREE, model, animations\)/);
+  const tool = fs.readFileSync(new URL('../tools/bake-venus.mjs', import.meta.url), 'utf8');
+  assert.match(tool, /animations = legs\.straightenLegs\(THREE, model, animations\)/);
   assert.doesNotMatch(fs.readFileSync(new URL('../public/episode-one/sb2-characters.js', import.meta.url), 'utf8'), /venus-legs/);
 });
 
