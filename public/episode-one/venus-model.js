@@ -2,12 +2,12 @@
 // tools/bake-venus.mjs, which saves them in venus.glb. This puts back what such a file cannot hold: how she moves her
 // fingers and mouth, and which material each part of a shoe has.
 import { nailPolish } from './venus-hands.js?v=falls-v1';
-import { liveFace, mouthFinish } from './venus-face.js?v=baked-v1';
+import { liveFace, mouthFinish } from './venus-face.js?v=react-v1';
 import { createThongHeels } from './venus-heels.js?v=swing-v1';
 import { createSlingbacks } from './venus-slingbacks.js?v=falls-v1';
 import { createMules } from './venus-mules.js?v=falls-v1';
 
-export const VENUS_URL = '/episode-one/venus.glb?v=falls-v1';
+export const VENUS_URL = '/episode-one/venus.glb?v=react-v1';
 export const PARTS = ['nails', 'toe-polish', 'mouth', 'thong-heels', 'slingbacks', 'mules']; // Besides what she was modelled with.
 
 // Returns null for any other model. Her extra parts are taken out of it, for `dress` to put back once the rest has its materials.

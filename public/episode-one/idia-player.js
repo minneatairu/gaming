@@ -1,9 +1,10 @@
 import { PUSH, pushShot } from './exit-push.js?v=push-v1';
 import { createVenusLounge } from './venus-lounge.js?v=falls-v1';
+import { createVenusReact } from './venus-react.js?v=react-v1';
 import { createVenusFuss } from './venus-fuss.js?v=falls-v1';
 import { createBangles } from './bangles.js?v=falls-v1';
 import { addCapri } from './venus-capri.js?v=falls-v1';
-import { VENUS_URL, wakeVenus } from './venus-model.js?v=falls-v1';
+import { VENUS_URL, wakeVenus } from './venus-model.js?v=react-v1';
 import { seamlessPrint } from './seamless-print.js?v=baked-v1';
 import { createRoofIdleDelay } from './venus-roof-balance.js?v=no-recline-v1';
 import { createRoofKnock, ROOF_DEPARTURE_DELAY } from './roof-knock.js?v=boarding-response-v1';
@@ -62,7 +63,7 @@ const movementKeys = new Map([
   ['KeyD', 'right'], ['ArrowRight', 'right'],
 ]);
 
-export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onLegSwing, onGumSound, onGameplayAction, onInputDevice, getInputDevice = () => 'keyboard', invertLook = () => false, onTutorialSkip, style, visuals = () => true }) {
+export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world, camera, controls, groundLevel, silverEnvMap, createMetalEnvMap, applyRimGlow, applyCastFill, cupidColor, reducedMotion = () => false, allowed, canMove, ownsCamera = () => true, street, roofCargoHeight, jumpBoost, isEncircled = () => false, getThreatContext = null, getAmbientTargets, getNotice, getMirror, contacts, onRelocate, status, onTravel, onHeelStrike, onRoofKnock, onBodyFall, onBump, onLegSwing, onGumSound, onGameplayAction, onInputDevice, getInputDevice = () => 'keyboard', invertLook = () => false, onTutorialSkip, style, visuals = () => true }) {
   const root = new THREE.Group();
   root.visible = false;
   world.add(root);
@@ -881,6 +882,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       held.clear();
     }
     character.fuss?.restore();
+    character.react?.restore();
     character.lounge?.restore();
     getVehicleResponse()?.restore();
     headTracker.restorePose();
@@ -922,7 +924,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     let distance = 0, landed = false, hopped = false, doubleHopped = false, impactVelocity = 0, surfaceRelativeSpeed = 0;
     let landingStyle = null, landingMode = null, landingLead = 0, momentum = null;
     let landedSurface = null, takeoffSurface = null, takeoffSpeed = 0;
-    let fall = null;
+    let fall = null, contact = null;
     let climbStep = null, climbLanded = false, climbDescending = false;
     const count = Math.ceil(step / 0.025);
     for (let i = 0; i < count; i++) {
@@ -948,6 +950,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       }
       if (result.climbStep) climbStep = result.climbStep;
       fall = result.fall ?? fall;
+      contact = result.contact ?? contact;
       landed ||= result.landed;
       hopped ||= result.jumped;
       doubleHopped ||= result.doubleHop;
@@ -1327,8 +1330,20 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
     const free = Boolean(fussing?.enabled) && !chased && !reducedMotion() && !entranceCamera && levitationBlend < .01 && !motion.airborne && !motion.climbing &&
       !player.running && !knock && !roofKnock.active && !character.jumpPose?.recovering && !character.fall?.active && !(squatPose?.blend > .02);
     const settled = Boolean(character.jumpPose?.seatedGazeReady), rising = Boolean(character.jumpPose?.seated) && !settled;
+    // What she walks into, or what walks into her or nearly does.
+    const feels = Boolean(character.react) && Boolean(fussing?.enabled) && !chased && !reducedMotion() && !entranceCamera && levitationBlend < .01 && !motion.climbing && !character.fall?.active && !fall;
+    if (feels && !onRoofNow && !character.jumpPose?.seated) {
+      const met = contact ? { ...contact, way: new THREE.Vector3(contact.x, 0, -contact.z) } : distance === 0 && !motion.airborne ? jostled(step) : null;
+      const handsFree = !motion.airborne || met?.what === 'head';
+      const felt = met && character.react.hit(met, { able: handsFree });
+      if (felt) {
+        character.face?.face.gasp(met.what === 'pass' || met.what === 'head' || met.speed > .6 ? 1 : .5);
+        onBump?.(root.position, { ...met, felt });
+      }
+    }
+    character.react?.update(step, { able: feels && !onRoofNow && !player.running && !knock && !character.jumpPose?.recovering && !character.jumpPose?.seated, steady: distance === 0 });
     character.fuss?.update(step, {
-      idle: free && !rising && distance === 0 && !braking && (settled || !onRoofNow) && character.lounge?.fussable !== false, able: free && !rising && (settled || !onRoofNow),
+      idle: !character.react?.active && free && !rising && distance === 0 && !braking && (settled || !onRoofNow) && character.lounge?.fussable !== false, able: !character.react?.doing && free && !rising && (settled || !onRoofNow),
       seated: settled, mirrored: Boolean(getMirror?.()),
     });
     updateGlints(step);
@@ -1341,6 +1356,22 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
       sitting: Boolean(chairSeat || character.jumpPose?.seatSelected), riding: Boolean(player.ride),
     });
     cameraTravel = 0;
+  }
+
+  // Someone walking into her as she stands there.
+  const nearby = new Map();
+  function jostled(delta) {
+    let met = null;
+    for (const guard of getThreatContext?.()?.guards ?? []) {
+      const place = guard.model?.visible && guard.state !== 'hidden' ? guard.model.position : null;
+      if (!place || Math.abs(place.y - root.position.y) > character.height * .5) { nearby.delete(guard); continue; }
+      const way = new THREE.Vector3(place.x - root.position.x, 0, place.z - root.position.z), away = way.length();
+      const gap = away - character.footprint.radius - (guard.bodyRadius ?? guard.radius ?? 0), before = nearby.get(guard);
+      nearby.set(guard, gap);
+      const closing = before === undefined || !delta ? 0 : (before - gap) / delta / street.scale;
+      if (gap < character.height * .02 && before >= character.height * .02 && closing > .3 && closing < 12) met = { what: 'person', way: way.divideScalar(away || 1), speed: Math.min(1, closing / 3.8) };
+    }
+    return met;
   }
 
   function alignShoesToGround() {
@@ -1541,6 +1572,7 @@ export function createIdiaPlayer({ THREE, loader, loadSharedAsset = null, world,
   }
 
   function poseForCinematic(position, yaw, delta, visible = true, walking = false, options = {}) {
+    character?.react?.cancel();
     character?.fuss?.cancel();
     character?.lounge?.cancel();
     clearBriefingRidePose();
@@ -1984,6 +2016,7 @@ export function createPlayerPreparer({ THREE, silverEnvMap, createMetalEnvMap, a
       motionVisual, squash: new THREE.Vector3(1, 1, 1), unitScale: new THREE.Vector3(1, 1, 1), spin: 0, spinning: false,
       visual,
       lounge: variant === 'B' && playerRoot ? createVenusLounge(THREE, playerRoot, motionVisual) : null,
+      react: variant === 'B' && playerRoot ? createVenusReact(THREE, playerRoot, motionVisual) : null,
       fuss: variant === 'B' && playerRoot ? createVenusFuss(THREE, playerRoot, motionVisual, { bangles }) : null,
       shoes, prints, metals, jewelry, bangles, gumMesh, gumBone, faceBone, face, nails, wear,
       shoeMakers: venus?.shoeMakers(silverEnvMap) ?? null,

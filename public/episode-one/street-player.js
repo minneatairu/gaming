@@ -136,11 +136,13 @@ export function createStreetPlayer({
   // Seconds until she can walk again, by how she fell: the ends of the get-ups in venus-fall.js.
   const DOWN_TIME = { forward: 1.9, sideways: 1.9, pushed: 2.26, trip: 2.26, backward: 2.28, slip: 2.28, misstep: 1.54, thrown: 2.45, stumble: .62 };
   // How long before her body meets the ground when she goes down from standing.
+  const PASS_GAP = .3; // How close a moving vehicle has to come to make her jump.
   const HITS = { trip: .36, slip: .36, backward: .1, misstep: .24 };
   const ODDS = { kerbUp: .16, kerbDown: .12, lowDrop: .5, turn: .2, bump: .5, run: 1 / 50 };
   let fallRest = 0;
   let slip = null, fallen = null, stumble = null, gentleFalls = false;
   let mishaps = false, wasReversing = false;
+  let touching = 0, passRest = 0; // How long since she was last up against something, and until a passing car can scare her again.
   let climbPress = 0, grabRest = 0, grabHeld = false, now = 0;
   // Her drawn size, in street metres. `height` is a much smaller tuning figure for movement.
   const POLE_REACH = 2.03;    // From her soles up to her hands on a pole.
@@ -2026,13 +2028,14 @@ export function createStreetPlayer({
       }
       if (jumped && !doubleHop) takeoffSpeed = Math.abs(p.vy);
     }
-    let nextFoot = prevFoot;
+    let nextFoot = prevFoot, contact = null;
     if (!grounded) {
       nextFoot = prevFoot + p.vy * dt - 0.5 * gravity * dt * dt;
       if (p.vy > 0) {
         const ceilY = ceilingHeightAbove(p.x, p.z, prevFoot + actorHeight, nextFoot + actorHeight);
         if (ceilY < Infinity) {
           nextFoot = Math.min(nextFoot, Math.max(prevFoot, ceilY - actorHeight - 0.01));
+          if (p.vy > 1) contact = { what: 'head', x: 0, z: 0, speed: Math.min(1, p.vy / 4) };
           p.vy = 0;
         }
       }
@@ -2152,8 +2155,34 @@ export function createStreetPlayer({
       if (!blocked(p.x, nz, collisionFoot, quadruped, grounded)) p.z = nz;
       else if (!quadruped) slid = true, onVehicleCollision(p.x, nz, collisionFoot, Math.hypot(airX, airZ));
     }
+    const free = { x: p.x, z: p.z };
     constrainStep?.(p, ox, oz, oldAngle, Math.min(prevFoot, nextFoot),
       (x, z, foot) => blocked(x, z, foot, quadruped, grounded));
+    if (!quadruped && dt > 0) {
+      // What stopped her, which way it is from her, and how much of a run's speed it took from her.
+      const person = Math.hypot(free.x - p.x, free.z - p.z) > 1e-5;
+      const lostX = airX * dt - (p.x - ox), lostZ = airZ * dt - (p.z - oz), lost = Math.hypot(lostX, lostZ);
+      if (lost > 1e-4 && (slid || person)) {
+        const way = { x: lostX / lost, z: lostZ / lost }, speed = lost / dt / (RUN_SPEED * speedScale);
+        if (touching <= 0 && speed > .1 && !contact) {
+          const foot = Math.max(prevFoot, nextFoot), px = ox + airX * dt, pz = oz + airZ * dt;
+          const car = !person && traffic.some(v => !v.remove && foot < vehicleTop(v) - .1 && pedClearance(v, v.x, v.z, v.a, px, pz) < vehicleMargin + .05);
+          contact = { what: person ? 'person' : car ? 'vehicle' : 'wall', ...way, speed, low: !person && !car && !blocked(px, pz, foot + height * .42, false, false) };
+        }
+        touching = .45;
+      } else touching = Math.max(0, touching - dt);
+      // A vehicle going by within an arm's length.
+      passRest = Math.max(0, passRest - dt);
+      if (!contact && passRest <= 0 && grounded && !p.ride && !p.stallRoof) for (const v of traffic) {
+        const { vx, vz } = vehicleVelocity(v), speed = Math.hypot(vx, vz);
+        if (v.remove || speed < 3 || speed > 40 || prevFoot > .5 || pedClearance(v, v.x, v.z, v.a, p.x, p.z) > PASS_GAP) continue;
+        const [u, w] = roofLocal(v, p.x, p.z), side = Math.abs(u) > Math.abs(w) - v.length / 2;
+        const sx = side ? Math.sign(u) * Math.cos(v.a) : Math.sin(v.a) * Math.sign(w), sz = side ? -Math.sign(u) * Math.sin(v.a) : Math.cos(v.a) * Math.sign(w);
+        contact = { what: 'pass', x: -sx, z: -sz, speed: Math.min(1, speed / 7) };
+        passRest = 9;
+        break;
+      }
+    }
     // Sliding along something, she turns to walk beside it instead of striding into it.
     if (perspective !== 'third' || !(dx || dz) || !grounded || jumped || quadruped) wallSlide = null;
     else {
@@ -2397,6 +2426,7 @@ export function createStreetPlayer({
       landingMode: didLand ? landingMode : null,
       landingLead: didLand ? landingLead : 0,
       fall,
+      contact,
     };
   }
   function cameraCast(start, end, boxes = cameraObstacles, radius = cameraRadius) {
