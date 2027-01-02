@@ -94,7 +94,7 @@ async function cutNames(fontFile) {
     return next;
   };
   const capital = (() => { const box = new THREE.Box2(); for (const shape of font.generateShapes('E', 1)) box.expandByPoint(new THREE.Vector2(0, Math.max(...shape.getPoints().map(p => p.y)))); return box.max.y; })();
-  return EARRING_NAMES.map(name => {
+  return EARRING_NAMES.filter(Boolean).map(name => {
     let all = [], pen = 0, count = 0;
     for (const letter of name) {
       let shapes = font.generateShapes(letter, 1);

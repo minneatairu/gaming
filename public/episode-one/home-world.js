@@ -13,7 +13,7 @@ import { CROWD, createCrowd, createCrowdShapes } from './home-crowd.js?v=crowd-v
 import { createMusic } from './home-music.js?v=drums-v1';
 import { createChant } from './home-chant.js?v=chant-v1';
 import { createCompany, createOperator, shotAt } from './home-circle.js?v=one-dance-v1';
-import { EARRING_NAMES } from './home-names.js?v=names-v1';
+import { EARRING_NAMES } from './home-names.js?v=names-v2';
 import { createExitDoor } from './exit-door.js?v=door-v1';
 import { createGaze, createHeadTurn, LEOPARD_SHARES } from './home-gaze.js?v=home-leopard-v1';
 
@@ -525,7 +525,7 @@ export function createHomeWorld({
     // The CUPIDs' own earrings, one to a cheek, with Venus's name on hers and their own on the members'. Each lies flat against the head and goes wherever it goes.
     const jewels = hoops.map(side => {
       const hinge = new THREE.Group(), swing = new THREE.Group();
-      for (const part of called ? ['hoop', called] : ['whole']) {
+      for (const part of called === null ? ['whole'] : ['hoop', called].filter(Boolean)) {
         const metal = earrings.getObjectByName(part).clone();
         metal.material = jewel;
         swing.add(metal);
@@ -595,7 +595,7 @@ export function createHomeWorld({
   }
   async function loadEveryone() {
     const [guardSource, earringSource] = await Promise.all([loader.loadAsync('/episode-one/home-guard.glb?v=visor-v7'),
-      loader.loadAsync('/episode-one/home-earring.glb?v=names-v1'), load()]);
+      loader.loadAsync('/episode-one/home-earring.glb?v=names-v2'), load()]);
     earrings = earringSource.scene;
     const still = guardSource.animations[0], own = new Set();
     leopard.scene.traverse(({ name }) => own.add(name));

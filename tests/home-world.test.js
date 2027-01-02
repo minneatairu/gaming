@@ -236,7 +236,9 @@ test('the leopards wear the CUPIDs\' own earring: whole on Venus, and lighter, w
   const sisters = SB2_PERMANENT_MEMBERS.filter(one => !one.isPlayableLeader).map(one => one.displayName);
   for (const name of sisters) assert.ok(EARRING_NAMES.some(one => one.toUpperCase() === name), name);
   assert.equal(EARRING_NAMES[MEMBERS.findIndex(({ color }) => color === 0x00ff66)], 'Env££', 'the green one is envy');
-  for (const name of EARRING_NAMES) {
+  assert.equal(EARRING_NAMES.filter(name => !name).length, 1, 'one wears a plain hoop');
+  assert.equal(nodes.length, 2 + sisters.length, 'and no name is kept that nobody wears');
+  for (const name of EARRING_NAMES.filter(Boolean)) {
     assert.ok(pieces('hoop') + pieces(name) <= 10500, `${name}: run tools/name-earrings.mjs`);
     const { min, max } = accessors[made(name).attributes.POSITION];
     assert.ok(max[2] / 32767 > .36 && min[2] / 32767 < -.36, `${name} is held by the hoop on both sides`);
